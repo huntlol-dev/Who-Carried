@@ -24,6 +24,9 @@ internal static class PotionUse
     public static EffectScopes.Frame Enter(PotionModel potion) => Scopes.EnterEffect(potion);
 
     public static void Leave(EffectScopes.Frame? frame, Task? returned) => Scopes.LeaveEffect(frame, returned);
+
+    /// <summary>A run or fight starting: a potion use that never finished (a run left mid-choice) stops counting.</summary>
+    public static void NewFight() => Scopes.NewFight();
 }
 
 [HarmonyPatch(typeof(PotionModel), nameof(PotionModel.OnUseWrapper))]
