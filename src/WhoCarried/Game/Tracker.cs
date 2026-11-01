@@ -155,6 +155,7 @@ internal static class Tracker
         AbstractModel? effect = EffectSources.DamageSource;
         DamageFacts facts = FactsExtractor.Extract(context, dealer, result, target, cardSource, effect);
         DebuffBonusTracker.PendingHit? boosted = DebuffBonusTracker.Take(target);
+        Fight.Now.GiftedHits.Remove(target, out GiftedHit? gifted); // taken before any return, like the boost
         // A mod's armour between block and HP: protection this hit spent, counted as block on either side.
         (int absorbed, IReadOnlyList<string> layers) = AbsorbLayers.Take(target);
         if (!Attribution.Counts(facts))
@@ -184,6 +185,7 @@ internal static class Tracker
                 RecordHit(who.PlayerId, who.Source, facts.HpRemoved, facts.Blocked + absorbed, target, dealer, context);
             }
             if (boosted != null) CreditDebuffBonus(boosted, facts, who.PlayerId);
+            if (gifted != null) CreditStrengthGift(gifted, boosted, facts, who.PlayerId);
         }
         else if (facts.TargetPlayerId is ulong targetPlayer)
         {
@@ -244,6 +246,7 @@ internal static class Tracker
     public static void OnBeforeDamage(Creature target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource)
     {
         DebuffBonusTracker.BeforeDamage(target, amount, props, dealer, cardSource);
+        NoteGiftedHit(target, amount, props, dealer, cardSource);
         AbsorbLayers.Starting(target); // this hit's armour is measured from here
         decimal? baseDamage = DebuffBonusTracker.TakeBaseDamage(target, dealer, amount, props);
         if (dealer == null) return;
@@ -488,6 +491,45 @@ internal static class Tracker
         }
     }
 
+    private static SourceRef StrengthGiven => new(SourceKind.Power, "STRENGTH_POWER",
+        GameText.Native("powers", "STRENGTH_POWER.title", "Strength"));
+
+    /// <summary>
+    /// A player's attack on an enemy about to land: if teammates gave them Strength, it waits for its result in
+    /// <see cref="Fight.GiftedHits"/>. Any earlier one for the same enemy is dropped, so a hit that never landed
+    /// can't lend its gifts to the next.
+    /// </summary>
+    private static void NoteGiftedHit(Creature target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource)
+    {
+        Fight.Now.GiftedHits.Remove(target);
+        if (!target.IsEnemy || dealer == null || amount <= 0m || !props.IsPoweredAttack() || _run == null) return;
+        if (StrengthGifts.At(dealer) is not { Count: > 0 } gifts) return;
+        Fight.Now.GiftedHits[target] = new GiftedHit(amount, gifts,
+            DebuffBonusTracker.DamageMultiplier(_run, target, dealer, props, cardSource));
+    }
+
+    /// <summary>
+    /// The extra HP Strength teammates gave the hitter added to this hit, shared by giver. The debuffs whose own bonus is
+    /// credited (Vulnerable) are left out of Strength's multiplier, so the two never claim the same HP. A gift the hitter
+    /// somehow gave themselves is dropped: it's already in their damage.
+    /// </summary>
+    private static void CreditStrengthGift(GiftedHit hit, DebuffBonusTracker.PendingHit? boosted, DamageFacts facts, ulong? hitter)
+    {
+        decimal debuffs = boosted?.Amplifiers.Aggregate(1m, (p, a) => p * a.Multiplier) ?? 1m;
+        decimal multiplier = debuffs > 0m ? hit.Multiplier / debuffs : hit.Multiplier;
+        decimal total = hit.Gifts.Sum(g => g.Strength);
+        int bonus = StrengthGift.Bonus(hit.Amount, total, multiplier, facts.Blocked, facts.HpRemoved);
+        int[] shares = DebuffBonus.SplitIndexed(bonus, hit.Gifts.Select(g => g.Strength).ToList());
+        for (int i = 0; i < hit.Gifts.Count; i++)
+        {
+            ulong giver = hit.Gifts[i].Giver;
+            if (shares[i] <= 0 || giver == hitter) continue;
+            _stats.RecordBuffBonus(giver, StrengthGiven, shares[i]);
+            _log?.Write($"{Where} " + LogReplay.BuffBonusLine(NameOf(giver), StrengthGiven, shares[i], NameOf(hitter),
+                $"+{hit.Gifts[i].Strength:0.##} Strength, x{multiplier:0.##}, {facts.HpRemoved} hp"));
+        }
+    }
+
     private static SourceRef DebuffRef(PowerModel power)
     {
         string id = power.Id.Entry;
@@ -577,6 +619,7 @@ internal static class Tracker
                                       CardModel? cardSource)
     {
         TrackStrengthLoss(power, amount, applier);
+        StrengthGifts.OnPowerChanged(power, amount, applier);
         // A buff one player put on another (Blaze, Fade, Coordinate): only a player applier counts, so self-buffs and
         // relic buffs with no applier never reach the log.
         if (amount > 0 && power.Type == PowerType.Buff && FactsExtractor.PlayerIdOf(power.Owner) is ulong buffed &&

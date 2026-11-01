@@ -20,6 +20,12 @@ internal sealed class Fight
     /// <summary>Hits a debuff made bigger, waiting for their block to be known (<see cref="DebuffBonusTracker"/>).</summary>
     public Dictionary<Creature, DebuffBonusTracker.PendingHit> BoostedHits { get; } = new(ReferenceEqualityComparer.Instance);
 
+    /// <summary>Lasting Strength players gave each player or pet this fight, by giver (<see cref="StrengthGifts"/>).</summary>
+    public Dictionary<Creature, Dictionary<ulong, int>> StrengthGiven { get; } = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Hits carrying Strength teammates gave the attacker, waiting for their result (<see cref="StrengthGifts"/>).</summary>
+    public Dictionary<Creature, GiftedHit> GiftedHits { get; } = new(ReferenceEqualityComparer.Instance);
+
     /// <summary>Each target's next hit as the game's damage calculation worked it out (<see cref="DebuffBonusTracker"/>).</summary>
     public Dictionary<Creature, DebuffBonusTracker.Calc> Calcs { get; } = new(ReferenceEqualityComparer.Instance);
 

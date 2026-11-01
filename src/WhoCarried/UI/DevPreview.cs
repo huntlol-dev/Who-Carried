@@ -624,6 +624,7 @@ internal static class DevPreview
         var rng = new Random(7);
         var help = new Random(11); // its own stream, so the other sample numbers don't change
         var given = new Random(13); // 1.4.0's kinds of help: their own stream, so the older ones keep their numbers
+        var gifted = new Random(17); // Strength given: its own stream too, so nothing above changes
         SourceRef vulnerable = Debuff("VULNERABLE_POWER", GameText.Native("powers", "VULNERABLE_POWER.title", "VULNERABLE_POWER"));
         SourceRef weak = Debuff("WEAK_POWER", GameText.Native("powers", "WEAK_POWER.title", "WEAK_POWER"));
         SourceRef poison = Debuff("POISON_POWER", GameText.Native("powers", "POISON_POWER.title", "POISON_POWER"));
@@ -668,6 +669,7 @@ internal static class DevPreview
                 if (fight == 4) stats.RecordDebuffApplied(P(0).NetId, frail, 2);
                 stats.RecordDebuffBonus(P(0).NetId, vulnerable, rng.Next(5, 20) * act);
                 if (fight % 2 == 0) stats.RecordDebuffBonus(P(2).NetId, vulnerable, rng.Next(2, 8) * act);
+                if (fight % 3 == 0) stats.RecordBuffBonus(P(1).NetId, new SourceRef(SourceKind.Power, "STRENGTH_POWER", GameText.Native("powers", "STRENGTH_POWER.title", "Strength")), gifted.Next(2, 9) * act);
                 stats.RecordDebuffPrevented(P(1).NetId, weak, rng.Next(4, 12) * act);
                 stats.RecordDebuffPrevented(P(0).NetId, weak, rng.Next(0, 4) * act);
                 foreach (PlayerInfo p in players)
