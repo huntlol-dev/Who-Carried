@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Damage prevented** in Support: damage your buffs kept off teammates, like Intercept (they take nothing from attacks) and Tank (they take half), with a new award, **Guardian**.
+
 ## [1.3.1] — 2026-11-01
 
 ### Fixed
