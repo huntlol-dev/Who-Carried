@@ -29,6 +29,8 @@ public static class ModEntry
         typeof(AfterBlockGainedPatch),
         typeof(LoseBlockPatch),
         typeof(GainEnergyPatch),
+        typeof(HealPatch),
+        typeof(PotionUsePatch),
         typeof(AfterCardDrawnPatch),
         typeof(CardGeneratedPatch),
         typeof(BeforeCombatStartPatch),

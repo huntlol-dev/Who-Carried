@@ -414,6 +414,18 @@ internal static class Tracker
     public static void OnEnergyGained(Player recipient, decimal amount) =>
         Support(SupportGiver.Find(_run), recipient.NetId, SupportKind.Energy, (int)amount, SupportGiver.Running());
 
+    /// <summary>
+    /// A player or pet about to be healed: what they'll actually regain goes to whoever gave it. A potion in use names
+    /// its owner; otherwise the usual support rules (a turn effect's applier, the card being played).
+    /// </summary>
+    public static void OnHealed(Creature creature, decimal amount)
+    {
+        if (FactsExtractor.PlayerIdOf(creature) is not ulong recipient) return;
+        int restored = Healing.Restored(amount, creature.CurrentHp, creature.MaxHp);
+        Support(SupportGiver.Find(_run, PotionUse.Owner), recipient, SupportKind.Healing, restored,
+            PotionUse.Id ?? SupportGiver.Running());
+    }
+
     /// <summary>Block a player or their pet gained, after modifiers: a teammate's card that gave it names the giver.</summary>
     public static void OnBlockGained(Creature creature, decimal amount, CardModel? cardSource)
     {

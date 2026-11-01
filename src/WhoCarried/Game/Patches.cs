@@ -118,6 +118,17 @@ internal static class GainEnergyPatch
     }
 }
 
+/// <summary>Every heal, before it lands: what a player or pet actually regains, and who gave it.</summary>
+[HarmonyPatch(typeof(CreatureCmd), nameof(CreatureCmd.Heal))]
+internal static class HealPatch
+{
+    private static void Prefix(Creature creature, decimal amount)
+    {
+        try { Tracker.OnHealed(creature, amount); }
+        catch (Exception e) { Tracker.LogError("Heal", e); }
+    }
+}
+
 /// <summary>Every card drawn; the hand draw is flagged. Where draws given to a teammate are counted.</summary>
 [HarmonyPatch(typeof(Hook), nameof(Hook.AfterCardDrawn))]
 internal static class AfterCardDrawnPatch
