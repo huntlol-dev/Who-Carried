@@ -22,5 +22,8 @@ public static class ShareLayoutTests
     public static void OneOrTwoKindsOfSupportDontStretchAcrossThePicture()
     {
         Check.Equal("3,3,3,4,5", string.Join(",", Enumerable.Range(1, 5).Select(ShareLayout.SupportColumns)), "columns for 1 to 5 kinds");
+        Check.Equal("3,4", string.Join(",", Enumerable.Range(6, 2).Select(ShareLayout.SupportColumns)), "6 and 7 kinds wrap onto two rows");
+        Check.Equal("1,2,3,4,5,3,4", string.Join(",", Enumerable.Range(1, 7).Select(ShareLayout.CompactSupportColumns)),
+            "the saved image: one per kind, then two rows");
     }
 }

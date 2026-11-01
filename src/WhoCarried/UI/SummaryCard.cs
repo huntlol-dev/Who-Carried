@@ -57,10 +57,11 @@ internal static class SummaryCard
         if (view.Debuffs.Applied.Count > 0)
             body.AddChild(Section(k, Loc.Text("WHO_CARRIED.tab.debuffs"), GameArt.Get(GameArt.DebuffIntent),
                 DebuffsTab.Applied(k, view, Inner, 3, null), Loc.Text("WHO_CARRIED.debuffs.hint")));
-        // Headed "Given to teammates", like the tab: one row of small cards, as many across as there are kinds given.
+        // Headed "Given to teammates", like the tab: small cards, as many across as there are kinds given, up to a row's worth.
         if (view.HasSupport)
             body.AddChild(Section(k, Loc.Text("WHO_CARRIED.support.heading"), SupportTab.HeadingArt(),
-                SupportTab.Cards(k, view, Inner, SupportTab.KindsGiven(view), null, compact: true), Loc.Text("WHO_CARRIED.support.hint")));
+                SupportTab.Cards(k, view, Inner, ShareLayout.CompactSupportColumns(SupportTab.KindsGiven(view)), null, compact: true),
+                Loc.Text("WHO_CARRIED.support.hint")));
         if (view.HasCardGifts)
             body.AddChild(Section(k, Loc.Text("WHO_CARRIED.support.cards_given_heading"), GameArt.Get(GameArt.CardReward),
                 CardGiftPanels.Create(k, view, Inner, null, compact: true), Loc.Text("WHO_CARRIED.support.cards_given_hint")));

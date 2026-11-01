@@ -42,6 +42,15 @@ public static class ShareLayout
         _ => 1,
     };
 
-    /// <summary>Columns for the support cards: one per kind given, but at least three, so one or two kinds keep a card's width.</summary>
-    public static int SupportColumns(int kinds) => Math.Max(3, kinds);
+    /// <summary>The most support cards one row holds on the pictures; past it they wrap onto a second row.</summary>
+    public const int SupportRow = 5;
+
+    /// <summary>
+    /// Columns for the copied picture's support cards: one per kind given, but at least three, so one or two kinds keep a
+    /// card's width; past <see cref="SupportRow"/>, two rows, the first the fuller.
+    /// </summary>
+    public static int SupportColumns(int kinds) => kinds > SupportRow ? (kinds + 1) / 2 : Math.Max(3, kinds);
+
+    /// <summary>Columns for the saved image's support cards: one per kind given, two rows past <see cref="SupportRow"/>.</summary>
+    public static int CompactSupportColumns(int kinds) => kinds > SupportRow ? (kinds + 1) / 2 : Math.Max(1, kinds);
 }

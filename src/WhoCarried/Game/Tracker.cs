@@ -306,6 +306,9 @@ internal static class Tracker
                 ? DebuffBonusTracker.DamageWithout(_run, target, dealer, start, props, cardSource,
                     protectors.Select(p => (AbstractModel)p.Power).ToList())
                 : null);
+        if (without == null)
+            _log?.Write($"{Where} protection not counted | {Describe(dealer)} hit {NameOf(victim)} for {amount}: " +
+                        $"{string.Join(", ", protectors.Select(p => p.Power.Id.Entry))} took it to nothing, and where it started wasn't seen");
         int[] shares = Protection.Shares(amount, without, multipliers, block, hp);
         for (int i = 0; i < protectors.Count; i++)
             Support(protectors[i].Giver, victim, SupportKind.Protection, shares[i], protectors[i].Power.Id.Entry);

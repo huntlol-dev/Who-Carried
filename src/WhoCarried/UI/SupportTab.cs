@@ -89,7 +89,7 @@ internal static class SupportTab
 
     /// <summary>
     /// The cards in a grid, in the order of <see cref="Kinds"/>. Compact (the saved image) drops the award line and uses
-    /// one row of cards across. The copied picture keeps the tab's sizes, but drops the award line
+    /// small cards, a row's worth across. The copied picture keeps the tab's sizes, but drops the award line
     /// (<paramref name="showAwards"/>) and names a kind as given where that reads better (<paramref name="givenTitles"/>).
     /// </summary>
     public static Control Cards(Kit k, RecapView view, float width, int columns, Live? live, bool compact = false,
