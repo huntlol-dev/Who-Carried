@@ -204,6 +204,7 @@ public static class AwardTests
         s.RecordSupport(2, 1, SupportKind.Block, 12);
         s.RecordSupport(2, 1, SupportKind.Buffs, 3);
         s.RecordSupport(1, 2, SupportKind.Draws, 4);
+        s.RecordSupport(2, 1, SupportKind.Protection, 20);
         IReadOnlyList<Award> a = AwardBuilder.Build(s, new[] { Alice, Bob }, new Dictionary<ulong, DefenseTotals>());
         Check.Equal("Alice", Find(a, AwardBuilder.Battery)!.PlayerName, "battery");
         Check.Equal("3", Find(a, AwardBuilder.Battery)!.Value, "energy given");
@@ -213,6 +214,8 @@ public static class AwardTests
         Check.Equal("12", Find(a, AwardBuilder.Bodyguard)!.Value, "block given");
         Check.Equal("Bob", Find(a, AwardBuilder.Coach)!.PlayerName, "coach");
         Check.Equal("Alice", Find(a, AwardBuilder.Playmaker)!.PlayerName, "playmaker");
+        Check.Equal("Bob", Find(a, AwardBuilder.Guardian)!.PlayerName, "guardian");
+        Check.Equal("damage kept off teammates", Find(a, AwardBuilder.Guardian)!.Detail, "guardian detail");
     }
 
     [Test]
@@ -224,8 +227,9 @@ public static class AwardTests
         s.RecordSupport(1, 2, SupportKind.Block, AwardBuilder.MinBlockGiven - 1);
         s.RecordSupport(1, 2, SupportKind.Buffs, AwardBuilder.MinBuffsGiven - 1);
         s.RecordSupport(1, 2, SupportKind.Draws, AwardBuilder.MinDrawsGiven - 1);
+        s.RecordSupport(1, 2, SupportKind.Protection, AwardBuilder.MinProtectionGiven - 1);
         IReadOnlyList<Award> a = AwardBuilder.Build(s, new[] { Alice, Bob }, new Dictionary<ulong, DefenseTotals>());
-        foreach (string title in new[] { AwardBuilder.Battery, AwardBuilder.CarePackage, AwardBuilder.Bodyguard, AwardBuilder.Coach, AwardBuilder.Playmaker })
+        foreach (string title in new[] { AwardBuilder.Battery, AwardBuilder.CarePackage, AwardBuilder.Bodyguard, AwardBuilder.Coach, AwardBuilder.Playmaker, AwardBuilder.Guardian })
             Check.True(Find(a, title) == null, $"{title} below its minimum");
     }
 
@@ -272,7 +276,7 @@ public static class AwardTests
     [Test]
     public static void ManyAwardsFitTheSpreadBothWays()
     {
-        foreach (int count in Enumerable.Range(11, 6))
+        foreach (int count in Enumerable.Range(11, 8))
         {
             AwardGrid.Layout g = AwardGrid.For(count);
             int rows = (count + g.Columns - 1) / g.Columns;

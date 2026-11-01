@@ -66,6 +66,25 @@ public static class SupportTests
     }
 
     [Test]
+    public static void ProtectionIsAKindOfSupportAndReplays()
+    {
+        var s = new RunStats();
+        s.RecordSupport(1, 2, SupportKind.Protection, 18);
+        s.RecordSupport(2, 2, SupportKind.Protection, 5);
+        Check.Equal(18, s.Get(1)!.DamagePreventedForTeam, "given");
+        Check.Equal(18, s.Get(1)!.Given(SupportKind.Protection), "Given");
+        Check.True(s.Get(2) == null || s.Get(2)!.DamagePreventedForTeam == 0, "to yourself isn't support");
+        string[] log =
+        {
+            "player 1 = Ash (The Regent) #d85a30",
+            "player 2 = Moth (The Silent) #7fff00",
+            "[F3 A1] fight start: Cultist",
+            "[F3 A1] " + LogReplay.SupportLine("Ash", "Moth", SupportKind.Protection, 18, "GUARDED_POWER"),
+        };
+        Check.Equal(18, LogReplay.Parse(log).Stats.Get(1)!.DamagePreventedForTeam, "replayed");
+    }
+
+    [Test]
     public static void TheGiverIsTheMostDirectOneTheGameGives()
     {
         ulong[] alice = { 1 }, both = { 1, 2 }, nobody = Array.Empty<ulong>();

@@ -3,7 +3,7 @@ using System.Globalization;
 namespace WhoCarried.Core;
 
 /// <summary>What one player gave another (see <see cref="RunStats.RecordSupport"/>).</summary>
-public enum SupportKind { Energy, Cards, Block, Buffs, Draws }
+public enum SupportKind { Energy, Cards, Block, Buffs, Draws, Protection }
 
 public sealed class SourceTotal
 {
@@ -96,6 +96,9 @@ public sealed class PlayerTotals
     /// <summary>Cards teammates drew because of this player, their own hand draw not included.</summary>
     public int CardsDrawnForTeam { get; set; }
 
+    /// <summary>HP this player's buffs (Covered, Guarded) kept off teammates' hits.</summary>
+    public int DamagePreventedForTeam { get; set; }
+
     /// <summary>How much of one kind of help this player gave teammates.</summary>
     public int Given(SupportKind kind) => kind switch
     {
@@ -104,6 +107,7 @@ public sealed class PlayerTotals
         SupportKind.Block => BlockGiven,
         SupportKind.Buffs => BuffsGiven,
         SupportKind.Draws => CardsDrawnForTeam,
+        SupportKind.Protection => DamagePreventedForTeam,
         _ => 0,
     };
 
@@ -303,6 +307,7 @@ public sealed class RunStats
             case SupportKind.Block: totals.BlockGiven += amount; break;
             case SupportKind.Buffs: totals.BuffsGiven += amount; break;
             case SupportKind.Draws: totals.CardsDrawnForTeam += amount; break;
+            case SupportKind.Protection: totals.DamagePreventedForTeam += amount; break;
         }
     }
 

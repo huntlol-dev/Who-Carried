@@ -19,6 +19,8 @@
   "WHO_CARRIED.award.enabler_detail": "damage teammates gained from their {0}",
   "WHO_CARRIED.award.fight_leader": "Fight leader",
   "WHO_CARRIED.award.fight_leader_detail": "fights where they dealt the most damage",
+  "WHO_CARRIED.award.guardian": "Guardian",
+  "WHO_CARRIED.award.guardian_detail": "damage kept off teammates",
   "WHO_CARRIED.award.heavy_hitter": "Heavy hitter",
   "WHO_CARRIED.award.heavy_hitter_detail": "damage in one hit, with {0}",
   "WHO_CARRIED.award.hp": "{0} HP",

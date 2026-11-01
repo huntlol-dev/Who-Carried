@@ -19,6 +19,8 @@
   "WHO_CARRIED.award.enabler_detail": "通过{0}为队友增加的伤害",
   "WHO_CARRIED.award.fight_leader": "输出领军",
   "WHO_CARRIED.award.fight_leader_detail": "伤害全队第一的战斗场数",
+  "WHO_CARRIED.award.guardian": "守护者",
+  "WHO_CARRIED.award.guardian_detail": "为队友挡下的伤害",
   "WHO_CARRIED.award.heavy_hitter": "重拳出击",
   "WHO_CARRIED.award.heavy_hitter_detail": "使用{0}造成的单次伤害",
   "WHO_CARRIED.award.hp": "{0} 生命",

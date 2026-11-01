@@ -45,12 +45,12 @@ public static class AwardBuilder
     public const int MinSources = 5;
 
     /// <summary>What a support award needs, so one stray gift doesn't win a title.</summary>
-    public const int MinEnergyGiven = 2, MinCardsGiven = 3, MinBlockGiven = 10, MinBuffsGiven = 3, MinDrawsGiven = 3;
+    public const int MinEnergyGiven = 2, MinCardsGiven = 3, MinBlockGiven = 10, MinBuffsGiven = 3, MinDrawsGiven = 3, MinProtectionGiven = 10;
 
     public const string Clutch = "WHO_CARRIED.award.clutch", HeavyHitter = "WHO_CARRIED.award.heavy_hitter", Enabler = "WHO_CARRIED.award.enabler", Protector = "WHO_CARRIED.award.protector",
         Wall = "WHO_CARRIED.award.wall", SiegeBreaker = "WHO_CARRIED.award.siege_breaker", FightLeader = "WHO_CARRIED.award.fight_leader", JackOfAllTrades = "WHO_CARRIED.award.jack_of_all_trades",
         CardFactory = "WHO_CARRIED.award.card_factory", Unscathed = "WHO_CARRIED.award.unscathed", PunchingBag = "WHO_CARRIED.award.punching_bag",
-        Battery = "WHO_CARRIED.award.battery", CarePackage = "WHO_CARRIED.award.care_package", Bodyguard = "WHO_CARRIED.award.bodyguard",
+        Battery = "WHO_CARRIED.award.battery", CarePackage = "WHO_CARRIED.award.care_package", Bodyguard = "WHO_CARRIED.award.bodyguard", Guardian = "WHO_CARRIED.award.guardian",
         Coach = "WHO_CARRIED.award.coach", Playmaker = "WHO_CARRIED.award.playmaker";
 
     /// <summary>The support awards, in award order: title, what it counts, its minimum, and its detail.</summary>
@@ -59,6 +59,7 @@ public static class AwardBuilder
         (Battery, SupportKind.Energy, MinEnergyGiven, "WHO_CARRIED.award.battery_detail"),
         (CarePackage, SupportKind.Cards, MinCardsGiven, "WHO_CARRIED.award.care_package_detail"),
         (Bodyguard, SupportKind.Block, MinBlockGiven, "WHO_CARRIED.award.bodyguard_detail"),
+        (Guardian, SupportKind.Protection, MinProtectionGiven, "WHO_CARRIED.award.guardian_detail"),
         (Coach, SupportKind.Buffs, MinBuffsGiven, "WHO_CARRIED.award.coach_detail"),
         (Playmaker, SupportKind.Draws, MinDrawsGiven, "WHO_CARRIED.award.playmaker_detail"),
     };

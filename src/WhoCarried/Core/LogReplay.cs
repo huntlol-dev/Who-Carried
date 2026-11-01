@@ -47,7 +47,7 @@ public static class LogReplay
     /// <summary>The word after a player's name on a death that counts (see <see cref="RunStats.RecordDeath"/>).</summary>
     public const string Died = "died";
     private static readonly Regex Death = new(Where + @"(.+?) " + Died + "$", RegexOptions.Compiled);
-    private static readonly Regex Gave = new(Where + @"(.+?) gave (\d+) (energy|cards|block|buffs|draws) to (.+?) \| (.*)$", RegexOptions.Compiled);
+    private static readonly Regex Gave = new(Where + @"(.+?) gave (\d+) (energy|cards|block|buffs|draws|protection) to (.+?) \| (.*)$", RegexOptions.Compiled);
 
     /// <summary>The first line of a run's events.log, which <see cref="Parse"/> reads the run key back from.</summary>
     public static string HeaderLine(string version, string runKey, DateTime started) =>
@@ -82,7 +82,7 @@ public static class LogReplay
     public static string SupportLine(string giver, string recipient, SupportKind kind, int amount, string source) =>
         $"{giver} gave {amount} {SupportWord(kind)} to {recipient} | {source}";
 
-    /// <summary>The log's word for a kind of support: "energy", "cards", "block", "buffs", "draws".</summary>
+    /// <summary>The log's word for a kind of support: "energy", "cards", "block", "buffs", "draws", "protection".</summary>
     public static string SupportWord(SupportKind kind) => kind.ToString().ToLowerInvariant();
 
     /// <param name="title">Display name for a model id (a card that made a pet attack); null falls back to the id.</param>
