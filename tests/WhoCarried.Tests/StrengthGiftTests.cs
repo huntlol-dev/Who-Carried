@@ -38,5 +38,21 @@ public static class StrengthGiftTests
         int vulnerable = DebuffBonus.Bonus(amount, 1.5m, blocked: 0, hpRemoved: hp);          // 19 - 13 = 6
         int strength = StrengthGift.Bonus(amount, 3m, multiplier: 1m, blocked: 0, hpRemoved: hp); // Vulnerable left out: 19 - 16 = 3
         Check.Equal(hp - 10, vulnerable + strength, "together they're the whole difference");
+        Check.Equal(3, StrengthGift.BonusBesideDebuffs(amount, 3m, 1m, debuffs: 1.5m, debuffClaimed: vulnerable, blocked: 0, hpRemoved: hp),
+            "with no block, the joint gain leaves Strength its whole share");
+    }
+
+    [Test]
+    public static void PastBlockTheyStillNeverClaimMoreThanTheHitRemoved()
+    {
+        // 20 damage with Vulnerable x1.5 and 6 gifted Strength, into 12 block: 8 HP removed, and without both
+        // (20 / 1.5 - 6 = 7.3) nothing gets past the block, so 8 is all they can share.
+        int vulnerable = DebuffBonus.Bonus(20m, 1.5m, blocked: 12, hpRemoved: 8);
+        int alone = StrengthGift.Bonus(20m, 6m, 1m, blocked: 12, hpRemoved: 8);
+        int strength = StrengthGift.BonusBesideDebuffs(20m, 6m, 1m, debuffs: 1.5m, debuffClaimed: vulnerable, blocked: 12, hpRemoved: 8);
+        Check.True(vulnerable + alone > 8, "worked out apart, they'd claim more than the hit removed");
+        Check.Equal(8, vulnerable + strength, "held to the joint gain");
+        Check.Equal(alone, StrengthGift.BonusBesideDebuffs(20m, 6m, 1m, debuffs: 1m, debuffClaimed: 0, blocked: 12, hpRemoved: 8),
+            "no debuff bonus, nothing to hold back");
     }
 }

@@ -184,8 +184,8 @@ internal static class Tracker
             {
                 RecordHit(who.PlayerId, who.Source, facts.HpRemoved, facts.Blocked + absorbed, target, dealer, context);
             }
-            if (boosted != null) CreditDebuffBonus(boosted, facts, who.PlayerId);
-            if (gifted != null) CreditStrengthGift(gifted, boosted, facts, who.PlayerId);
+            int debuffClaimed = boosted != null ? CreditDebuffBonus(boosted, facts, who.PlayerId) : 0;
+            if (gifted != null && ReferenceEquals(gifted.Dealer, dealer)) CreditStrengthGift(gifted, boosted, debuffClaimed, facts, who.PlayerId);
         }
         else if (facts.TargetPlayerId is ulong targetPlayer)
         {
@@ -470,9 +470,10 @@ internal static class Tracker
     /// <summary>
     /// The extra HP debuff multipliers (Vulnerable, Flanking) added to this hit: shared between the debuffs by how much
     /// each multiplied, then each debuff's part between the players whose stacks of it are still on the enemy. The
-    /// hitter's own share is dropped: it's already in their damage.
+    /// hitter's own share is dropped: it's already in their damage. Returns the HP the debuffs claimed, shares the
+    /// hitter dropped included, so a Strength bonus on the same hit can be held to what's left.
     /// </summary>
-    private static void CreditDebuffBonus(DebuffBonusTracker.PendingHit hit, DamageFacts facts, ulong? hitter)
+    private static int CreditDebuffBonus(DebuffBonusTracker.PendingHit hit, DamageFacts facts, ulong? hitter)
     {
         int[] bonuses = DebuffBonus.Bonuses(hit.Amount, hit.Amplifiers.Select(a => a.Multiplier).ToList(), facts.Blocked, facts.HpRemoved);
         for (int i = 0; i < hit.Amplifiers.Count; i++)
@@ -489,6 +490,7 @@ internal static class Tracker
                             $"on {NameOf(hitter)}'s hit (x{amp.Multiplier}, {facts.HpRemoved} hp)");
             }
         }
+        return bonuses.Sum();
     }
 
     private static SourceRef StrengthGiven => new(SourceKind.Power, "STRENGTH_POWER",
@@ -504,21 +506,33 @@ internal static class Tracker
         Fight.Now.GiftedHits.Remove(target);
         if (!target.IsEnemy || dealer == null || amount <= 0m || !props.IsPoweredAttack() || _run == null) return;
         if (StrengthGifts.At(dealer) is not { Count: > 0 } gifts) return;
-        Fight.Now.GiftedHits[target] = new GiftedHit(amount, gifts,
-            DebuffBonusTracker.DamageMultiplier(_run, target, dealer, props, cardSource));
+        // The card's enchantment (Instinct x2) multiplies the damage before Strength is added, so it isn't Strength's.
+        decimal multiplier = DebuffBonusTracker.DamageMultiplier(_run, target, dealer, props, cardSource);
+        decimal enchant = EnchantMultiplier(cardSource, props);
+        if (enchant > 0m) multiplier /= enchant;
+        Fight.Now.GiftedHits[target] = new GiftedHit(dealer, amount, gifts, multiplier);
+    }
+
+    /// <summary>The multiplier a card's enchantment puts on its damage; 1 for none or if it can't be read.</summary>
+    private static decimal EnchantMultiplier(CardModel? card, ValueProp props)
+    {
+        try { return card?.Enchantment?.EnchantDamageMultiplicative(1m, props) ?? 1m; }
+        catch (Exception) { return 1m; }
     }
 
     /// <summary>
     /// The extra HP Strength teammates gave the hitter added to this hit, shared by giver. The debuffs whose own bonus is
-    /// credited (Vulnerable) are left out of Strength's multiplier, so the two never claim the same HP. A gift the hitter
+    /// credited (Vulnerable) are left out of Strength's multiplier, and Strength gets no more than what's left of the two's joint
+    /// gain once theirs is taken, so the two never claim the same HP, past block included. A gift the hitter
     /// somehow gave themselves is dropped: it's already in their damage.
     /// </summary>
-    private static void CreditStrengthGift(GiftedHit hit, DebuffBonusTracker.PendingHit? boosted, DamageFacts facts, ulong? hitter)
+    private static void CreditStrengthGift(GiftedHit hit, DebuffBonusTracker.PendingHit? boosted, int debuffClaimed, DamageFacts facts,
+                                           ulong? hitter)
     {
         decimal debuffs = boosted?.Amplifiers.Aggregate(1m, (p, a) => p * a.Multiplier) ?? 1m;
         decimal multiplier = debuffs > 0m ? hit.Multiplier / debuffs : hit.Multiplier;
         decimal total = hit.Gifts.Sum(g => g.Strength);
-        int bonus = StrengthGift.Bonus(hit.Amount, total, multiplier, facts.Blocked, facts.HpRemoved);
+        int bonus = StrengthGift.BonusBesideDebuffs(hit.Amount, total, multiplier, debuffs, debuffClaimed, facts.Blocked, facts.HpRemoved);
         int[] shares = DebuffBonus.SplitIndexed(bonus, hit.Gifts.Select(g => g.Strength).ToList());
         for (int i = 0; i < hit.Gifts.Count; i++)
         {

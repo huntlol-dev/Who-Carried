@@ -19,10 +19,26 @@ internal static class StrengthGifts
         Creature? owner = power.Owner;
         if (owner == null || owner.IsEnemy || FactsExtractor.PlayerIdOf(owner) is not ulong recipient) return;
         int change = (int)Math.Round(amount);
-        if (change == 0 || Giver(applier, recipient, owner, change) is not ulong giver) return;
-        if (power is StrengthPower) Adjust(owner, giver, change);
-        // Its Strength arrives as a StrengthPower change too; the buff itself is read live, so take it back out here.
-        else if (power is TemporaryStrengthPower && power.Type == PowerType.Buff && change > 0) Adjust(owner, giver, -change);
+        if (change == 0) return;
+        if (power is TemporaryStrengthPower && power.Type == PowerType.Buff)
+        {
+            if (change < 0) return;
+            // One buff holds every stack, and it names only whoever applied it first, so each stack's giver is kept here.
+            ulong from = Giver(applier, recipient, owner, change) ?? recipient;
+            Dictionary<ulong, int> parts = Parts(power);
+            parts[from] = parts.GetValueOrDefault(from) + change;
+            // Its Strength arrives as a StrengthPower change too; the buff itself is read live, so take it back out here.
+            if (from != recipient) Adjust(owner, from, -change);
+        }
+        else if (power is StrengthPower && Giver(applier, recipient, owner, change) is ulong giver)
+            Adjust(owner, giver, change);
+    }
+
+    private static Dictionary<ulong, int> Parts(PowerModel power)
+    {
+        Dictionary<PowerModel, Dictionary<ulong, int>> all = Fight.Now.TemporaryStrength;
+        if (!all.TryGetValue(power, out Dictionary<ulong, int>? parts)) all[power] = parts = new();
+        return parts;
     }
 
     /// <summary>
@@ -55,11 +71,25 @@ internal static class StrengthGifts
         if (Fight.Now.StrengthGiven.TryGetValue(attacker, out Dictionary<ulong, int>? lasting))
             foreach ((ulong giver, int n) in lasting) gifts[giver] = gifts.GetValueOrDefault(giver) + n;
         foreach (PowerModel p in attacker.Powers.Where(p => p is TemporaryStrengthPower && p.Type == PowerType.Buff && p.Amount > 0))
-            if (FactsExtractor.PlayerIdOf(p.Applier) is ulong giver && giver != self)
+        {
+            // Each giver's stacks, scaled to what the buff holds now; a buff applied before the mod saw it (a resumed
+            // fight) falls back to the one applier it names.
+            int recorded = Fight.Now.TemporaryStrength.TryGetValue(p, out Dictionary<ulong, int>? parts) ? parts.Values.Sum() : 0;
+            if (recorded > 0)
+            {
+                foreach ((ulong giver, int n) in parts!)
+                    if (giver != self && n > 0)
+                        gifts[giver] = gifts.GetValueOrDefault(giver) + (int)Math.Round((decimal)n * p.Amount / recorded);
+            }
+            else if (FactsExtractor.PlayerIdOf(p.Applier) is ulong giver && giver != self)
                 gifts[giver] = gifts.GetValueOrDefault(giver) + p.Amount;
+        }
         return StrengthGift.Scale(gifts.Select(kv => (kv.Key, kv.Value)).ToList(), attacker.GetPowerAmount<StrengthPower>());
     }
 }
 
-/// <summary>A hit on an enemy carrying Strength teammates gave the attacker: its damage, the gifts, its multiplier.</summary>
-internal sealed record GiftedHit(decimal Amount, IReadOnlyList<(ulong Giver, decimal Strength)> Gifts, decimal Multiplier);
+/// <summary>
+/// A hit on an enemy carrying Strength teammates gave the attacker: who's attacking (only their hit's result may use it),
+/// its damage, the gifts, and the multiplier Strength gets on this hit.
+/// </summary>
+internal sealed record GiftedHit(Creature Dealer, decimal Amount, IReadOnlyList<(ulong Giver, decimal Strength)> Gifts, decimal Multiplier);

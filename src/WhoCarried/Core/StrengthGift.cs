@@ -31,4 +31,21 @@ public static class StrengthGift
         int hpWithout = Math.Min((int)Math.Max(without - blocked, 0m), hpRemoved);
         return Math.Max(0, hpRemoved - hpWithout);
     }
+
+    /// <summary>
+    /// <see cref="Bonus"/> on a hit whose debuffs (Vulnerable) are credited a bonus too, held to what's left of the two's
+    /// joint gain once theirs is taken. Each claim is worked out after block on its own, so past block the two could
+    /// otherwise add up to more than the hit removed.
+    /// </summary>
+    /// <param name="debuffs">The product of the multipliers of the debuffs credited on this hit (1 if none).</param>
+    /// <param name="debuffClaimed">The HP those debuffs were credited on this hit, all players' shares together.</param>
+    public static int BonusBesideDebuffs(decimal amount, decimal gifted, decimal multiplier, decimal debuffs, int debuffClaimed,
+                                         int blocked, int hpRemoved)
+    {
+        int alone = Bonus(amount, gifted, multiplier, blocked, hpRemoved);
+        if (alone <= 0 || debuffClaimed <= 0 || debuffs <= 0m) return alone;
+        decimal withoutBoth = Math.Max(0m, amount / debuffs - gifted * multiplier);
+        int joint = hpRemoved - Math.Min((int)Math.Max(withoutBoth - blocked, 0m), hpRemoved);
+        return Math.Max(0, Math.Min(alone, joint - debuffClaimed));
+    }
 }

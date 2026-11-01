@@ -76,7 +76,19 @@ public sealed class PlayerTotals
 
     /// <summary>The debuffs and buffs behind <see cref="BonusDamage"/>, by key. Worked out, never saved.</summary>
     [JsonIgnore]
-    public Dictionary<string, SourceTotal> BonusSources => DebuffBonus.Concat(BuffBonus).ToDictionary(kv => kv.Key, kv => kv.Value);
+    public Dictionary<string, SourceTotal> BonusSources
+    {
+        get
+        {
+            // A mod power counted as both a debuff and a buff bonus is one source: its amounts add up.
+            var all = new Dictionary<string, SourceTotal>(DebuffBonus);
+            foreach ((string key, SourceTotal buff) in BuffBonus)
+                all[key] = all.TryGetValue(key, out SourceTotal? debuff)
+                    ? new SourceTotal { Kind = debuff.Kind, Label = debuff.Label, Amount = debuff.Amount + buff.Amount }
+                    : buff;
+            return all;
+        }
+    }
 
     /// <summary>HP this player's debuffs (Weak, Strength loss) kept off the team, themselves included, by power.</summary>
     public Dictionary<string, SourceTotal> DebuffPrevented { get; set; } = new();

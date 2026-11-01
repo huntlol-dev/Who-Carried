@@ -23,6 +23,12 @@ internal sealed class Fight
     /// <summary>Lasting Strength players gave each player or pet this fight, by giver (<see cref="StrengthGifts"/>).</summary>
     public Dictionary<Creature, Dictionary<ulong, int>> StrengthGiven { get; } = new(ReferenceEqualityComparer.Instance);
 
+    /// <summary>
+    /// Who applied each stack of a temporary Strength buff on a player (Flex, Coordinate), by player: the buff names
+    /// only its first applier (<see cref="StrengthGifts"/>).
+    /// </summary>
+    public Dictionary<PowerModel, Dictionary<ulong, int>> TemporaryStrength { get; } = new(ReferenceEqualityComparer.Instance);
+
     /// <summary>Hits carrying Strength teammates gave the attacker, waiting for their result (<see cref="StrengthGifts"/>).</summary>
     public Dictionary<Creature, GiftedHit> GiftedHits { get; } = new(ReferenceEqualityComparer.Instance);
 
