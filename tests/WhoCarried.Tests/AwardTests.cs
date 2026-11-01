@@ -289,4 +289,26 @@ public static class AwardTests
             Check.True((rows - 1) * g.RowStep + g.Width * HandLayout.Aspect <= AwardGrid.AreaH + 0.01, $"{count} awards fit down");
         }
     }
+
+    [Test]
+    public static void StrengthGivenCountsForEnabler()
+    {
+        var s = new RunStats();
+        var strength = new SourceRef(SourceKind.Power, "STRENGTH_POWER", "Strength");
+        var vulnerable = new SourceRef(SourceKind.Power, "VULNERABLE_POWER", "Vulnerable");
+        s.RecordDamage(1, new SourceRef(SourceKind.Card, "STRIKE", "Strike"), 50);
+        s.RecordDamage(2, new SourceRef(SourceKind.Card, "STRIKE", "Strike"), 40);
+        s.RecordDebuffBonus(1, vulnerable, 10);
+        s.RecordBuffBonus(2, strength, 15);
+        Check.Equal(15, s.Get(2)!.BonusDamage, "buff bonus is bonus damage");
+        IReadOnlyList<Award> a = AwardBuilder.Build(s, new[] { Alice, Bob }, new Dictionary<ulong, DefenseTotals>());
+        Check.Equal("Bob", Find(a, AwardBuilder.Enabler)!.PlayerName, "Strength alone wins it");
+        Check.Equal("+15", Find(a, AwardBuilder.Enabler)!.Value, "value");
+        Check.Equal("damage teammates gained from their Strength", Find(a, AwardBuilder.Enabler)!.Detail, "detail names Strength");
+
+        s.RecordDebuffBonus(2, vulnerable, 20);
+        a = AwardBuilder.Build(s, new[] { Alice, Bob }, new Dictionary<ulong, DefenseTotals>());
+        Check.Equal("+35", Find(a, AwardBuilder.Enabler)!.Value, "both add up");
+        Check.Equal("damage teammates gained from their Vulnerable and Strength", Find(a, AwardBuilder.Enabler)!.Detail, "biggest first");
+    }
 }

@@ -223,4 +223,26 @@ public static class ReplayTests
         Check.Equal(2, ironside.BuffsGiven, "buffs");
         Check.Equal(0, ironside.EnergyGiven, "receiving isn't giving");
     }
+
+    [Test]
+    public static void ABuffBonusReplaysAsBuffBonusNotDebuffBonus()
+    {
+        var strength = new SourceRef(SourceKind.Power, "STRENGTH_POWER", "Strength");
+        string line = LogReplay.BuffBonusLine("Ash", strength, 4, "Moth", "+3 Strength, x1, 13 hp");
+        Check.Equal("Ash +4 buff bonus via STRENGTH_POWER (Strength) on Moth's hit (+3 Strength, x1, 13 hp)", line, "line");
+        string[] log = { "player 1 = Ash (The Regent) #d85a30", "[F3 A1] fight start: Cultist", "[F3 A1] " + line };
+        PlayerTotals ash = LogReplay.Parse(log).Stats.Get(1)!;
+        Check.Equal(4, ash.BuffBonus["Power:STRENGTH_POWER"].Amount, "buff bonus");
+        Check.Equal(0, ash.DebuffBonus.Count, "not a debuff bonus");
+    }
+
+    [Test]
+    public static void TheBonusDamageSumIsNotSaved()
+    {
+        var s = new RunStats();
+        s.RecordBuffBonus(1, new SourceRef(SourceKind.Power, "STRENGTH_POWER", "Strength"), 4);
+        string json = System.Text.Json.JsonSerializer.Serialize(s, WhoCarriedJson.Default.RunStats);
+        Check.True(!json.Contains("BonusDamage"), "a computed sum isn't written into stats.dat");
+        Check.True(json.Contains("BuffBonus"), "the buff bonus itself is");
+    }
 }

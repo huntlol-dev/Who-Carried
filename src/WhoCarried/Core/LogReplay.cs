@@ -33,6 +33,7 @@ public static class LogReplay
     private static readonly Regex Applied = new(Where + @"(.+?) applied (\d+) (\S+) \((.*)\) \| target", RegexOptions.Compiled);
     private static readonly Regex Received = new(Where + @"(.+?) received (\d+) (\S+) \((.*)\) \| applier", RegexOptions.Compiled);
     private static readonly Regex Bonus = new(Where + @"(.+?) \+(\d+) bonus via (\S+) \((.*)\) on ", RegexOptions.Compiled);
+    private static readonly Regex BuffBonus = new(Where + @"(.+?) \+(\d+) buff bonus via (\S+) \((.*)\) on ", RegexOptions.Compiled);
     private static readonly Regex Prevented = new(Where + @"(.+?) prevented (\d+) via (\S+) \((.*)\) \|", RegexOptions.Compiled);
     private static readonly Regex PetTook = new(Where + @"(.+?) pet (\S+) took (\d+) hp \|", RegexOptions.Compiled);
     private static readonly Regex RunEnded = new(Where + @"run ended: (victory|defeat)", RegexOptions.Compiled);
@@ -81,6 +82,13 @@ public static class LogReplay
     /// </summary>
     public static string SupportLine(string giver, string recipient, SupportKind kind, int amount, string source) =>
         $"{giver} gave {amount} {SupportWord(kind)} to {recipient} | {source}";
+
+    /// <summary>
+    /// Extra damage a teammate's hit did because of a buff this player gave them (Strength), which <see cref="Parse"/>
+    /// reads back as a buff bonus. Worded so the Vulnerable-style "bonus via" pattern never matches it.
+    /// </summary>
+    public static string BuffBonusLine(string giver, SourceRef buff, int amount, string hitter, string detail) =>
+        $"{giver} +{amount} buff bonus via {buff.Id} ({buff.Label}) on {hitter}'s hit ({detail})";
 
     /// <summary>The log's word for a kind of support: "energy", "cards", "block", "buffs", "draws", "protection", "healing".</summary>
     public static string SupportWord(SupportKind kind) => kind.ToString().ToLowerInvariant();
@@ -157,6 +165,11 @@ public static class LogReplay
             {
                 if (Who(m.Groups[3].Value) is ulong id)
                     stats.RecordDebuffReceived(id, Power(m.Groups[5].Value, m.Groups[6].Value), Int(m.Groups[4]));
+            }
+            else if ((m = BuffBonus.Match(line)).Success)
+            {
+                if (Who(m.Groups[3].Value) is ulong id)
+                    stats.RecordBuffBonus(id, Power(m.Groups[5].Value, m.Groups[6].Value), Int(m.Groups[4]));
             }
             else if ((m = Bonus.Match(line)).Success)
             {

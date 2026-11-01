@@ -148,7 +148,7 @@ public static class RecapBuilder
         var overview = byDamage
             .Select(p => new BarRow(p.Name, p.Character, dealt[p.NetId], Fraction(dealt[p.NetId], max),
                 team == 0 ? 0 : (double)dealt[p.NetId] / team, p.ColorHex, IconOf(p),
-                stats.Get(p.NetId)?.DebuffBonus.Values.Sum(b => b.Amount) ?? 0,
+                stats.Get(p.NetId)?.BonusDamage ?? 0,
                 stats.Get(p.NetId)?.BlockRemoved ?? 0,
                 AwardBuilder.Headline(awards, p.NetId),
                 badges[p.NetId],
@@ -196,7 +196,7 @@ public static class RecapBuilder
         return new RecapView(header, overview, sources, timeline, fightActs, actStarts, fightPoints, defenseRows,
             Highlights(stats, players, team), victory, DeckBuilder.Build(stats, byDamage, decks, defense),
             DebuffBuilder.Build(stats, byDamage),
-            Note(stats, players, t => t.DebuffBonus, "WHO_CARRIED.summary.bonus_note"),
+            Note(stats, players, t => t.BonusSources, "WHO_CARRIED.summary.bonus_note"),
             Note(stats, players, t => t.DebuffPrevented, "WHO_CARRIED.summary.prevented_note"),
             awards,
             // The game hands out badges when the run ends; until then there's nothing to show.

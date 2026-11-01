@@ -84,10 +84,10 @@ public static class AwardBuilder
         if (hitter != null)
             Give(HeavyHitter, hitter, Num(T(hitter)!.BiggestHit), Loc.Text("WHO_CARRIED.award.heavy_hitter_detail", T(hitter)!.BiggestHitLabel));
 
-        PlayerInfo? enabler = team ? Most(byRank, p => Sum(T(p)?.DebuffBonus)) : null;
+        PlayerInfo? enabler = team ? Most(byRank, p => T(p)?.BonusDamage ?? 0) : null;
         if (enabler != null)
-            Give(Enabler, enabler, "+" + Num(Sum(T(enabler)!.DebuffBonus)),
-                Loc.Text("WHO_CARRIED.award.enabler_detail", RecapBuilder.JoinAnd(Labels(T(enabler)!.DebuffBonus))));
+            Give(Enabler, enabler, "+" + Num(T(enabler)!.BonusDamage),
+                Loc.Text("WHO_CARRIED.award.enabler_detail", RecapBuilder.JoinAnd(Labels(T(enabler)!.BonusSources))));
 
         // Clutch: the lowest share of max HP anyone lived through, if it was a real close call.
         (PlayerInfo Player, int Hp, int Max)? low = null;

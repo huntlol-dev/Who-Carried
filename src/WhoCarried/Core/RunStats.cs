@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 
 namespace WhoCarried.Core;
 
@@ -62,6 +63,20 @@ public sealed class PlayerTotals
     /// Already inside the teammates' own damage; shown alongside, never added to team totals.
     /// </summary>
     public Dictionary<string, SourceTotal> DebuffBonus { get; set; } = new();
+
+    /// <summary>
+    /// Extra damage teammates dealt because of buffs this player gave them (Strength), by power. Already inside the
+    /// teammates' own damage; shown alongside, never added to team totals.
+    /// </summary>
+    public Dictionary<string, SourceTotal> BuffBonus { get; set; } = new();
+
+    /// <summary>All the bonus damage this player set up for teammates: debuffs' and buffs'. Worked out, never saved.</summary>
+    [JsonIgnore]
+    public int BonusDamage => DebuffBonus.Values.Sum(b => b.Amount) + BuffBonus.Values.Sum(b => b.Amount);
+
+    /// <summary>The debuffs and buffs behind <see cref="BonusDamage"/>, by key. Worked out, never saved.</summary>
+    [JsonIgnore]
+    public Dictionary<string, SourceTotal> BonusSources => DebuffBonus.Concat(BuffBonus).ToDictionary(kv => kv.Key, kv => kv.Value);
 
     /// <summary>HP this player's debuffs (Weak, Strength loss) kept off the team, themselves included, by power.</summary>
     public Dictionary<string, SourceTotal> DebuffPrevented { get; set; } = new();
@@ -266,6 +281,12 @@ public sealed class RunStats
     {
         if (amount <= 0) return;
         Entry(GetOrAdd(KeyFor(playerId)).DebuffBonus, debuff).Amount += amount;
+    }
+
+    public void RecordBuffBonus(ulong playerId, SourceRef buff, int amount)
+    {
+        if (amount <= 0) return;
+        Entry(GetOrAdd(KeyFor(playerId)).BuffBonus, buff).Amount += amount;
     }
 
     public void RecordDebuffPrevented(ulong playerId, SourceRef debuff, int hp)
