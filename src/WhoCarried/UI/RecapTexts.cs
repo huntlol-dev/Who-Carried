@@ -86,6 +86,7 @@ internal static class RecapTexts
         AwardBuilder.CarePackage => GameArt.Get(GameArt.Chest),
         AwardBuilder.Bodyguard => GameArt.Get(GameArt.Guarded),
         AwardBuilder.Guardian => GameArt.Get(GameArt.Intercept),
+        AwardBuilder.Medic => GameArt.Get(GameArt.Regen),
         AwardBuilder.Coach => GameArt.Get(GameArt.Clipboard),
         AwardBuilder.Playmaker => GameArt.Get(GameArt.Pawn),
         _ => GameArt.Get(GameArt.Trophy),

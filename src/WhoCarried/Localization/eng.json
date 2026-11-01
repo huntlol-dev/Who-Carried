@@ -169,6 +169,7 @@
   "WHO_CARRIED.support.draws": "Draws",
   "WHO_CARRIED.support.energy": "Energy",
   "WHO_CARRIED.support.heading": "Given to teammates",
+  "WHO_CARRIED.support.healing": "Healing",
   "WHO_CARRIED.support.hint": "What each player gave their teammates. What players give themselves isn't counted.",
   "WHO_CARRIED.support.protection": "Damage prevented",
   "WHO_CARRIED.support.solo": "Support is what players give their teammates in co-op.",

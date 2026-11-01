@@ -23,7 +23,8 @@ internal static class GameArt
         MapMarker = "map_marker", HighFive = "high_five", Explosion = "explosion", Rampart = "rampart",
         BrokenBlock = "broken_block", Guarded = "guarded", Leader = "leader", Wrench = "wrench", Factory = "factory",
         Dummy = "dummy", Blur = "blur", Lightning = "lightning", Clipboard = "clipboard", Pawn = "pawn", Shell = "shell",
-        Peak = "peak", Tainted = "tainted", Covered = "covered", Intercept = "intercept";
+        Peak = "peak", Tainted = "tainted", Covered = "covered", Intercept = "intercept", HealIntent = "heal_intent",
+        Regen = "regen";
 
     private static readonly Dictionary<string, string> Paths = new()
     {
@@ -53,6 +54,7 @@ internal static class GameArt
         [CardReward] = "res://images/ui/reward_screen/reward_icon_card.png",
         [Chest] = "res://images/ui/reward_screen/reward_icon_shared_relic.png",
         [DebuffIntent] = "res://images/packed/intents/intent_debuff.png",
+        [HealIntent] = "res://images/packed/intents/intent_heal.png",
         [MapMarker] = "res://images/packed/map/icons/map_spoils_map_marker.png",
         [HighFive] = Powers + "tag_team_power.png",
         [Explosion] = Powers + "vigor_power.png",
@@ -61,6 +63,7 @@ internal static class GameArt
         [Guarded] = Powers + "guarded_power.png",
         [Covered] = Powers + "covered_power.png",
         [Intercept] = Powers + "intercept_power.png",
+        [Regen] = Powers + "regen_power.png",
         [Leader] = Powers + "leadership_power.png",
         [Wrench] = Powers + "tools_of_the_trade_power.png",
         [Factory] = Powers + "smokestack_power.png",

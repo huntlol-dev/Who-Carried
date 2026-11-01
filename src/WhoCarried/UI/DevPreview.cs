@@ -702,6 +702,7 @@ internal static class DevPreview
                     stats.RecordSupport(from, to, SupportKind.Energy, help.Next(0, i == 1 ? 3 : 2));
                     stats.RecordSupport(from, to, SupportKind.Block, help.Next(0, i == 2 ? 12 : 4) * act);
                     stats.RecordSupport(from, to, SupportKind.Protection, help.Next(0, i == 1 ? 14 : 5) * act);
+                    stats.RecordSupport(from, to, SupportKind.Healing, help.Next(0, i == 2 ? 12 : 4) * act);
                     stats.RecordCardGeneration(from, to, i % 2 == 0 ? shiv : soul, i == 2 ? fight % 2 + help.Next(0, 2) : help.Next(0, 5) / 4);
                     stats.RecordSupport(from, to, SupportKind.Draws, help.Next(0, i == 3 ? 3 : 2));
                 }

@@ -72,6 +72,8 @@ internal static class SupportTab
             "WHO_CARRIED.support.block_given"),
         new("WHO_CARRIED.support.protection", RecapTheme.Relic, r => r.Protection, (_, _) => GameArt.Get(GameArt.Covered),
             AwardBuilder.Guardian),
+        new("WHO_CARRIED.support.healing", RecapTheme.Healed, r => r.Healing, (_, _) => GameArt.Get(GameArt.HealIntent),
+            AwardBuilder.Medic),
         new("WHO_CARRIED.support.buffs", RecapTheme.Taken, r => r.Buffs, (k, _) => k.Icon(DebuffBuilder.IconPrefix + "STRENGTH_POWER"),
             AwardBuilder.Coach),
         new("WHO_CARRIED.support.draws", RecapTheme.Teal, r => r.Draws, (_, _) => GameArt.Get(GameArt.DrawPile), AwardBuilder.Playmaker),
