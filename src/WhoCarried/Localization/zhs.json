@@ -168,6 +168,7 @@
   "WHO_CARRIED.support.energy": "能量",
   "WHO_CARRIED.support.heading": "给队友的支援",
   "WHO_CARRIED.support.hint": "每位玩家给予队友的帮助。给自己的不计入。",
+  "WHO_CARRIED.support.protection": "挡下的伤害",
   "WHO_CARRIED.support.solo": "支援是联机时玩家给予队友的帮助。",
   "WHO_CARRIED.tab.awards": "荣誉",
   "WHO_CARRIED.tab.debuffs": "减益",

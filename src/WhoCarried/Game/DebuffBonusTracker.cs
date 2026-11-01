@@ -146,6 +146,45 @@ internal static class DebuffBonusTracker
         }
     }
 
+    /// <summary>
+    /// Buffs on a player (or pet) that another player applied and that shrink this hit (Covered ×0, Guarded ×0.5),
+    /// with who applied each and its multiplier.
+    /// </summary>
+    public static IReadOnlyList<(PowerModel Power, ulong Giver, decimal Multiplier)> Protectors(Creature target, Creature dealer,
+        decimal amount, ValueProp props, CardModel? cardSource, ulong victim)
+    {
+        var found = new List<(PowerModel, ulong, decimal)>();
+        foreach (PowerModel power in target.Powers.ToList())
+        {
+            if (power.Type != PowerType.Buff || FactsExtractor.PlayerIdOf(power.Applier) is not ulong giver || giver == victim) continue;
+            decimal multiplier;
+            try { multiplier = GameCompat.DamageMultiplicative(power, target, amount, props, dealer, cardSource); }
+            catch (Exception) { continue; }
+            if (multiplier >= 0m && multiplier < 1m) found.Add((power, giver, multiplier));
+        }
+        return found;
+    }
+
+    /// <summary>
+    /// The game's damage for a hit starting at <paramref name="damage"/> with <paramref name="leaveOut"/> left out:
+    /// additive modifiers, every other multiplier, then damage caps, in the game's order. Null if it can't be worked out.
+    /// </summary>
+    public static decimal? DamageWithout(IRunState run, Creature target, Creature dealer, decimal damage, ValueProp props,
+        CardModel? cardSource, IReadOnlyCollection<AbstractModel> leaveOut)
+    {
+        try
+        {
+            decimal added = GameCompat.ModifyDamage(run, target.CombatState, target, dealer, damage, props, cardSource,
+                ModifyDamageHookType.Additive, CardPreviewMode.None);
+            decimal now = added;
+            foreach (AbstractModel model in run.IterateHookListeners(target.CombatState))
+                if (!leaveOut.Contains(model)) now *= GameCompat.DamageMultiplicative(model, target, now, props, dealer, cardSource);
+            return Math.Max(0m, GameCompat.ModifyDamage(run, target.CombatState, target, dealer, Math.Max(0m, now), props,
+                cardSource, ModifyDamageHookType.Cap, CardPreviewMode.None));
+        }
+        catch (Exception) { return null; }
+    }
+
     /// <summary>Temporary Strength-down debuffs on an enemy (Piercing Wail, Dark Shackles) and how much Strength each removes.</summary>
     public static IReadOnlyList<(PowerModel Power, int Amount)> TemporaryStrengthLoss(Creature enemy) =>
         enemy.Powers.Where(p => p is TemporaryStrengthPower && p.Type == PowerType.Debuff && p.Amount > 0)

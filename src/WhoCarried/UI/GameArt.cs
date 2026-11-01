@@ -23,7 +23,7 @@ internal static class GameArt
         MapMarker = "map_marker", HighFive = "high_five", Explosion = "explosion", Rampart = "rampart",
         BrokenBlock = "broken_block", Guarded = "guarded", Leader = "leader", Wrench = "wrench", Factory = "factory",
         Dummy = "dummy", Blur = "blur", Lightning = "lightning", Clipboard = "clipboard", Pawn = "pawn", Shell = "shell",
-        Peak = "peak", Tainted = "tainted";
+        Peak = "peak", Tainted = "tainted", Covered = "covered", Intercept = "intercept";
 
     private static readonly Dictionary<string, string> Paths = new()
     {
@@ -59,6 +59,8 @@ internal static class GameArt
         [Rampart] = Powers + "rampart_power.png",
         [BrokenBlock] = Powers + "no_block_power.png",
         [Guarded] = Powers + "guarded_power.png",
+        [Covered] = Powers + "covered_power.png",
+        [Intercept] = Powers + "intercept_power.png",
         [Leader] = Powers + "leadership_power.png",
         [Wrench] = Powers + "tools_of_the_trade_power.png",
         [Factory] = Powers + "smokestack_power.png",

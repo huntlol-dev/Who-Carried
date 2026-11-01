@@ -287,7 +287,28 @@ internal static class Tracker
             int extra = DebuffBonus.HpDifference(amount, amount / vulnerable.Multiplier, block, hp);
             _stats.RecordDebuffCost(victim, DebuffRef(vulnerable.Power), RunStats.CostTaken, extra);
         }
+        CreditProtection(target, amount, baseDamage, props, dealer, cardSource, victim, block, hp);
         Touch();
+    }
+
+    /// <summary>
+    /// Damage a teammate's buff kept off this hit (Covered, Guarded), credited to whoever applied it. A ×0 buff is undone
+    /// by working the hit out again from where it started; without that, it gets nothing.
+    /// </summary>
+    private static void CreditProtection(Creature target, decimal amount, decimal? baseDamage, ValueProp props, Creature dealer,
+                                         CardModel? cardSource, ulong victim, int block, int hp)
+    {
+        var protectors = DebuffBonusTracker.Protectors(target, dealer, amount, props, cardSource, victim);
+        if (protectors.Count == 0 || _run == null) return;
+        List<decimal> multipliers = protectors.Select(p => p.Multiplier).ToList();
+        decimal? without = Protection.Undo(amount, multipliers)
+            ?? (baseDamage is decimal start
+                ? DebuffBonusTracker.DamageWithout(_run, target, dealer, start, props, cardSource,
+                    protectors.Select(p => (AbstractModel)p.Power).ToList())
+                : null);
+        int[] shares = Protection.Shares(amount, without, multipliers, block, hp);
+        for (int i = 0; i < protectors.Count; i++)
+            Support(protectors[i].Giver, victim, SupportKind.Protection, shares[i], protectors[i].Power.Id.Entry);
     }
 
     /// <summary>
