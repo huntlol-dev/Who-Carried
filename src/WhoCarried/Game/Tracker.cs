@@ -423,9 +423,25 @@ internal static class Tracker
     public static void OnHealed(Creature creature, decimal amount)
     {
         if (FactsExtractor.PlayerIdOf(creature) is not ulong recipient) return;
+        if (!Healing.Lands(creature.IsPlayer, CombatManager.Instance.IsEnding)) return;
         int restored = Healing.Restored(amount, creature.CurrentHp, creature.MaxHp);
-        Support(SupportGiver.Find(_run, PotionUse.Owner), recipient, SupportKind.Healing, restored,
-            PotionUse.Id ?? SupportGiver.Running());
+        if (restored <= 0) return;
+
+        // A buff on them healing at a turn's edge (Regen): shared by who put its stacks on, a later teammate's included.
+        if (PotionUse.Owner == null && EffectSources.Running is PowerModel buff && buff.Owner == creature &&
+            DebuffBonusTracker.BuffStacksOn(buff) is var (players, total))
+        {
+            int[] shares = Healing.Split(restored, players.Select(p => p.Weight).ToList(), total);
+            for (int i = 0; i < players.Count; i++)
+                Support(players[i].Player, recipient, SupportKind.Healing, shares[i], buff.Id.Entry);
+            return;
+        }
+
+        // A revive (a death prevented or undone) is the dying player's own relic or potion, never a card that happens
+        // to be running. Most heals with no giver are a player's own (rest sites, relics), so they aren't logged.
+        bool revive = creature.IsDead || creature.CurrentHp <= 0;
+        if (SupportGiver.Find(_run, PotionUse.Owner, cardsCount: !revive) is not ulong giver) return;
+        Support(giver, recipient, SupportKind.Healing, restored, PotionUse.Id ?? SupportGiver.Running());
     }
 
     /// <summary>Block a player or their pet gained, after modifiers: a teammate's card that gave it names the giver.</summary>
@@ -566,6 +582,9 @@ internal static class Tracker
         if (amount > 0 && power.Type == PowerType.Buff && FactsExtractor.PlayerIdOf(power.Owner) is ulong buffed &&
             FactsExtractor.PlayerIdOf(applier) is ulong buffer)
             Support(buffer, buffed, SupportKind.Buffs, (int)Math.Round(amount), power.Id.Entry);
+        // Every buff stack on a player, theirs or not, so a heal it makes (Regen) is shared by who put the stacks on.
+        if (amount > 0 && power.Type == PowerType.Buff && FactsExtractor.PlayerIdOf(power.Owner) != null)
+            DebuffBonusTracker.AddBuffStacks(power, FactsExtractor.PlayerIdOf(applier), (int)Math.Round(amount));
         if (amount <= 0 || power.Type != PowerType.Debuff) return;
         Creature? target = power.Owner;
         int stacks = (int)Math.Round(amount);

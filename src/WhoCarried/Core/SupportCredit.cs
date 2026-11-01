@@ -10,10 +10,15 @@ public static class SupportCredit
     /// <param name="turnEffect">The player behind the content whose turn hook is running (a power's applier, a relic's owner).</param>
     /// <param name="midEffect">Players with a card or potion taking effect right now; null when this game can't say.</param>
     /// <param name="actionOwner">The running action's player; only asked when <paramref name="midEffect"/> is null.</param>
-    public static ulong? Giver(ulong? named, ulong? turnEffect, IReadOnlyCollection<ulong>? midEffect, ulong? actionOwner)
+    /// <param name="cardsCount">
+    /// False when a card or action that happens to be running can't have given it (a revive is the dying player's own).
+    /// </param>
+    public static ulong? Giver(ulong? named, ulong? turnEffect, IReadOnlyCollection<ulong>? midEffect, ulong? actionOwner,
+                               bool cardsCount = true)
     {
         if (named != null) return named;
         if (turnEffect != null) return turnEffect;
+        if (!cardsCount) return null;
         if (midEffect == null) return actionOwner;
         return midEffect.Count == 1 ? midEffect.First() : null;
     }

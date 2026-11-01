@@ -8,7 +8,8 @@ namespace WhoCarried.Game;
 internal static class SupportGiver
 {
     /// <param name="named">A giver the game named itself; wins when there is one.</param>
-    public static ulong? Find(IRunState? run, ulong? named = null)
+    /// <param name="cardsCount">False for help a running card or action can't have given (see <see cref="SupportCredit.Giver"/>).</param>
+    public static ulong? Find(IRunState? run, ulong? named = null, bool cardsCount = true)
     {
         ulong? turnEffect = EffectSources.Running is AbstractModel effect ? FactsExtractor.Candidate(effect).OwnerId : null;
         IReadOnlyCollection<ulong>? midEffect = MidEffect(run);
@@ -19,7 +20,7 @@ internal static class SupportGiver
             try { actionOwner = GameCompat.RunningActionOwner(); }
             catch (Exception) { }
         }
-        return SupportCredit.Giver(named, turnEffect, midEffect, actionOwner);
+        return SupportCredit.Giver(named, turnEffect, midEffect, actionOwner, cardsCount);
     }
 
     /// <summary>What was running, for the log: the turn hook's content, the card or potion in play, or "?".</summary>

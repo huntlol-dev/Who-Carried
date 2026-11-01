@@ -229,6 +229,22 @@ internal static class DebuffBonusTracker
         else Stacks.GetOrCreateValue(power).Add(player, stacks);
     }
 
+    private static readonly ConditionalWeakTable<PowerModel, StackLedger> BuffStacks = new();
+
+    /// <summary>Stacks landing on a player's (or pet's) buff, like Regen; <paramref name="player"/> null when no player applied them.</summary>
+    public static void AddBuffStacks(PowerModel power, ulong? player, int stacks) => BuffStacks.GetOrCreateValue(power).Add(player, stacks);
+
+    /// <summary>
+    /// Each player's stacks still on a buff, and how many it has in all; null when none were seen going on, or its
+    /// amount isn't a stack count.
+    /// </summary>
+    public static (IReadOnlyList<(ulong Player, int Weight)> Players, int Total)? BuffStacksOn(PowerModel power)
+    {
+        if (power.Amount <= 0 || !BuffStacks.TryGetValue(power, out StackLedger? ledger)) return null;
+        ledger.SyncTo(power.Amount);
+        return (ledger.Active(), power.Amount);
+    }
+
     /// <summary>
     /// Shares out <paramref name="damage"/> that a Poison or Doom pile just dealt, by who owns it. Null when no player
     /// has a share in it.
