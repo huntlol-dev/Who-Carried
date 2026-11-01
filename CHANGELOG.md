@@ -7,6 +7,7 @@
 ### Added
 
 - **Damage prevented** in Support: damage your buffs kept off teammates, like Intercept (they take nothing from attacks) and Tank (they take half), with a new award, **Guardian**.
+- **Healing** in Support: HP you restored to teammates, like a Blood Potion thrown at them or Regen you gave them, in or out of a fight, with a new award, **Medic**.
 
 ## [1.3.1] — 2026-11-01
 

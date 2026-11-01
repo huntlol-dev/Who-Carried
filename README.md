@@ -9,10 +9,10 @@ When a run ends, the recap opens over the victory or defeat screen and deals eve
 ## What it shows
 
 - **Scoreboard:** each player's damage, share of the team's damage, enemy block knocked off, and the bonus damage their Vulnerable set up for teammates. A skull on each portrait counts how many times that player died, the wipe that loses a run included. "The climb" stacks every fight of the run along the map.
-- **Awards:** seventeen titles, one winner each (Heavy hitter, Enabler, Clutch, Protector, Battery, Care package, Bodyguard, Guardian, Coach, Playmaker, Wall, Siege breaker, Fight leader, Jack of all trades, Card factory, Unscathed, Punching bag), plus the game's own end-of-run badges.
+- **Awards:** eighteen titles, one winner each (Heavy hitter, Enabler, Clutch, Protector, Battery, Care package, Bodyguard, Guardian, Medic, Coach, Playmaker, Wall, Siege breaker, Fight leader, Jack of all trades, Card factory, Unscathed, Punching bag), plus the game's own end-of-run badges.
 - **Sources:** every card, relic, power, potion and orb that dealt damage, per player, plus HP a relic like Fur Coat cut without hitting, on its own line (not damage).
 - **Debuffs:** who stacked what, the damage Weak and Strength-down kept off the team, and what enemy debuffs cost each player.
-- **Support:** the energy, cards, block, buffs and draws each player gave their teammates, and the damage their buffs kept off them, then which cards they made for them (Souls included), each with a bar against the card they gave most.
+- **Support:** the energy, cards, block, buffs and draws each player gave their teammates, the damage their buffs kept off them and the HP they restored to them, then which cards they made for them (Souls included), each with a bar against the card they gave most.
 - **Timeline:** damage per fight across the run.
 - **Defense:** damage taken, blocked and healed, and how close anyone came to dying.
 - **Decks:** everyone's final deck, with the damage each card dealt, and the gold each player earned over the run.
