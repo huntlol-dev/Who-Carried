@@ -12,7 +12,7 @@
 
 ## Global constraints
 
-- Branch `feature/protection-given` from `main`. Commit after each task. Don't push. When done, squash-merge into `main` as one commit, subject `Damage prevented for teammates, and the Guardian award`.
+- Work on `feature/protection-given`, fast-forwarded to `main` first (it holds only this spec and plan, already on `main`). Commit after each task. When done, fast-forward `main` to the branch, keeping history linear: no merge commit or squash. Ask the owner before pushing.
 - Build and test with `"/c/Program Files/dotnet/dotnet.exe"`; build against both game versions (default and `-p:GameData="E:/Claude/sts2-refs/v0.107.1"`).
 - No card, power or mod is named in code. Buffs are found by type (`PowerType.Buff`), applier (another player) and multiplier (below 1).
 - Every new English string gets its `zhs.json` entry in the same commit, using the game's own Chinese terms.
@@ -404,4 +404,4 @@ git commit -m "feat: count damage teammates' buffs kept off, and show it in Supp
 
 - [ ] **Step 5: A real co-op fight** (the owner's next run): Intercept on a teammate an enemy attacks, and Tank. `events.log` shows `gave N protection to … | COVERED_POWER` and `| GUARDED_POWER`, and N matches the damage the hit would have done.
 
-- [ ] **Step 6: Finish.** Report to the owner. When they're happy, squash-merge into `main`, subject `Damage prevented for teammates, and the Guardian award`, then run `git branch -D feature/protection-given`. Don't push.
+- [ ] **Step 6: Finish.** Report to the owner. When they're happy, fast-forward `main` to the branch (if it isn't directly on top of `main`, ask before rebasing), then run `git branch -d feature/protection-given`. Ask before pushing `main`.

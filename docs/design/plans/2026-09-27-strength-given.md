@@ -12,7 +12,7 @@
 
 ## Global constraints
 
-- Branch `feature/strength-given` from `main`. Commit after each task. Don't push. When done, squash-merge into `main` as one commit, subject `Strength you give teammates counts as your bonus damage`.
+- Work on `feature/strength-given`, fast-forwarded to `main` first (it holds only this spec and plan, already on `main`). Commit after each task. When done, fast-forward `main` to the branch, keeping history linear: no merge commit or squash. Ask the owner before pushing.
 - Build and test with `"/c/Program Files/dotnet/dotnet.exe"`; build against both game versions (default and `-p:GameData="E:/Claude/sts2-refs/v0.107.1"`).
 - Vanilla `StrengthPower` and `TemporaryStrengthPower` may be named (the tracker already does). No card, potion or mod is named.
 - Every new or changed English string gets its `zhs.json` counterpart in the same commit.
@@ -466,4 +466,4 @@ git commit -m "feat: credit damage from Strength given to teammates"
 
 - [ ] **Step 5: A real co-op run:** a Strength Potion thrown at a teammate, then their attacks, once on a Vulnerable enemy. `events.log` shows `buff bonus via STRENGTH_POWER` lines whose `+N Strength` matches the gift, and a hit with both Vulnerable and Strength shows both lines without their sum going over the hit's HP.
 
-- [ ] **Step 6: Finish.** Report to the owner. When they're happy, squash-merge into `main`, subject `Strength you give teammates counts as your bonus damage`, then run `git branch -D feature/strength-given`. Don't push.
+- [ ] **Step 6: Finish.** Report to the owner. When they're happy, fast-forward `main` to the branch (if it isn't directly on top of `main`, ask before rebasing), then run `git branch -d feature/strength-given`. Ask before pushing `main`.

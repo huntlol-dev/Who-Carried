@@ -12,7 +12,7 @@
 
 ## Global constraints
 
-- Branch `feature/healing-given` from `main`. Commit after each task. Don't push. When done, squash-merge into `main` as one commit, subject `Healing given to teammates, and the Medic award`.
+- Work on `feature/healing-given`, fast-forwarded to `main` first (it holds only this spec and plan, already on `main`). Commit after each task. When done, fast-forward `main` to the branch, keeping history linear: no merge commit or squash. Ask the owner before pushing.
 - Build and test with `"/c/Program Files/dotnet/dotnet.exe"`; build against both game versions (default and `-p:GameData="E:/Claude/sts2-refs/v0.107.1"`).
 - No potion, power or mod is named in code.
 - Every new English string gets its `zhs.json` entry in the same commit.
@@ -40,7 +40,7 @@
 | `src/WhoCarried/Game/PotionUse.cs` | New: the potion being used, and its patch |
 | `src/WhoCarried/Game/Patches.cs`, `ModEntry.cs` | `HealPatch`; register it and `PotionUsePatch` in `PatchClasses` |
 | `src/WhoCarried/Game/Tracker.cs` | `OnHealed` |
-| `src/WhoCarried/UI/SupportTab.cs`, `GameArt.cs`, `RecapTexts.cs`, `RecapTheme.cs`, `DevPreview.cs` | The Support card, art, award art, its colour, sample data |
+| `src/WhoCarried/UI/SupportTab.cs`, `GameArt.cs`, `RecapTexts.cs`, `DevPreview.cs` | The Support card (in the existing `RecapTheme.Healed` colour), art, award art, sample data |
 | `src/WhoCarried/Localization/eng.json`, `zhs.json` | Three keys |
 | `tests/WhoCarried.Tests/HealingTests.cs` (new), `SupportTests.cs`, `AwardTests.cs` | Tests |
 | `README.md`, `CHANGELOG.md` | Docs |
@@ -281,15 +281,11 @@ git commit -m "feat: count HP restored to teammates, potions thrown at them incl
 `SupportTab.Kinds`, after the Block kind (or after Damage prevented if present):
 
 ```csharp
-        new("WHO_CARRIED.support.healing", RecapTheme.Heal, r => r.Healing, (_, _) => GameArt.Get(GameArt.HealIntent),
+        new("WHO_CARRIED.support.healing", RecapTheme.Healed, r => r.Healing, (_, _) => GameArt.Get(GameArt.HealIntent),
             AwardBuilder.Medic),
 ```
 
-Add the colour to `RecapTheme.cs`, after `Blocked` (line 30), in the file's own style:
-
-```csharp
-    public static readonly Color Heal = new("7bd389");
-```
+`RecapTheme.Healed` already exists; don't add another green.
 
 `DevPreview.cs`, with the other sample support:
 
@@ -324,4 +320,4 @@ git commit -m "feat: show healing given in Support, with the Medic award's pictu
 
 - [ ] **Step 5: A real co-op run** (the owner's next run): a Blood Potion thrown at a damaged teammate in a fight and on the map, and a Regen Potion on a teammate. `events.log` shows `gave N healing to …` with N equal to the HP they actually regained.
 
-- [ ] **Step 6: Finish.** Report to the owner. When they're happy, squash-merge into `main`, subject `Healing given to teammates, and the Medic award`, then run `git branch -D feature/healing-given`. Don't push.
+- [ ] **Step 6: Finish.** Report to the owner. When they're happy, fast-forward `main` to the branch (if it isn't directly on top of `main`, ask before rebasing), then run `git branch -d feature/healing-given`. Ask before pushing `main`.
