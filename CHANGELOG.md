@@ -8,6 +8,7 @@
 
 - **Damage prevented** in Support: damage your buffs kept off teammates, like Intercept (they take nothing from attacks) and Tank (they take half), with a new award, **Guardian**.
 - **Healing** in Support: HP you restored to teammates, like a Blood Potion thrown at them or Regen you gave them, in or out of a fight, with a new award, **Medic**.
+- Strength you give a teammate (Blaze, Coordinate, a Strength or Flex Potion thrown at them, Mazaleth's Gift) now counts the extra damage it adds to their attacks as your **bonus damage**, like your Vulnerable does, and for **Enabler**.
 
 ## [1.3.1] — 2026-11-01
 
