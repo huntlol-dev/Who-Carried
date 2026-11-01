@@ -205,6 +205,7 @@ public static class AwardTests
         s.RecordSupport(2, 1, SupportKind.Buffs, 3);
         s.RecordSupport(1, 2, SupportKind.Draws, 4);
         s.RecordSupport(2, 1, SupportKind.Protection, 20);
+        s.RecordSupport(1, 2, SupportKind.Healing, 15);
         IReadOnlyList<Award> a = AwardBuilder.Build(s, new[] { Alice, Bob }, new Dictionary<ulong, DefenseTotals>());
         Check.Equal("Alice", Find(a, AwardBuilder.Battery)!.PlayerName, "battery");
         Check.Equal("3", Find(a, AwardBuilder.Battery)!.Value, "energy given");
@@ -216,6 +217,8 @@ public static class AwardTests
         Check.Equal("Alice", Find(a, AwardBuilder.Playmaker)!.PlayerName, "playmaker");
         Check.Equal("Bob", Find(a, AwardBuilder.Guardian)!.PlayerName, "guardian");
         Check.Equal("damage kept off teammates", Find(a, AwardBuilder.Guardian)!.Detail, "guardian detail");
+        Check.Equal("Alice", Find(a, AwardBuilder.Medic)!.PlayerName, "medic");
+        Check.Equal("HP restored to teammates", Find(a, AwardBuilder.Medic)!.Detail, "medic detail");
     }
 
     [Test]
@@ -228,8 +231,9 @@ public static class AwardTests
         s.RecordSupport(1, 2, SupportKind.Buffs, AwardBuilder.MinBuffsGiven - 1);
         s.RecordSupport(1, 2, SupportKind.Draws, AwardBuilder.MinDrawsGiven - 1);
         s.RecordSupport(1, 2, SupportKind.Protection, AwardBuilder.MinProtectionGiven - 1);
+        s.RecordSupport(1, 2, SupportKind.Healing, AwardBuilder.MinHealingGiven - 1);
         IReadOnlyList<Award> a = AwardBuilder.Build(s, new[] { Alice, Bob }, new Dictionary<ulong, DefenseTotals>());
-        foreach (string title in new[] { AwardBuilder.Battery, AwardBuilder.CarePackage, AwardBuilder.Bodyguard, AwardBuilder.Coach, AwardBuilder.Playmaker, AwardBuilder.Guardian })
+        foreach (string title in new[] { AwardBuilder.Battery, AwardBuilder.CarePackage, AwardBuilder.Bodyguard, AwardBuilder.Coach, AwardBuilder.Playmaker, AwardBuilder.Guardian, AwardBuilder.Medic })
             Check.True(Find(a, title) == null, $"{title} below its minimum");
     }
 

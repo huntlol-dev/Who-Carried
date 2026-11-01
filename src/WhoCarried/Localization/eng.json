@@ -26,6 +26,8 @@
   "WHO_CARRIED.award.hp": "{0} HP",
   "WHO_CARRIED.award.jack_of_all_trades": "Jack of all trades",
   "WHO_CARRIED.award.jack_of_all_trades_detail": "different cards, relics and powers that dealt damage",
+  "WHO_CARRIED.award.medic": "Medic",
+  "WHO_CARRIED.award.medic_detail": "HP restored to teammates",
   "WHO_CARRIED.award.playmaker": "Playmaker",
   "WHO_CARRIED.award.playmaker_detail": "cards teammates drew",
   "WHO_CARRIED.award.protector": "Protector",

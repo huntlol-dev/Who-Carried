@@ -61,10 +61,10 @@ public sealed record DefenseTotals(int Taken, int Healed, int LowestHp = 0, int 
 
 /// <summary>What one player gave their teammates over the run (see <see cref="RunStats.RecordSupport"/>).</summary>
 public sealed record SupportRow(string Label, string ColorHex, string? IconKey, string Character,
-                                int Energy, int Cards, int Block, int Buffs, int Draws, int Protection = 0)
+                                int Energy, int Cards, int Block, int Buffs, int Draws, int Protection = 0, int Healing = 0)
 {
     /// <summary>Whether this player gave a teammate anything at all.</summary>
-    public bool Any => Energy + Cards + Block + Buffs + Draws + Protection > 0;
+    public bool Any => Energy + Cards + Block + Buffs + Draws + Protection + Healing > 0;
 }
 
 public sealed record Highlight(string Label, string Value, string Sub);
@@ -348,5 +348,5 @@ public static class RecapBuilder
 
     private static SupportRow Support(PlayerInfo p, PlayerTotals? t) =>
         new(p.Name, p.ColorHex, IconOf(p), p.Character, t?.EnergyGiven ?? 0, t?.CardsGiven ?? 0, t?.BlockGiven ?? 0,
-            t?.BuffsGiven ?? 0, t?.CardsDrawnForTeam ?? 0, t?.DamagePreventedForTeam ?? 0);
+            t?.BuffsGiven ?? 0, t?.CardsDrawnForTeam ?? 0, t?.DamagePreventedForTeam ?? 0, t?.HpHealedForTeam ?? 0);
 }

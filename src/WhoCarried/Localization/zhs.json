@@ -26,6 +26,8 @@
   "WHO_CARRIED.award.hp": "{0} 生命",
   "WHO_CARRIED.award.jack_of_all_trades": "多面能手",
   "WHO_CARRIED.award.jack_of_all_trades_detail": "造成伤害的卡牌、遗物与能力种类",
+  "WHO_CARRIED.award.medic": "医者",
+  "WHO_CARRIED.award.medic_detail": "为队友恢复的生命",
   "WHO_CARRIED.award.playmaker": "组织核心",
   "WHO_CARRIED.award.playmaker_detail": "让队友抽的牌",
   "WHO_CARRIED.award.protector": "团队守护者",
