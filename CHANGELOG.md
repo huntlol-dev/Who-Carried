@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- German, following the game's language.
+
 ### Fixed
 
 - **Scoreboard card borders are smooth again.** The neon outlines were drawn without smoothing, so on the tilted cards they looked jagged and broke into dashes, most of all at lower resolutions. They now have soft edges, like the rest of the card.
