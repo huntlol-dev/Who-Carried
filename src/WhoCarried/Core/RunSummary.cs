@@ -125,7 +125,15 @@ public sealed class RunSummary
     {
         try
         {
-            return File.Exists(path) ? JsonSerializer.Deserialize(File.ReadAllText(path), WhoCarriedJson.Default.RunSummary) : null;
+            if (!File.Exists(path)) return null;
+            RunSummary? summary = JsonSerializer.Deserialize(File.ReadAllText(path), WhoCarriedJson.Default.RunSummary);
+            if (summary == null) return null;
+            summary.Players ??= new();
+            foreach (string key in summary.Players.Where(kv => kv.Value == null).Select(kv => kv.Key).ToList())
+                summary.Players.Remove(key);
+            foreach (PlayerSummary p in summary.Players.Values)
+                p.Deck ??= new();
+            return summary;
         }
         catch (Exception)
         {

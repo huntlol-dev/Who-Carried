@@ -93,6 +93,22 @@ public static class RunSummaryTests
     }
 
     [Test]
+    public static void NullPlayersLoadsEmpty()
+    {
+        string path = TempFile();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "{\"Players\":null}");
+        RunSummary? loaded = RunSummary.Load(path);
+        Check.True(loaded != null, "loaded");
+        Check.Equal(0, loaded!.Defense().Count, "defense");
+        Check.Equal(0, loaded.Decks().Count, "decks");
+        File.WriteAllText(path, "{\"Players\":{\"7\":{\"Deck\":null},\"8\":null}}");
+        RunSummary? second = RunSummary.Load(path);
+        Check.Equal(0, second!.Decks()[7UL].Count, "null deck");
+        Check.Equal(1, second.Players.Count, "null player dropped");
+    }
+
+    [Test]
     public static void BrokenFileLoadsNull()
     {
         string path = TempFile();

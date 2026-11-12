@@ -73,6 +73,18 @@ public sealed class RunFolders(string root)
         return path;
     }
 
+    /// <summary>Full paths of every folder named like a run. Never throws.</summary>
+    public IReadOnlyList<string> All() => RunFoldersOrEmpty().ToList();
+
+    /// <summary>"2026-11-07_2205_SEED" → 7 Nov 2026 22:05 local; null if the name holds no real date.</summary>
+    public static DateTime? StartOf(string folderName)
+    {
+        if (!IsRunFolderName(folderName)) return null;
+        return DateTime.TryParseExact(folderName[..15], "yyyy-MM-dd_HHmm", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime t)
+            ? DateTime.SpecifyKind(t, DateTimeKind.Local)
+            : null;
+    }
+
     /// <summary>The run played most recently, or null when there's none.</summary>
     public string? Newest() => RunFoldersOrEmpty().OrderByDescending(SafeLastPlayed).FirstOrDefault();
 
