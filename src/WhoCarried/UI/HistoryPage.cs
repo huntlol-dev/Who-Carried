@@ -32,6 +32,9 @@ internal sealed record HistoryHandle(Control Root, Action Refresh, Action<PadCom
 /// </summary>
 internal static class HistoryPage
 {
+    /// <summary>The name of the page's 1600 × 900 stage, which the "More" menu keeps inside.</summary>
+    internal const string StageName = "Stage";
+
     public static HistoryHandle Create(HistoryView view, Func<string?, Texture2D?> icons, HistoryActions actions, DateTime today)
     {
         var page = new Page(view, icons, actions, today);
@@ -60,16 +63,25 @@ internal static class HistoryPage
         private ulong _lastClickAt;
         private bool _arrived, _restoring;
 
-        /// <summary>Registers a hover tooltip on a control. Task 9 supplies the page's tooltip; until then, none.</summary>
-        private readonly Action<Control, string, string?> _tip = (_, _, _) => { };
+        /// <summary>Registers a hover tooltip on a control: the page's one tip box (see <see cref="Tip"/>).</summary>
+        private readonly Action<Control, string, string?> _tip;
+        private readonly PanelContainer _tipBox;
+        private readonly Label _tipText, _tipSecond;
+        private Control? _tipOn;
 
         /// <summary>
-        /// The left of the filter row, for the filters (Task 9). It runs from the row's left edge to the key hints.
+        /// The left of the filter row, holding the filters. It runs from the row's left edge to the key hints.
         /// </summary>
         internal readonly Control Filters;
 
-        /// <summary>The column headings, in column order (HistoryRows.Started … Top), for sorting to turn into buttons.</summary>
+        /// <summary>The filter row's entries, left to right, for the controller to step through (rebuilt with the row).</summary>
+        internal IReadOnlyList<FilterEntry> FilterEntries { get; private set; } = Array.Empty<FilterEntry>();
+
+        /// <summary>The column headings' words, in column order (HistoryRows.Started … Top).</summary>
         internal readonly Label[] HeadingCells = new Label[7];
+
+        /// <summary>The three sorting headings: what they sort by, the word and the ↕ / ▼ / ▲ after it.</summary>
+        private readonly List<(HistorySort Sort, Label Word, Label Arrow)> _sorters = new();
 
         public Control Root { get; }
 
@@ -86,8 +98,10 @@ internal static class HistoryPage
             Root = new Control { Name = "WhoCarriedHistory", MouseFilter = Control.MouseFilterEnum.Stop };
             Root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             Root.AddChild(Table.Backdrop(k));
+            _tip = Tip;
             _stage = new Control
             {
+                Name = HistoryPage.StageName,
                 Position = new Vector2((screen.X - RecapPanel.DesignW * scale) / 2, (screen.Y - RecapPanel.DesignH * scale) / 2),
                 Size = k.V(RecapPanel.DesignW, RecapPanel.DesignH), MouseFilter = Control.MouseFilterEnum.Ignore,
             };
@@ -184,14 +198,26 @@ internal static class HistoryPage
             };
             for (int i = 0; i < columns.Length; i++)
             {
-                bool sorts = i is HistoryRows.Started or HistoryRows.Floor or HistoryRows.Asc;
-                Label cell = k.Caps(Loc.Text(columns[i]), D(12), sorts ? RecapTheme.Muted : RecapTheme.Faint, D(1.6f), bold: true);
+                HistorySort? sort = i switch
+                {
+                    HistoryRows.Started => HistorySort.Started,
+                    HistoryRows.Floor => HistorySort.Floor,
+                    HistoryRows.Asc => HistorySort.Ascension,
+                    _ => null,
+                };
+                bool right = i is HistoryRows.Floor or HistoryRows.Asc or HistoryRows.Team;
+                Label cell = k.Caps(Loc.Text(columns[i]), D(12), sort != null ? RecapTheme.Muted : RecapTheme.Faint, D(1.6f), bold: true);
                 cell.VerticalAlignment = VerticalAlignment.Center;
-                cell.HorizontalAlignment = i is HistoryRows.Floor or HistoryRows.Asc or HistoryRows.Team ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+                cell.HorizontalAlignment = right ? HorizontalAlignment.Right : HorizontalAlignment.Left;
                 cell.ClipText = true;
-                k.At(cell, D(HistoryRows.ColumnX(i)), 0, D(HistoryRows.ColumnWidth(i)), D(30));
-                _heading.AddChild(cell);
                 HeadingCells[i] = cell;
+                if (sort is not HistorySort by)
+                {
+                    k.At(cell, D(HistoryRows.ColumnX(i)), 0, D(HistoryRows.ColumnWidth(i)), D(30));
+                    _heading.AddChild(cell);
+                    continue;
+                }
+                _heading.AddChild(SortHeading(cell, by, right, i));
             }
             _stage.AddChild(_heading);
             // A little wider than the rows, so its bar sits in the gap before the side panel instead of over the rows.
@@ -219,9 +245,23 @@ internal static class HistoryPage
             _arrow.AddThemeStyleboxOverride("panel", arrowBox);
             _arrow.PivotOffset = _arrow.Size / 2;
             _arrow.RotationDegrees = 45;
+            // It stays on the stage for the page's life (so it's freed with it) and is moved above each new panel.
+            _stage.AddChild(_arrow);
+
+            // The page's one tooltip: the recap's tip box, the text in 15.5 px with an optional second line under it.
+            _tipBox = k.Tip(D(12), D(6));
+            _tipBox.Visible = false;
+            _tipBox.ZIndex = 10;
+            VBoxContainer tipLines = k.Column(0);
+            _tipText = k.Text("", D(15.5f), RecapTheme.Text, bold: true);
+            _tipSecond = k.Text("", D(13.5f), RecapTheme.Muted);
+            tipLines.AddChild(_tipText);
+            tipLines.AddChild(_tipSecond);
+            _tipBox.AddChild(tipLines);
 
             Build();
             hints.Attach(Root);
+            Root.AddChild(_tipBox);
         }
 
         public void Refresh() => Safe("refreshing run history", Build);
@@ -240,6 +280,7 @@ internal static class HistoryPage
             Kit k = _k;
             int keep = _view.Scroll;
             _restoring = true;
+            HideTip(null);
             foreach (Node child in _content.GetChildren())
             {
                 _content.RemoveChild(child);
@@ -252,7 +293,6 @@ internal static class HistoryPage
                 _pane.QueueFree();
             }
             _pane = null;
-            _arrow.GetParent()?.RemoveChild(_arrow);
             _arrow.Visible = false;
 
             IReadOnlyList<RunEntry> all = _view.Runs;
@@ -271,6 +311,8 @@ internal static class HistoryPage
                     : Loc.Text("WHO_CARRIED.history.kept", HistoryText.Runs(all.Count));
             _keys.Visible = all.Count > 0;
             _heading.Visible = all.Count > 0;
+            BuildFilters();
+            MarkSort();
 
             if (all.Count == 0)
             {
@@ -321,9 +363,16 @@ internal static class HistoryPage
             }
             if (filtered.Count == 0)
             {
-                // Task 9 adds the Clear filters button under this line.
+                // A fallback: the dimmed filters keep an empty result out of reach.
                 _content.AddChild(k.Gap(0, D(70)));
                 _content.AddChild(Centered(k.Text(Loc.Text("WHO_CARRIED.history.no_match"), D(18), RecapTheme.Muted)));
+                _content.AddChild(k.Gap(0, D(14)));
+                Button clear = HewnStone.Slab(k, Loc.Text("WHO_CARRIED.history.clear"), HewnStone.SlabHeight, HewnStoneArt.Palette.Plain);
+                clear.Pressed += () => AfterClick("clearing the history filters", () => SetFilter(new HistoryFilter()));
+                CenterContainer middle = new() { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(k.U(D(HistoryRows.ListWidth)), 0) };
+                middle.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+                middle.AddChild(clear);
+                _content.AddChild(middle);
             }
             if (all.Count == 1)
             {
@@ -348,11 +397,26 @@ internal static class HistoryPage
         {
             Kit k = _k;
             bool shut = _view.Collapsed.Contains(group);
-            var heading = new Panel { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin };
+            // Pass, not Stop, so the mouse wheel still reaches the list.
+            var heading = new Panel { MouseFilter = Control.MouseFilterEnum.Pass, SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin };
             Vector2 size = k.V(D(HistoryRows.ListWidth), D(shut ? 43 : 38));
             heading.CustomMinimumSize = size;
             heading.Size = size;
-            heading.AddThemeStyleboxOverride("panel", RecapTheme.Box(new Color(1, 1, 1, shut ? 0.022f : 0), k.U(D(7))));
+            StyleBoxFlat look = RecapTheme.Box(new Color(1, 1, 1, shut ? 0.022f : 0), k.U(D(7)));
+            heading.AddThemeStyleboxOverride("panel", look);
+            heading.MouseEntered += () => look.BgColor = new Color(1, 1, 1, 0.04f);
+            heading.MouseExited += () => look.BgColor = new Color(1, 1, 1, shut ? 0.022f : 0);
+            // A click collapses or opens the group; the selection stays as it is.
+            heading.GuiInput += input =>
+            {
+                if (input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
+                heading.AcceptEvent();
+                AfterClick("collapsing a history group", () =>
+                {
+                    if (!_view.Collapsed.Remove(group)) _view.Collapsed.Add(group);
+                    Build();
+                });
+            };
             HBoxContainer line = k.Row(D(10));
             Label sign = k.Text(shut ? "+" : "−", D(16), RecapTheme.Gold, bold: true);
             sign.CustomMinimumSize = new Vector2(k.U(D(11)), 0);
@@ -369,6 +433,171 @@ internal static class HistoryPage
             spaced.AddChild(k.Gap(0, D(4)));
             spaced.AddChild(heading);
             return spaced;
+        }
+
+        // ------------------------------------------------------------------ filters and sorting
+
+        /// <summary>Rebuilds the filters at the left of the filter row: their counts and strokes follow the view.</summary>
+        private void BuildFilters()
+        {
+            foreach (Node child in Filters.GetChildren())
+            {
+                Filters.RemoveChild(child);
+                child.QueueFree();
+            }
+            (Control row, IReadOnlyList<FilterEntry> entries) = HistoryFilters.Create(_k, _view, _mates, SetFilter, _tip);
+            // The entries sit in the row above its bottom padding, so their strokes rest on the line under it.
+            row.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            row.OffsetBottom = -_k.U(D(6));
+            Filters.AddChild(row);
+            FilterEntries = entries;
+        }
+
+        /// <summary>
+        /// A new filter: the selection stays if its row still shows (not collapsed away), otherwise it moves to the first
+        /// row that shows; then the page is rebuilt.
+        /// </summary>
+        private void SetFilter(HistoryFilter filter)
+        {
+            if (!GodotObject.IsInstanceValid(Root)) return;
+            Safe("changing the history filter", () =>
+            {
+                _view.Filter = filter;
+                bool grouped = _view.Sort == HistorySort.Started;
+                List<RunEntry> shown = HistoryList.Filter(_view.Runs, filter)
+                    .Where(r => !grouped || !_view.Collapsed.Contains(HistoryList.GroupOf(r.Started, _today)))
+                    .ToList();
+                _view.Selected = HistoryList.Select(shown, _view.Selected);
+                Build();
+            });
+        }
+
+        /// <summary>
+        /// A sorting heading: the word, then ↕ (or ▼ / ▲ in gold when it's the active sort). Pressing the active one
+        /// flips it; pressing another sorts by it, highest or newest first, from the top of the list.
+        /// </summary>
+        private Control SortHeading(Label word, HistorySort sort, bool right, int column)
+        {
+            Kit k = _k;
+            var cell = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
+            k.At(cell, D(HistoryRows.ColumnX(column)), 0, D(HistoryRows.ColumnWidth(column)), D(30));
+            HBoxContainer line = k.Row(D(5));
+            line.Alignment = right ? BoxContainer.AlignmentMode.End : BoxContainer.AlignmentMode.Begin;
+            line.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            word.ClipText = false;
+            word.HorizontalAlignment = HorizontalAlignment.Left;
+            Label arrow = k.Text("↕", D(10), RecapTheme.Muted);
+            arrow.VerticalAlignment = VerticalAlignment.Center;
+            line.AddChild(Kit.Center(word));
+            line.AddChild(Kit.Center(arrow));
+            cell.AddChild(line);
+            _sorters.Add((sort, word, arrow));
+            bool hovered = false;
+            void Light()
+            {
+                if (_view.Sort != sort) word.AddThemeColorOverride("font_color", hovered ? RecapTheme.Text : RecapTheme.Muted);
+            }
+            cell.MouseEntered += () => { hovered = true; Light(); };
+            cell.MouseExited += () => { hovered = false; Light(); };
+            cell.GuiInput += input =>
+            {
+                if (input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
+                cell.AcceptEvent();
+                AfterClick("sorting run history", () =>
+                {
+                    if (_view.Sort == sort)
+                    {
+                        _view.Descending = !_view.Descending;
+                    }
+                    else
+                    {
+                        _view.Sort = sort;
+                        _view.Descending = true;
+                        _view.Scroll = 0;
+                    }
+                    Build();
+                });
+            };
+            return cell;
+        }
+
+        /// <summary>Shows which column sorts the list and which way.</summary>
+        private void MarkSort()
+        {
+            foreach ((HistorySort sort, Label word, Label arrow) in _sorters)
+            {
+                bool active = _view.Sort == sort;
+                Color color = active ? RecapTheme.Gold : RecapTheme.Muted;
+                word.AddThemeColorOverride("font_color", color);
+                arrow.AddThemeColorOverride("font_color", color);
+                arrow.Text = active ? (_view.Descending ? "▼" : "▲") : "↕";
+                arrow.Modulate = new Color(1, 1, 1, active ? 1 : 0.55f);
+            }
+        }
+
+        /// <summary>Runs a change after the click that asked for it is over, so no control is freed inside its own signal.</summary>
+        private void AfterClick(string what, Action action) => Callable.From(() =>
+        {
+            if (GodotObject.IsInstanceValid(Root)) Safe(what, action);
+        }).CallDeferred();
+
+        // ------------------------------------------------------------------ the tooltip
+
+        /// <summary>
+        /// Gives a control the page's tooltip. It shows under the control on hover, only when there is something to add:
+        /// a label's text that was cut, a second line, or any control that isn't a label (a portrait, the "+N" circle).
+        /// </summary>
+        private void Tip(Control control, string text, string? second)
+        {
+            control.MouseEntered += () => Safe("history tooltip", () => ShowTip(control, text, second));
+            control.MouseExited += () => Safe("history tooltip", () => HideTip(control));
+            control.TreeExiting += () => Safe("history tooltip", () => HideTip(control));
+        }
+
+        private void ShowTip(Control control, string text, string? second)
+        {
+            if (!GodotObject.IsInstanceValid(_tipBox) || !control.IsInsideTree() || !Root.IsInsideTree()) return;
+            if (control is Label label && second == null && Kit.Measure(label) <= label.Size.X + 1)
+            {
+                HideTip(null);
+                return;
+            }
+            Kit k = _k;
+            _tipText.Text = text;
+            _tipSecond.Text = second ?? "";
+            _tipSecond.Visible = second != null;
+            // At most 380 px wide; a longer text (the "+N" list of names) wraps.
+            float widest = k.U(D(380 - 24));
+            foreach (Label line in new[] { _tipText, _tipSecond })
+            {
+                bool wraps = Kit.Measure(line) > widest;
+                line.AutowrapMode = wraps ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off;
+                line.CustomMinimumSize = new Vector2(wraps ? widest : 0, 0);
+                if (wraps) line.Size = new Vector2(widest, line.Size.Y);
+            }
+            _tipBox.Size = Vector2.Zero;
+            Vector2 size = _tipBox.GetCombinedMinimumSize();
+            _tipBox.Size = size;
+
+            // Centred under the control, kept on the stage, and above the control when it would run off the bottom.
+            Vector2 origin = Root.GlobalPosition;
+            Rect2 at = control.GetGlobalRect();
+            Rect2 stage = new(_stage.GlobalPosition - origin, _stage.Size);
+            float x = at.Position.X - origin.X + at.Size.X / 2 - size.X / 2;
+            x = Math.Max(stage.Position.X + k.U(D(8)), Math.Min(stage.End.X - k.U(D(8)) - size.X, x));
+            float y = at.End.Y - origin.Y + k.U(D(7));
+            if (y + size.Y > stage.End.Y - k.U(D(10))) y = at.Position.Y - origin.Y - size.Y - k.U(D(7));
+            _tipBox.Position = new Vector2(x, y);
+            _tipBox.Visible = true;
+            _tipOn = control;
+        }
+
+        /// <summary>Hides the tooltip if it belongs to <paramref name="from"/> (or always, with null).</summary>
+        private void HideTip(Control? from)
+        {
+            if (from != null && from != _tipOn) return;
+            _tipOn = null;
+            if (GodotObject.IsInstanceValid(_tipBox)) _tipBox.Visible = false;
         }
 
         private Label Centered(Label label)
@@ -388,12 +617,11 @@ internal static class HistoryPage
                 _pane.QueueFree();
             }
             _pane = null;
-            _arrow.GetParent()?.RemoveChild(_arrow);
             _arrow.Visible = false;
             if (filtered.FirstOrDefault(r => r.Name == _view.Selected) is not RunEntry run) return;
             _pane = _k.At(HistoryRows.Pane(_k, run, _mates, run.Name == _view.Latest, () => Open(run), _tip), D(962), D(HistoryRows.PaneTop));
             _stage.AddChild(_pane);
-            _stage.AddChild(_arrow);
+            _stage.MoveChild(_arrow, -1);
             PlaceArrow();
         }
 

@@ -346,6 +346,28 @@ internal static class RecapPanel
     }
 
     /// <summary>
+    /// A gold brush stroke under a chosen word (the recap's tabs, the history page's filters): the brush fills
+    /// <paramref name="size"/>, and its clipping box either shows it whole or grows from nothing, left to right, so it
+    /// looks painted on (0.28 s, easing out). Any earlier painting is stopped first.
+    /// </summary>
+    internal static void Paint(Control stroke, TextureRect brush, Vector2 size, bool animate, ref Tween? painting)
+    {
+        brush.Position = Vector2.Zero;
+        brush.Size = size;
+        painting?.Kill();
+        if (animate && stroke.IsInsideTree())
+        {
+            stroke.Size = new Vector2(0, size.Y);
+            painting = stroke.CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
+            painting.TweenProperty(stroke, "size", size, 0.28);
+        }
+        else
+        {
+            stroke.Size = size;
+        }
+    }
+
+    /// <summary>
     /// The tabs: plain words; the chosen one is white with a gold brush stroke under it, painted in left to right
     /// each time a tab is chosen. Stays in sync when the view is switched from code (dev preview).
     /// </summary>
@@ -432,21 +454,8 @@ internal static class RecapPanel
             }
             if (active < 0 || active >= buttons.Count) return;
             (_, float bx, float bw) = buttons[active];
-            Vector2 size = k.V(bw + 16, 16);
-            brush.Position = Vector2.Zero;
-            brush.Size = size;
             stroke.Position = k.V(bx - 8, 28);
-            painting?.Kill();
-            if (animate && stroke.IsInsideTree())
-            {
-                stroke.Size = new Vector2(0, size.Y);
-                painting = stroke.CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
-                painting.TweenProperty(stroke, "size", size, 0.28);
-            }
-            else
-            {
-                stroke.Size = size;
-            }
+            Paint(stroke, brush, k.V(bw + 16, 16), animate, ref painting);
         }
         Mark(0, animate: false);
         tabs.TabChanged += index => Mark((int)index, animate: true);
