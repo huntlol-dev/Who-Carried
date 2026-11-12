@@ -156,4 +156,71 @@ public static class HistoryListTests
         Check.Equal(3, slots.Hidden.Count, "hidden");
         Check.Equal("Jo", slots.Shown[0].Name, "first teammate");
     }
+
+    private static RunEntry Dated(string folder, DateTime started, int floor = 10, int? asc = null, RunResult result = RunResult.Victory) =>
+        new(folder, folder, started, started, result, new[] { Me }, floor, asc, 100, true, true, "", "", "", 0);
+
+    [Test]
+    public static void SortByStartedBothWays()
+    {
+        var runs = new[] { Dated("b", new DateTime(2026, 6, 2)), Dated("c", new DateTime(2026, 6, 3)), Dated("a", new DateTime(2026, 6, 1)) };
+        Check.Equal("c,b,a", Names(HistoryList.Sort(runs, HistorySort.Started, true)), "newest first");
+        Check.Equal("a,b,c", Names(HistoryList.Sort(runs, HistorySort.Started, false)), "oldest first");
+    }
+
+    [Test]
+    public static void SortByFloorTiesGoNewestFirst()
+    {
+        var runs = new[]
+        {
+            Dated("a", new DateTime(2026, 6, 1), 20), Dated("b", new DateTime(2026, 6, 2), 20),
+            Dated("c", new DateTime(2026, 6, 3), 30), Dated("d", new DateTime(2026, 6, 4), 5),
+        };
+        Check.Equal("c,b,a,d", Names(HistoryList.Sort(runs, HistorySort.Floor, true)), "high first");
+        Check.Equal("d,b,a,c", Names(HistoryList.Sort(runs, HistorySort.Floor, false)), "low first");
+    }
+
+    [Test]
+    public static void RunsWithoutAValueSortLastBothWays()
+    {
+        var runs = new[]
+        {
+            Dated("none", new DateTime(2026, 6, 9), 0, null, RunResult.Unreadable),
+            Dated("a5", new DateTime(2026, 6, 1), 10, 5), Dated("a9", new DateTime(2026, 6, 2), 10, 9),
+            Dated("noasc", new DateTime(2026, 6, 8), 10, null),
+        };
+        Check.Equal("a9,a5,none,noasc", Names(HistoryList.Sort(runs, HistorySort.Ascension, true)), "asc high first");
+        Check.Equal("a5,a9,none,noasc", Names(HistoryList.Sort(runs, HistorySort.Ascension, false)), "asc low first");
+        Check.Equal("noasc,a9,a5,none", Names(HistoryList.Sort(runs, HistorySort.Floor, true)), "floor high first");
+        Check.Equal("noasc,a9,a5,none", Names(HistoryList.Sort(runs, HistorySort.Floor, false)), "floor ties newest first");
+    }
+
+    [Test]
+    public static void GroupOfUsesCalendarDates()
+    {
+        var today = new DateTime(2026, 11, 9, 12, 0, 0);
+        Check.Equal(new DateGroup(DateGroupKind.Today), HistoryList.GroupOf(new DateTime(2026, 11, 9, 0, 1, 0), today), "today");
+        Check.Equal(new DateGroup(DateGroupKind.Yesterday), HistoryList.GroupOf(new DateTime(2026, 11, 8, 23, 59, 0), today), "yesterday");
+        Check.Equal(new DateGroup(DateGroupKind.Last7Days), HistoryList.GroupOf(new DateTime(2026, 11, 7, 10, 0, 0), today), "7 Nov");
+        Check.Equal(new DateGroup(DateGroupKind.Last7Days), HistoryList.GroupOf(new DateTime(2026, 11, 3, 10, 0, 0), today), "3 Nov");
+        Check.Equal(new DateGroup(DateGroupKind.Month, 2026, 11), HistoryList.GroupOf(new DateTime(2026, 11, 2, 10, 0, 0), today), "2 Nov");
+        Check.Equal(new DateGroup(DateGroupKind.Month, 2026, 10), HistoryList.GroupOf(new DateTime(2026, 10, 31, 10, 0, 0), today), "31 Oct");
+        Check.Equal(new DateGroup(DateGroupKind.Month, 2025, 12), HistoryList.GroupOf(new DateTime(2025, 12, 31, 10, 0, 0), today), "31 Dec 2025");
+        Check.Equal(new DateGroup(DateGroupKind.Today), HistoryList.GroupOf(new DateTime(2026, 11, 10, 10, 0, 0), today), "future");
+    }
+
+    [Test]
+    public static void SelectKeepsAVisibleSelection() =>
+        Check.Equal("r02", HistoryList.Select(Runs(), "r02"), "kept");
+
+    [Test]
+    public static void SelectMovesToTheFirstVisible()
+    {
+        Check.Equal("r01", HistoryList.Select(Runs(), "gone"), "unknown");
+        Check.Equal("r01", HistoryList.Select(Runs(), null), "none selected");
+    }
+
+    [Test]
+    public static void SelectOfNothingIsNull() =>
+        Check.True(HistoryList.Select(new List<RunEntry>(), "r02") == null, "null");
 }

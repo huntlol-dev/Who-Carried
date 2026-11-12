@@ -1,6 +1,9 @@
 namespace WhoCarried.Core;
 
 public enum WhoFilter { All, Coop, Solo }
+public enum HistorySort { Started, Floor, Ascension }
+public enum DateGroupKind { Today, Yesterday, Last7Days, Month }
+public readonly record struct DateGroup(DateGroupKind Kind, int Year = 0, int Month = 0);
 
 public sealed record HistoryFilter(WhoFilter Who = WhoFilter.All, RunResult? Result = null, string? MateId = null)
 {
@@ -82,5 +85,40 @@ public static class HistoryList
         var mates = run.Players.Skip(1).ToList();
         if (mates.Count <= TeammateSlots) return new RowSlots(mates, Array.Empty<RunPlayer>());
         return new RowSlots(mates.Take(TeammateSlots - 1).ToList(), mates.Skip(TeammateSlots - 1).ToList());
+    }
+
+    /// <summary>Runs with no value for the chosen column (unreadable, floor unknown, ascension not saved) always come last.</summary>
+    public static IReadOnlyList<RunEntry> Sort(IReadOnlyList<RunEntry> runs, HistorySort by, bool descending)
+    {
+        if (by == HistorySort.Started)
+            return (descending ? runs.OrderByDescending(r => r.Started) : runs.OrderBy(r => r.Started)).ToList();
+
+        int? Value(RunEntry r)
+        {
+            if (r.Result == RunResult.Unreadable) return null;
+            return by == HistorySort.Floor ? (r.Floor > 0 ? r.Floor : null) : r.Ascension;
+        }
+
+        var withValue = runs.Where(r => Value(r) != null);
+        var ordered = (descending ? withValue.OrderByDescending(r => Value(r)) : withValue.OrderBy(r => Value(r)))
+            .ThenByDescending(r => r.Started);
+        return ordered.Concat(runs.Where(r => Value(r) == null).OrderByDescending(r => r.Started)).ToList();
+    }
+
+    /// <summary>Calendar dates, not 24-hour spans. A start after <paramref name="today"/> (a clock set forward) counts as today.</summary>
+    public static DateGroup GroupOf(DateTime started, DateTime today)
+    {
+        int daysAgo = (today.Date - started.Date).Days;
+        if (daysAgo <= 0) return new DateGroup(DateGroupKind.Today);
+        if (daysAgo == 1) return new DateGroup(DateGroupKind.Yesterday);
+        if (daysAgo <= 6) return new DateGroup(DateGroupKind.Last7Days);
+        return new DateGroup(DateGroupKind.Month, started.Year, started.Month);
+    }
+
+    /// <summary>The selection after the visible rows changed: kept if still visible, otherwise the first visible, otherwise null.</summary>
+    public static string? Select(IReadOnlyList<RunEntry> visible, string? selected)
+    {
+        if (selected != null && visible.Any(r => r.Name == selected)) return selected;
+        return visible.Count > 0 ? visible[0].Name : null;
     }
 }
