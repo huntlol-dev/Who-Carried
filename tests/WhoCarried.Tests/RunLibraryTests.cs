@@ -236,4 +236,21 @@ public static class RunLibraryTests
         Check.True(RunFolders.StartOf("2026-02-30_1000_X") == null, "feb 30");
         Check.True(RunFolders.StartOf("backup") == null, "not a run");
     }
+
+    [Test]
+    public static void NullsInValidJsonNeverLoseTheList()
+    {
+        string root = NewRoot();
+        Folder(root, "2026-11-01_1000_GOOD", Stats("GOOD:1", true, true, ("1", 5)));
+        string a = Folder(root, "2026-11-02_1000_NULLINFO", Stats("N:1", true, true, ("1", 5)));
+        File.WriteAllText(Path.Combine(a, RunFolders.InfoFile), "{\"Players\":null}");
+        string b = Folder(root, "2026-11-03_1000_NULLSTATS");
+        File.WriteAllText(Path.Combine(b, RunFolders.StatsFile), "{\"Players\":null,\"Fights\":null}");
+        string c = Folder(root, "2026-11-04_1000_NULLELEMENTS");
+        File.WriteAllText(Path.Combine(c, RunFolders.StatsFile), "{\"Players\":{\"1\":null},\"Fights\":[null]}");
+        File.WriteAllText(Path.Combine(c, RunFolders.InfoFile), "{\"Players\":[null]}");
+        var all = RunLibrary.Read(new RunFolders(root));
+        Check.Equal(4, all.Count, "all listed");
+        Check.Equal(5, all.Single(r => r.Name.EndsWith("GOOD")).Players[0].Damage, "good run intact");
+    }
 }

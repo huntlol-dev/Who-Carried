@@ -65,7 +65,8 @@ public static class RunLibrary
         try { stats = RunStatsStore.Load(Path.Combine(folder, RunFolders.StatsFile)); } catch (Exception) { }
         try { info = RunInfo.Load(Path.Combine(folder, RunFolders.InfoFile)); } catch (Exception) { }
         try { summary = RunSummary.Load(Path.Combine(folder, RunFolders.SummaryFile)); } catch (Exception) { }
-        return Entry(folder, lastPlayed, stats, info, summary);
+        try { return Entry(folder, lastPlayed, stats, info, summary); }
+        catch (Exception) { return Entry(folder, lastPlayed, null, null, null); }
     }
 
     /// <summary>The same entry from parts already in memory (the run being played). <paramref name="lastPlayed"/> is local time.</summary>
@@ -84,14 +85,14 @@ public static class RunLibrary
         RunResult result = stats.Finished ? (stats.Victory == true ? RunResult.Victory : RunResult.Defeat) : RunResult.Unfinished;
 
         int Damage(string id) =>
-            summary?.Players != null && summary.Players.TryGetValue(id, out RunSummary.PlayerSummary? s) ? s.Damage
-            : stats.Players.TryGetValue(id, out PlayerTotals? t) ? t.DamageDealt : 0;
+            summary?.Players != null && summary.Players.TryGetValue(id, out RunSummary.PlayerSummary? s) && s != null ? s.Damage
+            : stats.Players?.TryGetValue(id, out PlayerTotals? t) == true && t != null ? t.DamageDealt : 0;
 
         var players = new List<RunPlayer>();
         if (info != null)
         {
-            foreach (RunInfo.PlayerEntry p in info.Players)
-                players.Add(new RunPlayer(p.Id, CleanName(p.Name), p.CharacterId ?? "", CleanName(p.CharacterName), p.Colour ?? "", Damage(p.Id)));
+            foreach (RunInfo.PlayerEntry p in info.Players ?? new())
+                if (p != null) players.Add(new RunPlayer(p.Id, CleanName(p.Name), p.CharacterId ?? "", CleanName(p.CharacterName), p.Colour ?? "", Damage(p.Id)));
             int local = players.FindIndex(p => p.Id == info.LocalPlayer);
             if (local > 0)
             {
@@ -102,11 +103,11 @@ public static class RunLibrary
         }
         else
         {
-            foreach (string id in stats.Players.Keys)
+            foreach (string id in stats.Players?.Keys ?? Enumerable.Empty<string>())
                 players.Add(new RunPlayer(id, "", "", "", "", Damage(id)));
         }
 
-        int floor = summary != null ? summary.Floor : stats.Fights.Count > 0 ? stats.Fights[^1].Floor : 0;
+        int floor = summary != null ? summary.Floor : stats.Fights?.Count > 0 ? stats.Fights[^1]?.Floor ?? 0 : 0;
         string runKeySeed = RunFolders.Seed(stats.RunKey ?? "");
         return new RunEntry(folder, name, started, lastPlayed, result, players, floor,
             summary != null ? summary.Ascension : null, summary != null ? summary.Seconds : null,
