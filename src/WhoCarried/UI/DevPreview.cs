@@ -41,6 +41,8 @@ internal static class DevPreview
         catch (Exception) { }
         string[] options = wanted.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         wanted = options.FirstOrDefault() ?? "";
+        // The history check puts the language back afterwards; read only when the flag changes it.
+        string startLanguage = options.Length > 1 ? LocManager.Instance.Language : "";
         if (options.Length > 1 && LocManager.Languages.Contains(options[1]))
             LocManager.Instance.SetLanguage(options[1]);
         CharacterModel[] all = ModelDb.AllCharacters.ToArray();
@@ -96,6 +98,11 @@ internal static class DevPreview
         if (wanted == "copy")
         {
             CheckCopy(dataDir, sample);
+            return;
+        }
+        if (wanted == "history")
+        {
+            CheckHistory(dataDir, sample, characters, startLanguage);
             return;
         }
         // The game's canvas for this display setup (the aspect ratio setting picks the content size and how it fits).
@@ -568,6 +575,417 @@ internal static class DevPreview
         Tracker.Note($"preview copy: formats {ImageClipboard.Describe()}");
         using Image? back = DisplayServer.ClipboardHasImage() ? DisplayServer.ClipboardGetImage() : null;
         Tracker.Note($"preview copy: read back {(back == null ? "nothing" : $"{back.GetWidth()}×{back.GetHeight()}")}");
+    }
+
+    // ------------------------------------------------------------------ run history ("history", or "history zhs")
+
+    /// <summary>
+    /// "history" in the flag: the run history page on about 46 made-up runs held in memory (nothing is read or written
+    /// but the screenshots), driven the way a click or the controller would. Saves preview-history-1-list.png to
+    /// preview-history-10-old-run.png and logs the filter counts, each filter's x before and after a change (PASS when
+    /// none moved) and the older run's top row. The game's language is put back afterwards.
+    /// </summary>
+    private static async void CheckHistory(string dataDir, Sample sample, CharacterModel[] characters, string startLanguage)
+    {
+        var tree = (SceneTree)Engine.GetMainLoop();
+        Window root = tree.Root;
+        CanvasLayer? layer = null;
+        async Task Frames(int count)
+        {
+            for (int i = 0; i < count; i++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+        }
+        async Task Wait(double seconds) =>
+            await tree.ToSignal(tree.CreateTimer(seconds, true, false, true), SceneTreeTimer.SignalName.Timeout);
+        void Shot(string file)
+        {
+            root.GetTexture().GetImage().SavePng(Path.Combine(dataDir, file));
+            Tracker.Note($"history preview: saved {file}");
+        }
+
+        try
+        {
+            RecapUi.Hide();
+            DateTime today = DateTime.Today;
+            IReadOnlyList<RunEntry> runs = HistoryRuns(characters, today);
+            IReadOnlyList<Mate> mates = HistoryList.Mates(runs);
+            Tracker.Note($"history preview: language {LocManager.Instance.Language}, {runs.Count} runs, {mates.Count} teammate ids " +
+                         $"({mates.Count(m => m.Name.Length > 0)} named), top three {string.Join(", ", mates.Take(3).Select(m => $"{m.Name} ({m.Runs})"))}");
+            var view = new HistoryView { Runs = runs, Latest = runs[0].Name, Selected = runs[0].Name };
+            var actions = new HistoryActions(run => Tracker.Note($"history preview: open pressed on {run.Name}"),
+                () => Tracker.Note("history preview: back pressed"), BackIsClose: false);
+            Func<string?, Texture2D?> icons = GameReader.WithPowerIcons(id =>
+                GameReader.CharacterById(id) is CharacterModel c ? GameReader.CharacterIcon(c) : null);
+            HistoryHandle page = HistoryPage.Create(view, icons, actions, today);
+            layer = new CanvasLayer { Layer = 100, Name = "WhoCarriedPreviewHistory" };
+            root.AddChild(layer);
+            layer.AddChild(page.Root);
+            await Wait(1.0);
+
+            List<Button> FilterButtons() =>
+                page.Root.FindChild("FilterEntries", true, false) is Node row ? Descendants<Button>(row).ToList() : new List<Button>();
+            static string Word(Button b) => b.GetChildren().OfType<Label>().FirstOrDefault()?.Text ?? "";
+            static float X(Button b) => b.GetGlobalRect().Position.X;
+            void LogFilters(string when)
+            {
+                IEnumerable<string> entries = FilterButtons().Select(b =>
+                    $"{string.Join(" ", b.GetChildren().OfType<Label>().Select(l => l.Text))}{(b.Disabled ? " (dimmed)" : "")} x={X(b):0.#}");
+                Tracker.Note($"history preview: filters {when} [{view.Filter}] showing {HistoryList.Count(view.Runs, view.Filter)} " +
+                             $"of {view.Runs.Count}: {string.Join(" | ", entries)}");
+            }
+            // A click on a filter (its Pressed signal, as the mouse sends it), then each entry's x before and after.
+            async Task<bool> PressFilter(string word, string what)
+            {
+                List<Button> before = FilterButtons();
+                if (before.FirstOrDefault(b => Word(b) == word && !b.Disabled) is not Button target)
+                {
+                    Tracker.Note($"history preview: no enabled filter '{word}' for {what} FAIL");
+                    return false;
+                }
+                float[] xs = before.Select(X).ToArray();
+                target.EmitSignal(BaseButton.SignalName.Pressed);
+                await Frames(3); // the row is rebuilt after the click
+                await Wait(0.5);
+                CompareX(what, xs, FilterButtons().Select(X).ToArray());
+                LogFilters("after " + what);
+                return true;
+            }
+
+            LogFilters("at the start");
+            Shot("preview-history-1-list.png");
+
+            // 2: Co-op, Victories and the top teammate.
+            await PressFilter(Loc.Text("WHO_CARRIED.history.who.coop"), "Co-op");
+            await PressFilter(Loc.Text("WHO_CARRIED.history.result.victories"), "Victories");
+            List<Mate> top = mates.Take(HistoryList.TopMates).ToList();
+            string topWord = HistoryText.Name(top[0].Name);
+            if (FilterButtons().Any(b => Word(b) == topWord && !b.Disabled)) await PressFilter(topWord, "the top teammate");
+            else if (top.Skip(1).FirstOrDefault(m => FilterButtons().Any(b => Word(b) == HistoryText.Name(m.Name) && !b.Disabled)) is Mate next)
+            {
+                Tracker.Note($"history preview: the top teammate {topWord} is dimmed under Co-op + Victories; pressing {next.Name}");
+                await PressFilter(HistoryText.Name(next.Name), "a top-three teammate");
+            }
+            else Tracker.Note("history preview: every top-three teammate is dimmed under Co-op + Victories FAIL");
+            Shot("preview-history-2-filtered.png");
+
+            // 3: filters cleared, a teammate chosen from "More", then the menu opened again on them.
+            string clear = Loc.Text("WHO_CARRIED.history.clear");
+            await PressFilter(clear, "Clear filters");
+            string moreWord = Loc.Text("WHO_CARRIED.history.more");
+            List<Button> beforeMenu = FilterButtons();
+            float[] menuXs = beforeMenu.Select(X).ToArray();
+            beforeMenu.FirstOrDefault(b => Word(b) == moreWord)?.EmitSignal(BaseButton.SignalName.Pressed);
+            await Frames(2);
+            Tracker.Note($"history preview: More menu open {HistoryFilters.MenuOpen}, {HistoryFilters.MenuEntries.Count} teammates can be picked " +
+                         $"of {Math.Max(0, mates.Count - HistoryList.TopMates)}");
+            IReadOnlyList<FilterEntry> menu = HistoryFilters.MenuEntries;
+            string? pickedKey = menu.Count == 0 ? null : menu[Math.Min(2, menu.Count - 1)].Key;
+            for (int i = 0; i < 3; i++) page.Command(PadCommand.Down); // the controller's way: the third teammate marked
+            page.Command(PadCommand.Save);
+            await Frames(3);
+            await Wait(0.5);
+            Mate? picked = mates.FirstOrDefault(m => "mate:" + m.Id == pickedKey);
+            Tracker.Note($"history preview: picked {picked?.Name ?? "nobody"} from More, filter now [{view.Filter}], menu open {HistoryFilters.MenuOpen}");
+            CompareX("a teammate from More", menuXs, FilterButtons().Select(X).ToArray());
+            LogFilters("after a teammate from More");
+            if (picked != null)
+                FilterButtons().FirstOrDefault(b => Word(b) == HistoryText.Name(picked.Name))?.EmitSignal(BaseButton.SignalName.Pressed);
+            await Wait(0.5);
+            Tracker.Note($"history preview: More menu open again {HistoryFilters.MenuOpen}");
+            Shot("preview-history-3-more.png");
+            HistoryFilters.CloseMenu();
+            await Frames(2);
+
+            // 4: sorted by Floor, then back to Started with two date groups collapsed.
+            await PressFilter(clear, "Clear filters again");
+            Click(HeadingCell(page.Root, Loc.Text("WHO_CARRIED.history.col.floor")), "the Floor heading");
+            await Wait(0.5);
+            Tracker.Note($"history preview: sorted by {view.Sort}, descending {view.Descending}");
+            Click(HeadingCell(page.Root, Loc.Text("WHO_CARRIED.history.col.started")), "the Started heading");
+            await Wait(0.5);
+            Tracker.Note($"history preview: sorted by {view.Sort}, descending {view.Descending}");
+            foreach (DateGroupKind kind in new[] { DateGroupKind.Yesterday, DateGroupKind.Last7Days })
+            {
+                string group = HistoryText.Group(new DateGroup(kind), today);
+                Label? word = Descendants<Label>(page.Root).FirstOrDefault(l => string.Equals(l.Text, group, StringComparison.OrdinalIgnoreCase));
+                Click(word == null ? null : Ancestor<Panel>(word), $"the {group} heading");
+                await Wait(0.4);
+            }
+            Tracker.Note($"history preview: collapsed {string.Join(", ", view.Collapsed.Select(g => g.Kind))}");
+            Shot("preview-history-4-collapsed.png");
+
+            // 5: hovering the long name (the tooltip shows when a name is cut).
+            view.Collapsed.Clear();
+            page.Refresh();
+            await Wait(0.4);
+            Label? longName = Descendants<Label>(page.Root)
+                .Where(l => l.Text == LongName && l.IsVisibleInTree() && Ancestor<ScrollContainer>(l) != null)
+                .OrderByDescending(l => Kit.Measure(l) > l.Size.X + 1)
+                .FirstOrDefault();
+            if (longName == null)
+            {
+                Tracker.Note("history preview: the long name isn't in the list FAIL");
+            }
+            else
+            {
+                Ancestor<ScrollContainer>(longName)!.EnsureControlVisible(longName);
+                await Wait(0.4);
+                longName.EmitSignal(Control.SignalName.MouseEntered);
+                await Frames(2);
+                // The idle real cursor can take hover back a frame later: say it again just before the screenshot.
+                longName.EmitSignal(Control.SignalName.MouseEntered);
+                await Frames(2);
+                PanelContainer? tipBox = page.Root.GetChildren().OfType<PanelContainer>().FirstOrDefault(p => p.ZIndex == 10);
+                Tracker.Note($"history preview: long name at {longName.GetGlobalRect()}, text {Kit.Measure(longName):0.#} wide in {longName.Size.X:0.#} " +
+                             $"(cut {Kit.Measure(longName) > longName.Size.X + 1}); tooltip shown {tipBox?.Visible} at {tipBox?.GetGlobalRect()}");
+            }
+            Shot("preview-history-5-tooltip.png");
+            longName?.EmitSignal(Control.SignalName.MouseExited);
+
+            // 6 and 7: the run with no run.json, and the one that can't be read, chosen as the controller would.
+            async Task Choose(Func<RunEntry, bool> which, string what, string file)
+            {
+                IReadOnlyList<RunEntry> order = HistoryList.Sort(HistoryList.Filter(view.Runs, view.Filter), view.Sort, view.Descending);
+                int to = order.ToList().FindIndex(r => which(r));
+                int from = order.ToList().FindIndex(r => r.Name == view.Selected);
+                if (to < 0)
+                {
+                    Tracker.Note($"history preview: no {what} run in the list FAIL");
+                    return;
+                }
+                for (int i = from; i != to; i += Math.Sign(to - from))
+                    page.Command(to > from ? PadCommand.Down : PadCommand.Up);
+                await Wait(0.5);
+                Tracker.Note($"history preview: chose the {what} run {view.Selected} ({(view.Selected == order[to].Name ? "PASS" : "FAIL")})");
+                Shot(file);
+            }
+            await Choose(r => !r.HasInfo && r.Result != RunResult.Unreadable, "no-details", "preview-history-6-nodetails.png");
+            await Choose(r => r.Result == RunResult.Unreadable, "unreadable", "preview-history-7-unreadable.png");
+
+            // 8 and 9: one run kept, and none.
+            view.Runs = new[] { runs[0] };
+            view.Filter = new HistoryFilter();
+            view.Selected = null;
+            view.Scroll = 0;
+            page.Refresh();
+            await Wait(0.6);
+            LogFilters("with one run");
+            Shot("preview-history-8-one.png");
+            view.Runs = Array.Empty<RunEntry>();
+            view.Selected = null;
+            view.Reading = false;
+            page.Refresh();
+            await Wait(0.6);
+            Shot("preview-history-9-none.png");
+            layer.QueueFree();
+            layer = null;
+            await Frames(3);
+
+            // 10: the sample recap opened as an older run is (both buttons, the older run's title, the no-details note).
+            DateTime started = today.AddDays(-5).AddHours(22).AddMinutes(5);
+            string title = Loc.Text("WHO_CARRIED.history.title_old", RecapTexts.Result(sample.View).Text,
+                HistoryText.Day(started, today), HistoryText.Time(started));
+            string note = Loc.Text("WHO_CARRIED.history.note.no_summary");
+            PanelHandle recap = RecapUi.ShowView(sample.View, sample.Icons, new CardVisuals(sample.CardFor),
+                new RecapChrome(() => Tracker.Note("history preview: Run history pressed"),
+                    () => Tracker.Note("history preview: Back to latest run pressed"), title, note), started);
+            await Wait(1.5);
+            LogOlderRunTop(recap, note);
+            Shot("preview-history-10-old-run.png");
+        }
+        catch (Exception e)
+        {
+            Tracker.LogError("history preview FAIL", e);
+        }
+        finally
+        {
+            HistoryFilters.CloseMenu();
+            if (layer != null && GodotObject.IsInstanceValid(layer)) layer.QueueFree();
+            RecapUi.Hide();
+            if (startLanguage.Length > 0 && LocManager.Instance.Language != startLanguage) LocManager.Instance.SetLanguage(startLanguage);
+            Tracker.Note("history preview done");
+        }
+    }
+
+    /// <summary>Logs each filter's x before and after a change, and PASS when none of the entries there before moved.</summary>
+    private static void CompareX(string what, float[] before, float[] after)
+    {
+        int shared = Math.Min(before.Length, after.Length);
+        bool same = Enumerable.Range(0, shared).All(i => Math.Abs(before[i] - after[i]) <= 0.5f);
+        string Xs(float[] xs) => string.Join(", ", xs.Select(x => x.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)));
+        Tracker.Note($"history preview: filter x for {what}: before [{Xs(before)}] after [{Xs(after)}] " +
+                     $"({before.Length} -> {after.Length} entries) {(same ? "PASS" : "FAIL")}");
+    }
+
+    /// <summary>A click on a heading or a date group, as the mouse sends it to the control's own input.</summary>
+    private static void Click(Control? control, string what)
+    {
+        if (control == null)
+        {
+            Tracker.Note($"history preview: {what} not found FAIL");
+            return;
+        }
+        control.EmitSignal(Control.SignalName.GuiInput, new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true });
+    }
+
+    /// <summary>A sorting heading's clickable cell, found by its word (the headings are in capitals).</summary>
+    private static Control? HeadingCell(Control page, string word)
+    {
+        Label? label = Descendants<Label>(page).FirstOrDefault(l => string.Equals(l.Text, word, StringComparison.OrdinalIgnoreCase));
+        for (Node? n = label?.GetParent(); n != null; n = n.GetParent())
+            if (n is Control { MouseFilter: Control.MouseFilterEnum.Stop } cell) return cell;
+        return null;
+    }
+
+    /// <summary>The older run's top row: where each stone sits against the stage, the note, and where the tab's content begins.</summary>
+    private static void LogOlderRunTop(PanelHandle recap, string note)
+    {
+        if (recap.Root.FindChild("RecapLatestRun", true, false) is not Button latest || latest.GetParent() is not Control nav
+            || nav.GetParent() is not Control stage)
+        {
+            Tracker.Note("history preview: older run's Back to latest run button not found FAIL");
+            return;
+        }
+        Rect2 stageRect = stage.GetGlobalRect();
+        var stones = new List<(string Word, Button? Button)>();
+        foreach (string key in new[] { "WHO_CARRIED.action.copy_image", "WHO_CARRIED.action.save_image", "WHO_CARRIED.history.latest", "WHO_CARRIED.history.open" })
+        {
+            string word = Loc.Text(key);
+            stones.Add((word, nav.GetChildren().OfType<Button>().FirstOrDefault(b => b.Text == word && !b.Flat)));
+        }
+        foreach ((string word, Button? button) in stones)
+            Tracker.Note($"history preview: older run stone '{word}' {(button == null ? "not found" : button.GetGlobalRect().ToString())}");
+        Button? right = stones.Select(s => s.Button).OfType<Button>().MaxBy(b => b.GetGlobalRect().End.X);
+        float end = right?.GetGlobalRect().End.X ?? float.NaN;
+        bool inside = right != null && end <= stageRect.End.X + 0.5f;
+        Tracker.Note($"history preview: stage {stageRect} width {stage.Size.X:0.#}; right-most stone '{right?.Text}' ends at {end:0.#}, " +
+                     $"stage ends at {stageRect.End.X:0.#}: inside {(inside ? "PASS" : "FAIL")}");
+        Label? noteLabel = nav.GetChildren().OfType<Label>().FirstOrDefault(l => l.Text == note);
+        Control? tab = recap.Tabs.GetCurrentTabControl();
+        Control? highest = tab == null ? null : Descendants<Control>(tab)
+            .Where(c => c.IsVisibleInTree() && c.Size.Y > 1 && c.Size.Y < tab.Size.Y * 0.9f)
+            .MinBy(c => c.GetGlobalRect().Position.Y);
+        float noteBottom = noteLabel?.GetGlobalRect().End.Y ?? float.NaN;
+        float contentTop = highest?.GetGlobalRect().Position.Y ?? float.NaN;
+        Tracker.Note($"history preview: note {(noteLabel == null ? "not found" : noteLabel.GetGlobalRect().ToString())}; tab {tab?.Name} at " +
+                     $"{tab?.GetGlobalRect()}, its content's top {contentTop:0.#} ({highest?.GetType().Name} {highest?.Name}); " +
+                     $"note ends above it {noteBottom <= contentTop}");
+    }
+
+    /// <summary>Every descendant of a type, in tree order (controls made in code have no owner, so FindChildren misses them).</summary>
+    private static IEnumerable<T> Descendants<T>(Node node) where T : Node
+    {
+        foreach (Node child in node.GetChildren())
+        {
+            if (child is T match) yield return match;
+            foreach (T deeper in Descendants<T>(child)) yield return deeper;
+        }
+    }
+
+    private static T? Ancestor<T>(Node node) where T : Node
+    {
+        for (Node? n = node.GetParent(); n != null; n = n.GetParent())
+            if (n is T match) return match;
+        return null;
+    }
+
+    /// <summary>
+    /// About 46 made-up runs, newest first, as the mockup has them: the four base characters, a long name, a teammate
+    /// renamed (Sammich, now Sam), a character whose mod is off, a run with no run.json, one that can't be read, and
+    /// thirty older runs with 36 more teammates (40 named teammates in all). Ids and names are made up.
+    /// </summary>
+    private static IReadOnlyList<RunEntry> HistoryRuns(CharacterModel[] characters, DateTime today)
+    {
+        var looks = new Dictionary<char, (string Id, string Name, string Hex)>();
+        for (int i = 0; i < 4; i++)
+        {
+            CharacterModel c = characters[i % characters.Length];
+            looks["gpor"[i]] = (c.Id.Entry, GameReader.CharacterName(c), GameReader.CharacterHex(c, i));
+        }
+        looks['?'] = ("WHOCARRIED_PREVIEW_MISSING", "Missing Hero", "8d99a9"); // a modded character whose mod is off
+        looks['-'] = ("", "", "");                                             // no run.json: characters not saved
+
+        // One made-up Steam id per person; Sammich is Sam's old name, so they share one.
+        var ids = new Dictionary<string, string>();
+        string IdOf(string who)
+        {
+            string person = who == "Sammich" ? "Sam" : who;
+            if (!ids.TryGetValue(person, out string? id))
+                ids[person] = id = (76561190000000000UL + (ulong)ids.Count).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return id;
+        }
+        const string Unknown = "";
+        var runs = new List<RunEntry>();
+        void Add(int daysAgo, string time, char result, int floor, string length, int? ascension,
+                 (string Who, char Look)[] party, int[] damage, bool noInfo = false)
+        {
+            DateTime started = today.AddDays(-daysAgo) + TimeSpan.Parse(time, System.Globalization.CultureInfo.InvariantCulture);
+            string seed = $"PREVIEW{runs.Count:D2}";
+            string name = started.ToString("yyyy-MM-dd_HHmm", System.Globalization.CultureInfo.InvariantCulture) + "_" + seed;
+            string folder = Path.Combine("preview", name); // never read: the page only shows its name
+            if (result == 'X')
+            {
+                runs.Add(new RunEntry(folder, name, started, started, RunResult.Unreadable, new List<RunPlayer>(), 0, null, null,
+                    false, false, seed, "", "", 0));
+                return;
+            }
+            long seconds = (long)TimeSpan.Parse(length, System.Globalization.CultureInfo.InvariantCulture).TotalSeconds;
+            var players = new List<RunPlayer>();
+            for (int i = 0; i < party.Length; i++)
+            {
+                (string who, char look) = party[i];
+                string id = who == Unknown ? "76561199999999999" : IdOf(who);
+                (string characterId, string characterName, string hex) = looks[look];
+                players.Add(new RunPlayer(id, who, characterId, characterName, hex, damage[i]));
+            }
+            RunResult outcome = result switch { 'V' => RunResult.Victory, 'D' => RunResult.Defeat, _ => RunResult.Unfinished };
+            runs.Add(new RunEntry(folder, name, started, started.AddSeconds(seconds), outcome, players, floor, ascension, seconds,
+                !noInfo, true, seed, noInfo ? "" : "v0.98.3", noInfo ? "" : "1.4.0", noInfo ? 0 : 2));
+        }
+
+        IdOf("Mika"); // you, first in every party
+        Add(0, "20:14", 'V', 43, "1:21:39", 6, new[] { ("Mika", 'g'), ("Jo", 'p'), ("Sam", 'o'), ("Ash", 'r') }, new[] { 3578, 3185, 3145, 2462 });
+        Add(0, "18:02", 'D', 17, "0:34:10", 6, new[] { ("Mika", 'o') }, new[] { 2104 });
+        Add(1, "21:40", 'D', 31, "0:58:02", 5, new[] { ("Mika", 'p'), ("Jo", 'g') }, new[] { 3902, 3510 });
+        Add(2, "22:05", 'V', 43, "1:30:12", 5, new[] { ("Mika", 'r'), ("Sam", 'g'), ("Ash", 'o'), ("Jo", 'p') }, new[] { 2877, 4120, 3301, 2790 });
+        Add(4, "15:48", 'D', 9, "0:12:40", 0, new[] { ("Mika", 'g') }, new[] { 612 });
+        Add(8, "23:10", 'U', 22, "0:44:51", 4, new[] { ("Mika", 'g'), ("Jo", '?'), ("Sam", 'o') }, new[] { 2210, 1675, 1345 });
+        Add(24, "17:14", 'V', 43, "1:26:03", 4, new[] { ("Mika", 'o'), ("Jo", 'p'), ("Sam", 'g'), ("Ash", 'r') }, new[] { 3804, 3012, 3350, 2735 });
+        Add(25, "23:13", 'D', 38, "1:09:47", 4, new[] { ("Mika", 'g'), (LongName, 'r'), ("Jo", 'p'), ("Sam", 'o') }, new[] { 2120, 3644, 2190, 2000 });
+        Add(25, "23:05", 'U', 4, "0:05:12", 4, new[] { ("Mika", 'g') }, new[] { 240 });
+        Add(27, "18:53", 'V', 43, "1:28:40", 3, new[] { ("Mika", 'r'), ("Jo", 'g'), ("Sammich", 'o'), ("Ash", 'p') }, new[] { 3962, 3958, 3565, 3185 });
+        Add(27, "18:36", 'D', 12, "0:17:55", 3, new[] { ("Mika", 'p'), ("Sammich", 'o') }, new[] { 1012, 878 });
+        Add(29, "18:37", 'D', 26, "0:49:30", 3, new[] { ("Mika", 'r'), ("Jo", 'g') }, new[] { 2790, 3315 });
+        Add(30, "21:02", 'V', 43, "1:19:08", 2, new[] { ("Mika", 'g'), ("Sammich", 'r') }, new[] { 6480, 5122 });
+        // No run.json: the numbers are there, the characters aren't, and a name shows only if that id is in another run.
+        Add(31, "20:41", 'D', 29, "0:52:16", null, new[] { ("Mika", '-'), ("Jo", '-'), (Unknown, '-') }, new[] { 2644, 2380, 2105 }, noInfo: true);
+        Add(33, "19:22", 'X', 0, "0:00:00", null, Array.Empty<(string, char)>(), Array.Empty<int>());
+        Add(36, "10:32", 'D', 20, "0:38:44", 2, new[] { ("Mika", 'o') }, new[] { 2933 });
+
+        // Thirty older runs with 36 more teammates, for a long list and a long "More" menu.
+        string[] pool =
+        {
+            "Pim", "Dax", "Noodle", "Quill", "Vex", "Tamsin", "Orrin", "Bex", "Kito", "Lune", "Marrow", "Fenn", "Zuzu", "Ibis", "Corvo", "Wren",
+            "Hobbes", "Sable", "Juno", "Pax", "Gideon_K", "Nyx", "Tovi", "Rook", "Elio", "Mossy", "Brann", "Sika", "Yara", "Odo", "Pip", "Calyx",
+            "Thistle", "Drum", "Ansel", "Vesper",
+        };
+        var rng = new Random(4242);
+        int daysBack = 37, next = 0;
+        for (int k = 0; k < 30; k++)
+        {
+            daysBack += 1 + rng.Next(2);
+            int mateCount = k % 5 == 4 ? 0 : 1 + rng.Next(3);
+            var party = new List<(string, char)> { ("Mika", "gpor"[rng.Next(4)]) };
+            for (int m = 0; m < mateCount; m++) party.Add((pool[next++ % pool.Length], "gpor"[rng.Next(4)]));
+            bool won = rng.NextDouble() < 0.3;
+            int floor = won ? 43 : 4 + rng.Next(37);
+            int minutes = (int)Math.Round(floor * (1.6 + rng.NextDouble() * 0.6));
+            string time = $"{17 + rng.Next(7):D2}:{rng.Next(60):D2}";
+            char result = won ? 'V' : rng.NextDouble() < 0.15 ? 'U' : 'D';
+            int ascension = rng.Next(3);
+            int[] damage = party.Select(_ => (int)Math.Round(floor * (55 + rng.NextDouble() * 45))).ToArray();
+            Add(daysBack, time, result, floor, $"{minutes / 60}:{minutes % 60:D2}:{rng.Next(60):D2}", ascension, party.ToArray(), damage);
+        }
+        return runs.OrderByDescending(r => r.Started).ThenByDescending(r => r.Name, StringComparer.Ordinal).ToList();
     }
 
     /// <summary>Moves a virtual mouse over the chart so the screenshot shows the hover readout.</summary>
