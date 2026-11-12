@@ -40,6 +40,8 @@ internal static class Tracker
     }
 
     public static IRunState? CurrentRun => _run;
+    public static string? RunDir => _runDir;
+    public static RunFolders? Runs => _runs;
 
     public static string DataDir => _dataDir;
 
@@ -831,6 +833,28 @@ internal static class Tracker
         if (path == null) return; // no run folder: the recap still works from memory
         try { RunStatsStore.Save(_stats, path); }
         catch (Exception e) { LogError("save", e); }
+        SaveSummary();
+    }
+
+    /// <summary>summary.json beside stats.dat: decks, damage taken, healing and gold. Never affects stats.dat or counting.</summary>
+    private static void SaveSummary()
+    {
+        if (_runDir == null || _run == null) return;
+        try
+        {
+            IRunState run = _run;
+            RunFacts? facts = null;
+            try { facts = GameReader.Facts(run); }
+            catch (Exception e) { LogError("summary facts", e); }
+            IReadOnlyDictionary<ulong, DefenseTotals> defense = new Dictionary<ulong, DefenseTotals>();
+            try { defense = GameReader.Defense(run); }
+            catch (Exception e) { LogError("summary defense", e); }
+            IReadOnlyDictionary<ulong, IReadOnlyList<DeckCard>> decks = new Dictionary<ulong, IReadOnlyList<DeckCard>>();
+            try { decks = GameReader.Decks(run); }
+            catch (Exception e) { LogError("summary decks", e); }
+            RunSummary.Save(RunSummary.From(_stats, facts, defense, decks), Path.Combine(_runDir, RunFolders.SummaryFile));
+        }
+        catch (Exception e) { LogError("summary.json", e); }
     }
 
     private static string NameOf(ulong? playerId) =>
