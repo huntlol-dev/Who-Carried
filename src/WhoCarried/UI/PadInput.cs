@@ -49,51 +49,68 @@ internal sealed class PadInput
     /// <summary>Whether the game is in controller mode (it switches on the first controller press, back on mouse use).</summary>
     public static bool ControllerMode => GameCompat.ControllerMode(NControllerManager.Instance);
 
-    private readonly PanelHandle _panel;
+    private readonly Control _root;
+    private readonly Action<PadCommand> _onCommand;
+    private readonly Action? _onMouseMode;
     private readonly Dictionary<StringName, StringName> _controllerMap;
-    private readonly PadCursor _cursor = new();
     private readonly Dictionary<PadCommand, (ulong Since, ulong Done)> _held = new();
-    private int _cursorTab = -1;
     private Control? _previousFocus;
 
-    private PadInput(PanelHandle panel, Dictionary<StringName, StringName> controllerMap)
+    private PadInput(Control root, Action<PadCommand> onCommand, Action? onMouseMode, Dictionary<StringName, StringName> controllerMap)
     {
-        _panel = panel;
+        _root = root;
+        _onCommand = onCommand;
+        _onMouseMode = onMouseMode;
         _controllerMap = controllerMap;
     }
 
-    /// <summary>
-    /// Starts listening on a newly opened panel. If the game's controller bindings can't be read, controller support is
-    /// off for the session (one log line) and the recap works as before with the mouse and F8.
-    /// </summary>
+    /// <summary>The recap: starts listening on a newly opened panel and acts on it through <see cref="RecapCommands"/>.</summary>
     public static void Attach(PanelHandle panel)
     {
-        if (_failed) return;
+        var commands = new RecapCommands(panel);
+        PadInput? input = Attach(panel.Root, commands.Do, commands.MouseMode);
+        if (input == null) return;
+        commands.Start(input);
+    }
+
+    /// <summary>
+    /// Listens on <paramref name="root"/>: takes key focus, translates every non-mouse press into a <see cref="PadCommand"/>
+    /// and hands it to <paramref name="onCommand"/>. <paramref name="onMouseMode"/> runs when the game switches back to the
+    /// mouse. If the game's controller bindings can't be read, controller support is off for the session (one log line),
+    /// the page works as before with the mouse, and this returns null.
+    /// </summary>
+    public static PadInput? Attach(Control root, Action<PadCommand> onCommand, Action? onMouseMode = null)
+    {
+        if (_failed) return null;
         try
         {
             var map = NInputManager.Instance is NInputManager input
                 ? AccessTools.Field(typeof(NInputManager), "_controllerInputMap")?.GetValue(input) as Dictionary<StringName, StringName>
                 : null;
             if (map == null || map.Count == 0) throw new InvalidOperationException("the game's controller bindings couldn't be read");
-            new PadInput(panel, new Dictionary<StringName, StringName>(map)).Start();
+            var reader = new PadInput(root, onCommand, onMouseMode, new Dictionary<StringName, StringName>(map));
+            reader.Start();
+            return reader;
         }
         catch (Exception e)
         {
             _failed = true;
             Tracker.LogError("controller support (off; mouse and F8 still work)", e);
+            return null;
         }
     }
 
+    /// <summary>Forgets held keys and buttons, so nothing repeats (the recap does this as it closes).</summary>
+    public void ReleaseHeld() => _held.Clear();
+
     private void Start()
     {
-        Control root = _panel.Root;
+        Control root = _root;
         var tree = (SceneTree)Engine.GetMainLoop();
         _previousFocus = tree.Root.GuiGetFocusOwner();
         root.FocusMode = Control.FocusModeEnum.All;
         root.GuiInput += OnInput;
         root.FocusExited += OnFocusLost;
-        _panel.Tabs.TabChanged += _ => ClearSelection();
-        _panel.Live.On(_ => Refit());
         tree.ProcessFrame += OnFrame;
 
         // Switching to controller mode moves focus to the game's default control: take it back at once, so a press in
@@ -121,7 +138,7 @@ internal sealed class PadInput
 
     private void Grab()
     {
-        Control root = _panel.Root;
+        Control root = _root;
         if (GodotObject.IsInstanceValid(root) && root.IsInsideTree() && root.IsVisibleInTree() && !root.HasFocus()) root.GrabFocus();
     }
 
@@ -132,7 +149,7 @@ internal sealed class PadInput
     private void OnFocusLost()
     {
         _held.Clear();
-        if (GodotObject.IsInstanceValid(_panel.Root) && _panel.Root.IsInsideTree()) Callable.From(Grab).CallDeferred();
+        if (GodotObject.IsInstanceValid(_root) && _root.IsInsideTree()) Callable.From(Grab).CallDeferred();
     }
 
     /// <summary>On close, focus goes back to whatever had it (the podium, or the victory screen's button).</summary>
@@ -146,7 +163,7 @@ internal sealed class PadInput
     private void OnMouseMode()
     {
         _held.Clear();
-        ClearSelection();
+        _onMouseMode?.Invoke();
     }
 
     // ------------------------------------------------------------------ input
@@ -155,7 +172,7 @@ internal sealed class PadInput
     {
         if (HotkeyRebind.Consumes(input)) return;
         if (input is InputEventMouse or InputEventScreenTouch or InputEventScreenDrag or InputEventGesture) return;
-        _panel.Root.AcceptEvent();
+        _root.AcceptEvent();
         try
         {
             if (Translate(input) is not (PadCommand command, bool pressed)) return;
@@ -241,72 +258,97 @@ internal sealed class PadInput
     {
         LastCommand = command;
         if (Diagnostics) Tracker.Note($"controller: {command}");
-        switch (command)
+        _onCommand(command);
+    }
+
+    /// <summary>What the recap does with each command: tabs, close, save, scrolling and the selection cursor.</summary>
+    private sealed class RecapCommands
+    {
+        private readonly PanelHandle _panel;
+        private readonly PadCursor _cursor = new();
+        private PadInput? _input;
+        private int _cursorTab = -1;
+
+        public RecapCommands(PanelHandle panel) => _panel = panel;
+
+        public void Start(PadInput input)
         {
-            case PadCommand.TabPrevious:
-            case PadCommand.TabNext:
-                _panel.Tabs.CurrentTab = PadCursor.NextTab(_panel.Tabs.CurrentTab, command == PadCommand.TabNext ? 1 : -1, _panel.Tabs.GetTabCount());
-                break;
-            case PadCommand.Close:
-                _held.Clear();
-                _panel.Close();
-                break;
-            case PadCommand.Save:
-                _panel.Save();
-                break;
-            case PadCommand.ScrollUp:
-            case PadCommand.ScrollDown:
-                CurrentPad()?.Scroll?.Invoke(command == PadCommand.ScrollDown ? 1 : -1);
-                break;
-            default:
-                if (PadCommands.Direction(command) is PadDirection direction) Step(direction);
-                break;
+            _input = input;
+            _panel.Tabs.TabChanged += _ => ClearSelection();
+            _panel.Live.On(_ => Refit());
         }
-    }
 
-    private PadTab? CurrentPad()
-    {
-        int index = _panel.Tabs.CurrentTab;
-        return index >= 0 && index < _panel.Pads.Count ? _panel.Pads[index] : null;
-    }
+        public void MouseMode() => ClearSelection();
 
-    private void Step(PadDirection direction)
-    {
-        if (CurrentPad() is not PadTab pad) return;
-        // Up and down switch rows on a tab with two; on the others they scroll its list.
-        if (direction is PadDirection.Up or PadDirection.Down && pad.Rows.Count < 2)
+        public void Do(PadCommand command)
         {
-            pad.Scroll?.Invoke(direction == PadDirection.Down ? 1 : -1);
-            return;
+            switch (command)
+            {
+                case PadCommand.TabPrevious:
+                case PadCommand.TabNext:
+                    _panel.Tabs.CurrentTab = PadCursor.NextTab(_panel.Tabs.CurrentTab, command == PadCommand.TabNext ? 1 : -1, _panel.Tabs.GetTabCount());
+                    break;
+                case PadCommand.Close:
+                    _input?.ReleaseHeld();
+                    _panel.Close();
+                    break;
+                case PadCommand.Save:
+                    _panel.Save();
+                    break;
+                case PadCommand.ScrollUp:
+                case PadCommand.ScrollDown:
+                    CurrentPad()?.Scroll?.Invoke(command == PadCommand.ScrollDown ? 1 : -1);
+                    break;
+                default:
+                    if (PadCommands.Direction(command) is PadDirection direction) Step(direction);
+                    break;
+            }
         }
-        if (_cursorTab != _panel.Tabs.CurrentTab) ClearSelection();
-        _cursorTab = _panel.Tabs.CurrentTab;
-        int oldRow = _cursor.Row;
-        if (!_cursor.Move(direction, pad.Shapes())) return;
-        Show(pad, oldRow);
-    }
 
-    /// <summary>A live update changed the tab: keep the selection on the same item, or the nearest, and show it again.</summary>
-    private void Refit()
-    {
-        if (!_cursor.Selected || _cursorTab < 0 || _cursorTab >= _panel.Pads.Count) return;
-        PadTab pad = _panel.Pads[_cursorTab];
-        int oldRow = _cursor.Row;
-        _cursor.Fit(pad.Shapes());
-        Show(pad, oldRow);
-    }
+        private PadTab? CurrentPad()
+        {
+            int index = _panel.Tabs.CurrentTab;
+            return index >= 0 && index < _panel.Pads.Count ? _panel.Pads[index] : null;
+        }
 
-    private void Show(PadTab pad, int oldRow)
-    {
-        if (oldRow >= 0 && oldRow != _cursor.Row && oldRow < pad.Rows.Count) pad.Rows[oldRow].Clear();
-        if (_cursor.Selected && _cursor.Row < pad.Rows.Count) pad.Rows[_cursor.Row].Show(_cursor.Item);
-    }
+        private void Step(PadDirection direction)
+        {
+            if (CurrentPad() is not PadTab pad) return;
+            // Up and down switch rows on a tab with two; on the others they scroll its list.
+            if (direction is PadDirection.Up or PadDirection.Down && pad.Rows.Count < 2)
+            {
+                pad.Scroll?.Invoke(direction == PadDirection.Down ? 1 : -1);
+                return;
+            }
+            if (_cursorTab != _panel.Tabs.CurrentTab) ClearSelection();
+            _cursorTab = _panel.Tabs.CurrentTab;
+            int oldRow = _cursor.Row;
+            if (!_cursor.Move(direction, pad.Shapes())) return;
+            Show(pad, oldRow);
+        }
 
-    private void ClearSelection()
-    {
-        if (_cursor.Selected && _cursorTab >= 0 && _cursorTab < _panel.Pads.Count && _cursor.Row < _panel.Pads[_cursorTab].Rows.Count)
-            _panel.Pads[_cursorTab].Rows[_cursor.Row].Clear();
-        _cursor.Clear();
-        _cursorTab = -1;
+        /// <summary>A live update changed the tab: keep the selection on the same item, or the nearest, and show it again.</summary>
+        private void Refit()
+        {
+            if (!_cursor.Selected || _cursorTab < 0 || _cursorTab >= _panel.Pads.Count) return;
+            PadTab pad = _panel.Pads[_cursorTab];
+            int oldRow = _cursor.Row;
+            _cursor.Fit(pad.Shapes());
+            Show(pad, oldRow);
+        }
+
+        private void Show(PadTab pad, int oldRow)
+        {
+            if (oldRow >= 0 && oldRow != _cursor.Row && oldRow < pad.Rows.Count) pad.Rows[oldRow].Clear();
+            if (_cursor.Selected && _cursor.Row < pad.Rows.Count) pad.Rows[_cursor.Row].Show(_cursor.Item);
+        }
+
+        private void ClearSelection()
+        {
+            if (_cursor.Selected && _cursorTab >= 0 && _cursorTab < _panel.Pads.Count && _cursor.Row < _panel.Pads[_cursorTab].Rows.Count)
+                _panel.Pads[_cursorTab].Rows[_cursor.Row].Clear();
+            _cursor.Clear();
+            _cursorTab = -1;
+        }
     }
 }
