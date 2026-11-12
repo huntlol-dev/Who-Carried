@@ -43,10 +43,8 @@ internal static class Replay
             }
             Tracker.Note($"replay: {Path.GetFileName(folder)}");
             LogReplay.Result log = LogReplay.Parse(File.ReadAllLines(Path.Combine(folder, RunFolders.LogFile)), Title);
-            string start = log.RunKey.Contains(':') ? log.RunKey[(log.RunKey.LastIndexOf(':') + 1)..] : "";
-            string? historyPath = FindHistory(start);
-            RunHistory? history = historyPath == null ? null : RunHistory.Parse(File.ReadAllText(historyPath));
-            Tracker.Note($"replay: run {log.RunKey}, {log.Stats.Fights.Count} fights, history {historyPath ?? "not found"}");
+            RunHistory? history = GameSavedRuns.Find(log.RunKey);
+            Tracker.Note($"replay: run {log.RunKey}, {log.Stats.Fights.Count} fights, history {(history == null ? "not found" : "found")}");
 
             // The player's own block isn't in the log; the run's saved stats have it. Same folder, same run, even
             // when a guest's log and stats carry different start times.
@@ -58,7 +56,7 @@ internal static class Replay
             var records = history?.Players.ToDictionary(p => p.Id) ?? new Dictionary<ulong, RunHistory.PlayerRecord>();
             List<PlayerInfo> players = log.Players.Select(p => p with
             {
-                CharacterId = records.TryGetValue(p.NetId, out RunHistory.PlayerRecord? r) ? Entry(r.CharacterId) : "",
+                CharacterId = records.TryGetValue(p.NetId, out RunHistory.PlayerRecord? r) ? GameSavedRuns.Entry(r.CharacterId) : "",
             }).ToList();
             Dictionary<ulong, DefenseTotals> defense = records.Values.ToDictionary(r => r.Id,
                 r => new DefenseTotals(r.Taken, r.Healed, r.LowestHp, r.LowestHpMax, r.Gold));
@@ -70,7 +68,7 @@ internal static class Replay
                     log.Stats.SetBadges(r.Id, r.Badges ?? Array.Empty<EarnedBadge>());
             }
             Dictionary<ulong, IReadOnlyList<DeckCard>> decks = records.Values.ToDictionary(r => r.Id,
-                r => (IReadOnlyList<DeckCard>)r.Deck.Select(c => Card(c.CardId, c.Upgrades)).ToList());
+                r => (IReadOnlyList<DeckCard>)r.Deck.Select(c => GameSavedRuns.Card(c.CardId, c.Upgrades)).ToList());
 
             // Logs from before fights recorded their room: take it from the saved run's map, by floor.
             foreach (FightBucket fight in log.Stats.Fights.Where(f => f.Room.Length == 0))
@@ -89,7 +87,7 @@ internal static class Replay
 
             Func<string?, Texture2D?> icons = GameReader.WithPowerIcons(id => GameReader.CharacterById(id) is CharacterModel c ? GameReader.CharacterIcon(c) : null);
             Climb.IgnoreHover = true;
-            PanelHandle handle = RecapUi.ShowView(view, icons, new CardVisuals((_, cardId) => CardModelFor(cardId)));
+            PanelHandle handle = RecapUi.ShowView(view, icons, new CardVisuals((_, cardId) => GameSavedRuns.CardModelFor(cardId)));
             Capture(0);
 
             void Capture(int index)
@@ -134,47 +132,11 @@ internal static class Replay
         });
     }
 
-    /// <summary>The game's saved run for this start time, in any profile.</summary>
-    private static string? FindHistory(string startTime)
-    {
-        if (startTime.Length == 0) return null;
-        string root = OS.GetUserDataDir(); // the game's saves: %APPDATA%\SlayTheSpire2 on Windows, its equivalents elsewhere
-        try
-        {
-            return Directory.Exists(root)
-                ? Directory.EnumerateFiles(root, $"{startTime}.run", SearchOption.AllDirectories)
-                    .OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault()
-                : null;
-        }
-        catch (Exception)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>"CHARACTER.NECROBINDER" → "NECROBINDER".</summary>
-    private static string Entry(string id) => id.Contains('.') ? id[(id.IndexOf('.') + 1)..] : id;
-
-    private static CardModel? CardModelFor(string entry)
-    {
-        try { return ModelDb.GetByIdOrNull<CardModel>(ModelId.Deserialize($"CARD.{entry}")); }
-        catch (Exception) { return null; }
-    }
-
-    private static DeckCard Card(string id, int upgrades)
-    {
-        string entry = Entry(id);
-        CardModel? model = CardModelFor(entry);
-        return model == null
-            ? new DeckCard(entry, LogReplay.Pretty(entry), "Other", "Common", upgrades)
-            : new DeckCard(entry, GameText.Title(model.TitleLocString, entry), model.Type.ToString(), model.Rarity.ToString(), upgrades);
-    }
-
     /// <summary>A card's display name from its id, for "Osty via Unleash".</summary>
     private static string? Title(string entry)
     {
         if (Titles.TryGetValue(entry, out string? cached)) return cached;
-        CardModel? model = CardModelFor(entry);
+        CardModel? model = GameSavedRuns.CardModelFor(entry);
         string? title = model == null ? null : GameText.Title(model.TitleLocString, entry);
         Titles[entry] = title;
         return title;

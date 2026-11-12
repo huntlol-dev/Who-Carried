@@ -122,6 +122,14 @@ public static class RecapBuilder
     public const string OtherPrefix = "Other";
     public const string NoValue = "—";
 
+    /// <summary>The result chip next to the title: "Defeat on floor 37", "Victory on floor 49", "Act 2, floor 17" (act counted from 1).</summary>
+    public static string HeaderText(bool? victory, int act, int floor) => victory switch
+    {
+        true => Loc.Text("WHO_CARRIED.result.victory_floor", floor),
+        false => Loc.Text("WHO_CARRIED.result.defeat_floor", floor),
+        null => Loc.Text("WHO_CARRIED.result.progress", act, floor),
+    };
+
     /// <param name="badgeText">A badge's name and description from its id and rarity (the game's localized text).</param>
     public static RecapView Build(
         RunStats stats,

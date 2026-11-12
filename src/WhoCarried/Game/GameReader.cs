@@ -349,12 +349,8 @@ internal static class GameReader
     }
 
     /// <summary>The result chip next to the title: "Defeat on floor 37", "Victory on floor 49", "Act 2, floor 17".</summary>
-    public static string Header(IRunState run, bool? victory) => victory switch
-    {
-        true => Loc.Text("WHO_CARRIED.result.victory_floor", run.TotalFloor),
-        false => Loc.Text("WHO_CARRIED.result.defeat_floor", run.TotalFloor),
-        null => Loc.Text("WHO_CARRIED.result.progress", run.CurrentActIndex + 1, run.TotalFloor),
-    };
+    public static string Header(IRunState run, bool? victory) =>
+        RecapBuilder.HeaderText(victory, run.CurrentActIndex + 1, run.TotalFloor);
 
     /// <summary>The map room the party is in, for the fight icons: "monster", "elite", "boss", "unknown" (event), or "".</summary>
     public static string RoomType(IRunState run)
