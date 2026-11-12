@@ -54,9 +54,12 @@ public sealed record SavedRun(RecapView View, DateTime Started, bool DetailsMiss
                     r => new DefenseTotals(r.Taken, r.Healed, r.LowestHp, r.LowestHpMax, r.Gold));
                 decks = records.Values.ToDictionary(r => r.Id,
                     r => (IReadOnlyList<DeckCard>)r.Deck.Select(c => card(GameCard(c.CardId, c.Upgrades))).ToList());
-                // The game's saved run has everyone's badges, and says how the run ended.
-                stats.Finished = true;
-                stats.Victory = gameRun.Win;
+                // stats.dat wins on disagreement; the game's saved run (which exists only for a finished run) fills a missing result.
+                if (!stats.Finished || stats.Victory == null)
+                {
+                    stats.Finished = true;
+                    stats.Victory = gameRun.Win;
+                }
                 foreach (RunHistory.PlayerRecord r in records.Values)
                     stats.SetBadges(r.Id, r.Badges ?? Array.Empty<EarnedBadge>());
                 foreach (FightBucket fight in stats.Fights.Where(f => f != null && f.Room.Length == 0))

@@ -112,11 +112,21 @@ public static class SavedRunTests
         }, null, 5320, 4, "GAMESEED");
         SavedRun run = SavedRun.Load(folder, game)!;
         Check.True(!run.DetailsMissing, "details present");
-        Check.True(run.View.Victory == true, "game says win");
+        Check.True(run.View.Victory == false, "stats.dat wins over the game run");
         Check.Equal(2, run.View.Decks.First(d => d.CardCount == 2).CardCount, "deck of two");
         Check.True(run.View.Defense.Any(d => d.Taken == 123 && d.Healed == 45), "taken and healed");
         Check.Equal(50, run.View.Facts!.Floor, "floors");
         Check.Equal(4, run.View.Facts!.Ascension, "ascension");
+    }
+
+    [Test]
+    public static void NoSummaryTakesAMissingResultFromTheGameRun()
+    {
+        string folder = Folder(NewRoot());
+        RunStatsStore.Save(Stats(false, null), Path.Combine(folder, RunFolders.StatsFile));
+        var game = new RunHistory(true, 50, 1789137571, new List<RunHistory.PlayerRecord>(), null, 5320, 4, "GAMESEED");
+        SavedRun run = SavedRun.Load(folder, game)!;
+        Check.True(run.View.Victory == true, "game run fills the result");
     }
 
     [Test]
