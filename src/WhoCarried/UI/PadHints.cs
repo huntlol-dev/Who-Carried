@@ -42,6 +42,15 @@ internal sealed class PadHints
         };
     }
 
+    /// <summary>Shows the right hints on controls added after <see cref="Attach"/> (a rebuilt panel), and forgets freed ones.</summary>
+    public void Refresh()
+    {
+        _glyphs.RemoveAll(g => !GodotObject.IsInstanceValid(g.Rect));
+        _buttons.RemoveAll(b => !GodotObject.IsInstanceValid(b.Button));
+        _mouseOnly.RemoveAll(c => !GodotObject.IsInstanceValid(c));
+        Update();
+    }
+
     private void Update()
     {
         try

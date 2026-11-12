@@ -1,5 +1,6 @@
 using System.Globalization;
 using Godot;
+using MegaCrit.Sts2.Core.ControllerInput;
 using WhoCarried.Core;
 using WhoCarried.Game;
 using WhoCarried.Localization;
@@ -38,7 +39,9 @@ internal static class HistoryPage
     public static HistoryHandle Create(HistoryView view, Func<string?, Texture2D?> icons, HistoryActions actions, DateTime today)
     {
         var page = new Page(view, icons, actions, today);
-        return new HistoryHandle(page.Root, page.Refresh, _ => { });
+        // Keys and the controller: the page takes key focus and acts on every press (null when controller support is off).
+        page.Input = PadInput.Attach(page.Root, page.Command, page.MouseMode);
+        return new HistoryHandle(page.Root, page.Refresh, page.Command);
     }
 
     private sealed class Page
@@ -62,6 +65,23 @@ internal static class HistoryPage
         private string? _lastClick;
         private ulong _lastClickAt;
         private bool _arrived, _restoring;
+        private readonly PadHints _hints;
+
+        /// <summary>The page's key and controller reader; null when controller support is off.</summary>
+        internal PadInput? Input;
+
+        /// <summary>The filter the controller's focus mark is on (its key and place in the row), or none.</summary>
+        private string? _focusKey;
+        private int _focusIndex = -1;
+
+        /// <summary>The open "More" menu the controller is stepping through, and the entry marked in it.</summary>
+        private IReadOnlyList<FilterEntry>? _menuList;
+        private int _menuIndex = -1;
+
+        /// <summary>The filters' row of entries, and the shoulder-button glyphs either side of it.</summary>
+        private Control? _entriesRow;
+        private readonly Control _shoulders;
+        private readonly TextureRect _shoulderNext;
 
         /// <summary>Registers a hover tooltip on a control: the page's one tip box (see <see cref="Tip"/>).</summary>
         private readonly Action<Control, string, string?> _tip;
@@ -106,7 +126,8 @@ internal static class HistoryPage
                 Size = k.V(RecapPanel.DesignW, RecapPanel.DesignH), MouseFilter = Control.MouseFilterEnum.Ignore,
             };
             Root.AddChild(_stage);
-            var hints = new PadHints();
+            _hints = new PadHints();
+            PadHints hints = _hints;
 
             // The header: the recap's stone bar, "Who Carried? · Run history", the count, and the way back at the right.
             Control bar = RecapPanel.BarBackground(k, screen.X);
@@ -139,6 +160,20 @@ internal static class HistoryPage
             _stage.AddChild(k.At(new ColorRect { Color = RecapTheme.Line, MouseFilter = Control.MouseFilterEnum.Ignore }, D(36), D(110), D(1368), 1));
             Filters = new Control { Name = "Filters", MouseFilter = Control.MouseFilterEnum.Ignore };
             filterRow.AddChild(Filters);
+            // The shoulder buttons either side of the filters, in controller mode only (as the recap's tabs have them).
+            _shoulders = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+            float glyphY = (D(40 - 6) - 28) / 2;
+            TextureRect previousGlyph = k.At(k.Pic(null, 28, 28), -34, glyphY);
+            _shoulderNext = k.At(k.Pic(null, 28, 28), 0, glyphY);
+            foreach (TextureRect glyph in new[] { previousGlyph, _shoulderNext })
+            {
+                glyph.Visible = false;
+                _shoulders.AddChild(glyph);
+            }
+            hints.Glyph(previousGlyph, MegaInput.viewDeckAndTabLeft);
+            hints.Glyph(_shoulderNext, MegaInput.viewExhaustPileAndTabRight);
+            filterRow.AddChild(_shoulders);
+            Filters.Resized += () => Safe("history shoulder hints", PlaceShoulders);
             // The key hints: PadHints hides them in controller mode, and the page hides their holder when there are no runs.
             HBoxContainer keys = k.Row(D(5));
             var hintKeys = new (string Key, string? Word)[] { ("↑", null), ("↓", "WHO_CARRIED.history.hint.choose"), ("Enter", "WHO_CARRIED.history.hint.open") };
@@ -463,6 +498,231 @@ internal static class HistoryPage
             row.OffsetBottom = -_k.U(D(6));
             Filters.AddChild(row);
             FilterEntries = entries;
+            _entriesRow = row;
+            row.MinimumSizeChanged += () => Safe("history shoulder hints", PlaceShoulders);
+            _shoulders.Visible = entries.Count > 0;
+            PlaceShoulders();
+            // The menu was shut by the rebuild; the focus mark stays on the same filter, or the one now in its place.
+            _menuList = null;
+            _menuIndex = -1;
+            if (_focusKey == null) return;
+            int at = -1;
+            for (int i = 0; i < entries.Count; i++)
+                if (entries[i].Key == _focusKey) at = i;
+            if (at < 0) at = Math.Min(_focusIndex, entries.Count - 1);
+            if (at < 0)
+            {
+                _focusKey = null;
+                _focusIndex = -1;
+                return;
+            }
+            _focusIndex = at;
+            _focusKey = entries[at].Key;
+            entries[at].Focus(true);
+        }
+
+        /// <summary>The right shoulder glyph follows the last filter entry, 6 px after it.</summary>
+        private void PlaceShoulders()
+        {
+            if (!GodotObject.IsInstanceValid(_shoulderNext)) return;
+            float width = _entriesRow != null && GodotObject.IsInstanceValid(_entriesRow) ? _entriesRow.GetCombinedMinimumSize().X : 0;
+            _shoulderNext.Position = new Vector2(Math.Min(width, Filters.Size.X) + _k.U(6), _shoulderNext.Position.Y);
+        }
+
+        // ------------------------------------------------------------------ keys and controller
+
+        /// <summary>
+        /// One press. With no filter marked: up and down choose a row, Confirm opens it, cancel goes back and the
+        /// shoulder buttons put the mark on the filter row. With one marked: the shoulder buttons step along the row,
+        /// Confirm presses it, cancel puts the mark away, and up or down put it away and choose a row. While the "More"
+        /// menu is open the shoulder buttons and up and down step through it, Confirm picks and cancel shuts it.
+        /// </summary>
+        public void Command(PadCommand command) => Safe("history controller", () =>
+        {
+            if (!GodotObject.IsInstanceValid(Root) || !Root.IsInsideTree()) return;
+            if (HistoryFilters.MenuOpen && MenuCommand(command)) return;
+            switch (command)
+            {
+                case PadCommand.Up:
+                case PadCommand.Down:
+                    Unfocus();
+                    StepRow(command == PadCommand.Down ? 1 : -1);
+                    break;
+                case PadCommand.ScrollUp:
+                case PadCommand.ScrollDown:
+                    PadTab.Scrolls(_scroll, _k.U(PadTab.ScrollStep))(command == PadCommand.ScrollDown ? 1 : -1);
+                    break;
+                case PadCommand.Save:
+                    if (Focused() is FilterEntry entry) Press(entry);
+                    else OpenSelected();
+                    break;
+                case PadCommand.Close:
+                    if (Focused() != null)
+                    {
+                        Unfocus();
+                    }
+                    else
+                    {
+                        Input?.ReleaseHeld();
+                        Back();
+                    }
+                    break;
+                case PadCommand.TabPrevious:
+                case PadCommand.TabNext:
+                    StepFilter(command == PadCommand.TabNext ? 1 : -1);
+                    break;
+            }
+        });
+
+        /// <summary>The game went back to the mouse: the focus marks go away.</summary>
+        public void MouseMode() => Safe("history controller", () =>
+        {
+            Unfocus();
+            if (MenuFocused() is FilterEntry item) item.Focus(false);
+            _menuIndex = -1;
+        });
+
+        private FilterEntry? Focused() =>
+            _focusKey != null && _focusIndex >= 0 && _focusIndex < FilterEntries.Count ? FilterEntries[_focusIndex] : null;
+
+        private void FocusFilter(int index)
+        {
+            Focused()?.Focus(false);
+            _focusIndex = index;
+            _focusKey = FilterEntries[index].Key;
+            FilterEntries[index].Focus(true);
+        }
+
+        private void Unfocus()
+        {
+            Focused()?.Focus(false);
+            _focusKey = null;
+            _focusIndex = -1;
+        }
+
+        /// <summary>The shoulder buttons: onto the row at its first or last entry, then along it, wrapping round.</summary>
+        private void StepFilter(int step)
+        {
+            int count = FilterEntries.Count;
+            if (count == 0) return;
+            FocusFilter(Focused() == null ? (step > 0 ? 0 : count - 1) : PadCursor.NextTab(_focusIndex, step, count));
+        }
+
+        /// <summary>
+        /// Presses the marked filter as a click would. A filter change rebuilds the row (deferred), and the rebuild puts
+        /// the mark back on the same filter; "More" opens its menu, marked on the chosen teammate or the first.
+        /// </summary>
+        private void Press(FilterEntry entry)
+        {
+            entry.Press();
+            if (entry.Key != "more" || !HistoryFilters.MenuOpen) return;
+            IReadOnlyList<FilterEntry> items = HistoryFilters.MenuEntries;
+            _menuList = items;
+            _menuIndex = -1;
+            if (items.Count == 0) return;
+            string? chosen = _view.Filter.MateId == null ? null : "mate:" + _view.Filter.MateId;
+            int at = 0;
+            for (int i = 0; i < items.Count; i++)
+                if (items[i].Key == chosen) at = i;
+            FocusMenu(at);
+        }
+
+        /// <summary>A press while the "More" menu is open. False when the menu has no use for it (scrolling the list).</summary>
+        private bool MenuCommand(PadCommand command)
+        {
+            IReadOnlyList<FilterEntry> items = HistoryFilters.MenuEntries;
+            if (!ReferenceEquals(items, _menuList))
+            {
+                // Opened with the mouse: nothing in it is marked yet.
+                _menuList = items;
+                _menuIndex = -1;
+            }
+            switch (command)
+            {
+                case PadCommand.Close:
+                    HistoryFilters.CloseMenu();
+                    _menuList = null;
+                    _menuIndex = -1;
+                    return true;
+                case PadCommand.Save:
+                    if (MenuFocused() is FilterEntry item)
+                    {
+                        _menuList = null;
+                        _menuIndex = -1;
+                        item.Press();
+                    }
+                    return true;
+                case PadCommand.TabPrevious:
+                case PadCommand.TabNext:
+                    if (items.Count > 0)
+                    {
+                        int step = command == PadCommand.TabNext ? 1 : -1;
+                        FocusMenu(_menuIndex < 0 ? (step > 0 ? 0 : items.Count - 1) : PadCursor.NextTab(_menuIndex, step, items.Count));
+                    }
+                    return true;
+                case PadCommand.Up:
+                case PadCommand.Down:
+                    if (items.Count > 0)
+                    {
+                        int step = command == PadCommand.Down ? 1 : -1;
+                        FocusMenu(_menuIndex < 0 ? (step > 0 ? 0 : items.Count - 1) : Math.Clamp(_menuIndex + step, 0, items.Count - 1));
+                    }
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private FilterEntry? MenuFocused() =>
+            HistoryFilters.MenuOpen && _menuList != null && ReferenceEquals(_menuList, HistoryFilters.MenuEntries)
+                && _menuIndex >= 0 && _menuIndex < _menuList.Count ? _menuList[_menuIndex] : null;
+
+        private void FocusMenu(int index)
+        {
+            MenuFocused()?.Focus(false);
+            _menuIndex = index;
+            _menuList![index].Focus(true);
+        }
+
+        /// <summary>
+        /// Up and down: the row before or after the chosen one among the rows that show (a run chosen in a collapsed group
+        /// moves to the nearest row that shows that way), brought into view. Stops at either end.
+        /// </summary>
+        private void StepRow(int step)
+        {
+            (IReadOnlyList<RunEntry> filtered, IReadOnlyList<RunEntry> shown) = Rows();
+            if (shown.Count == 0) return;
+            var showing = new HashSet<string>(shown.Select(r => r.Name));
+            int from = -1;
+            for (int i = 0; i < filtered.Count; i++)
+                if (filtered[i].Name == _view.Selected) from = i;
+            string? target = null;
+            if (from < 0)
+            {
+                target = (step > 0 ? shown[0] : shown[^1]).Name;
+            }
+            else
+            {
+                for (int i = from + step; i >= 0 && i < filtered.Count; i += step)
+                    if (showing.Contains(filtered[i].Name))
+                    {
+                        target = filtered[i].Name;
+                        break;
+                    }
+            }
+            if (target != null) Choose(target);
+            if (_view.Selected != null && _rows.TryGetValue(_view.Selected, out Control? row) && GodotObject.IsInstanceValid(row))
+                _scroll.EnsureControlVisible(row);
+        }
+
+        /// <summary>Confirm with no filter marked: opens the chosen run, as its gold button does.</summary>
+        private void OpenSelected()
+        {
+            if (_view.Selected == null) return;
+            (IReadOnlyList<RunEntry> filtered, _) = Rows();
+            if (filtered.FirstOrDefault(r => r.Name == _view.Selected) is not RunEntry run || run.Result == RunResult.Unreadable) return;
+            Input?.ReleaseHeld();
+            Open(run);
         }
 
         /// <summary>
@@ -628,8 +888,9 @@ internal static class HistoryPage
             _pane = null;
             _arrow.Visible = false;
             if (filtered.FirstOrDefault(r => r.Name == _view.Selected) is not RunEntry run) return;
-            _pane = _k.At(HistoryRows.Pane(_k, run, _mates, run.Name == _view.Latest, () => Open(run), _tip), D(962), D(HistoryRows.PaneTop));
+            _pane = _k.At(HistoryRows.Pane(_k, run, _mates, run.Name == _view.Latest, () => Open(run), _tip, _hints), D(962), D(HistoryRows.PaneTop));
             _stage.AddChild(_pane);
+            _hints.Refresh();
             _stage.MoveChild(_arrow, -1);
             PlaceArrow();
         }

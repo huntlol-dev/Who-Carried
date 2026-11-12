@@ -1,6 +1,7 @@
 using System.Globalization;
 using Godot;
 using WhoCarried.Core;
+using WhoCarried.Game;
 using WhoCarried.Localization;
 
 namespace WhoCarried.UI;
@@ -288,7 +289,8 @@ internal static class HistoryRows
     /// button that opens it and a footer of versions. An unreadable run gets its date, a grey plaque, a note and its
     /// folder, and no button.
     /// </summary>
-    public static Control Pane(Kit k, RunEntry run, IReadOnlyList<Mate> mates, bool latest, Action open, Action<Control, string, string?> tip)
+    public static Control Pane(Kit k, RunEntry run, IReadOnlyList<Mate> mates, bool latest, Action open, Action<Control, string, string?> tip,
+        PadHints? hints = null)
     {
         var pane = new PanelContainer
         {
@@ -377,7 +379,7 @@ internal static class HistoryRows
 
         if (!scrolls) body.AddChild(Grow(k));
         else body.AddChild(k.Gap(0, D(8)));
-        body.AddChild(OpenButton(k, open));
+        body.AddChild(OpenButton(k, open, hints));
         body.AddChild(k.Gap(0, D(8)));
         string footer = run.HasInfo
             ? Loc.Text("WHO_CARRIED.history.footer", run.Seed, run.GameBuild, run.ModVersion, run.Mods.ToString(CultureInfo.InvariantCulture))
@@ -473,8 +475,8 @@ internal static class HistoryRows
         return note;
     }
 
-    /// <summary>The gold button that opens the run, with its Enter key on it.</summary>
-    private static Button OpenButton(Kit k, Action open)
+    /// <summary>The gold button that opens the run, with its Enter key on it (the controller's Confirm glyph in controller mode).</summary>
+    private static Button OpenButton(Kit k, Action open, PadHints? hints)
     {
         var button = new Button
         {
@@ -497,6 +499,18 @@ internal static class HistoryRows
         key.AddThemeStyleboxOverride("panel", RecapTheme.Box(new Color(OnGold, 0.14f), k.U(D(5)), new Color(OnGold, 0.35f), k.U(D(1.5f)), k.U(D(7)), k.U(D(1))));
         key.AddChild(T(k, "Enter", 13, OnGold, bold: true));
         face.AddChild(Kit.Center(key));
+        if (hints != null)
+        {
+            // In controller mode the Enter cap gives way to the Confirm glyph.
+            hints.MouseOnly(key);
+            if (GameCompat.Confirm is StringName confirm)
+            {
+                TextureRect glyph = k.Pic(null, D(26), D(26));
+                glyph.Visible = false;
+                hints.Glyph(glyph, confirm);
+                face.AddChild(Kit.Center(glyph));
+            }
+        }
         button.AddChild(face);
         button.Pressed += open;
         return button;

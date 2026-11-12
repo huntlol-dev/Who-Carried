@@ -7,7 +7,11 @@ using WhoCarried.Localization;
 namespace WhoCarried.UI;
 
 /// <summary>One filter the controller can step to: the control to mark, what pressing it does, and its focus mark.</summary>
-internal sealed record FilterEntry(Control Control, Action Press, Action<bool> Focus);
+internal sealed record FilterEntry(Control Control, Action Press, Action<bool> Focus)
+{
+    /// <summary>Which filter it is ("who:All", "result:Victory", "mate:id", "more", "clear"), so a rebuilt row keeps the mark on it.</summary>
+    public string Key { get; init; } = "";
+}
 
 /// <summary>
 /// The left of the history page's filter row: who (All, Co-op, Solo), the result (Victories, Defeats), the three
@@ -73,10 +77,10 @@ internal static class HistoryFilters
             Callable.From(() => Safe("changing the history filter", () => onChange(next))).CallDeferred();
         }
 
-        void Add(Chip chip)
+        void Add(Chip chip, string key)
         {
             row.AddChild(Kit.Center(chip.Button));
-            if (chip.Entry != null) entries.Add(chip.Entry);
+            if (chip.Entry != null) entries.Add(chip.Entry with { Key = key });
         }
 
         // Who: one is always on. An entry's count is what clicking it would show; for the one that's on, what shows.
@@ -89,7 +93,7 @@ internal static class HistoryFilters
         {
             HistoryFilter next = filter.WithWho(who);
             string key = "who:" + who;
-            Add(Entry(k, word, Number(Count(next)), filter.Who == who, filter.Who == who || Count(next) > 0, paint == key, () => Choose(next, key), tip));
+            Add(Entry(k, word, Number(Count(next)), filter.Who == who, filter.Who == who || Count(next) > 0, paint == key, () => Choose(next, key), tip), key);
         }
         row.AddChild(Divider(k));
 
@@ -104,7 +108,7 @@ internal static class HistoryFilters
             HistoryFilter next = filter.ToggleResult(result);
             int count = Count(on ? filter : next);
             string key = "result:" + result;
-            Add(Entry(k, word, Number(count), on, on || count > 0, paint == key, () => Choose(next, on ? null : key), tip));
+            Add(Entry(k, word, Number(count), on, on || count > 0, paint == key, () => Choose(next, on ? null : key), tip), key);
         }
 
         // Played with: the top three never move; a teammate picked from "More" shows on the "More" entry.
@@ -122,7 +126,7 @@ internal static class HistoryFilters
                 string key = "mate:" + mate.Id;
                 HistoryFilter next = filter.ToggleMate(mate.Id);
                 Add(Entry(k, HistoryText.Name(mate.Name), Number(count), on, on || count > 0, paint == key,
-                    () => Choose(next, on ? null : key), tip));
+                    () => Choose(next, on ? null : key), tip), key);
             }
 
             List<Mate> rest = mates.Skip(HistoryList.TopMates).ToList();
@@ -138,7 +142,7 @@ internal static class HistoryFilters
                 more = picked != null
                     ? Entry(k, HistoryText.Name(picked.Name), Number(Count(filter)), true, true, paint == "mate:" + picked.Id, Toggle, tip)
                     : Entry(k, Loc.Text("WHO_CARRIED.history.more"), "…", false, true, false, Toggle, tip, countSlot: false);
-                Add(more);
+                Add(more, "more");
             }
         }
 
@@ -146,7 +150,7 @@ internal static class HistoryFilters
         if (filter.Any)
         {
             row.AddChild(k.Gap(D(10), 0));
-            Add(Clear(k, () => Choose(new HistoryFilter(), null)));
+            Add(Clear(k, () => Choose(new HistoryFilter(), null)), "clear");
         }
 
         row.TreeExiting += CloseMenu;
@@ -276,11 +280,11 @@ internal static class HistoryFilters
             new FilterEntry(button, () => Safe("clearing the history filters", press), on => focus.Visible = on));
     }
 
-    /// <summary>The controller's focus mark: a thin gold frame round the entry, hidden until the entry has focus.</summary>
+    /// <summary>The controller's focus mark: a 1.5 px gold rounded outline round the entry, hidden until the entry has focus.</summary>
     private static Panel FocusMark(Kit k, Vector2 size)
     {
         var mark = new Panel { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false, Size = size };
-        StyleBoxFlat box = RecapTheme.Box(new Color(RecapTheme.Gold, 0.08f), k.U(D(6)), new Color(RecapTheme.Gold, 0.7f), Math.Max(1, k.U(D(1.5f))));
+        StyleBoxFlat box = RecapTheme.Box(RecapTheme.Clear, k.U(D(6)), RecapTheme.Gold, Math.Max(1, k.U(D(1.5f))));
         mark.AddThemeStyleboxOverride("panel", box);
         return mark;
     }
@@ -412,7 +416,7 @@ internal static class HistoryFilters
                 focused = on;
                 Light();
                 if (on && scroll.IsInsideTree()) scroll.EnsureControlVisible(item);
-            }));
+            }) { Key = "mate:" + mate.Id });
         }
 
         // The list scrolls past 330 px.
