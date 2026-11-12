@@ -23,7 +23,8 @@ internal sealed class HistoryView
 
 internal sealed record HistoryActions(Action<RunEntry> Open, Action Back, bool BackIsClose);
 
-internal sealed record HistoryHandle(Control Root, Action Refresh, Action<PadCommand> Command);
+/// <summary><paramref name="Say"/> shows a message in the header's subtitle for four seconds.</summary>
+internal sealed record HistoryHandle(Control Root, Action Refresh, Action<PadCommand> Command, Action<string> Say);
 
 /// <summary>
 /// The run history page, in the recap's window: the stone bar with the title and the way back, the filter row, the
@@ -41,7 +42,7 @@ internal static class HistoryPage
         var page = new Page(view, icons, actions, today);
         // Keys and the controller: the page takes key focus and acts on every press (null when controller support is off).
         page.Input = PadInput.Attach(page.Root, page.Command, page.MouseMode);
-        return new HistoryHandle(page.Root, page.Refresh, page.Command);
+        return new HistoryHandle(page.Root, page.Refresh, page.Command, page.Say);
     }
 
     private sealed class Page
@@ -301,6 +302,25 @@ internal static class HistoryPage
 
         public void Refresh() => Safe("refreshing run history", Build);
 
+        /// <summary>The header's count line, and a message shown in its place for a while (<see cref="Say"/>).</summary>
+        private string _count = "";
+        private string? _said;
+        private int _sayVersion;
+
+        /// <summary>A message in the header's subtitle for four seconds, then the count again (unless a newer message came).</summary>
+        public void Say(string text) => Safe("history message", () =>
+        {
+            int version = ++_sayVersion;
+            _said = text;
+            _subtitle.Text = text;
+            Later.Run(4.0, () =>
+            {
+                if (version != _sayVersion || !GodotObject.IsInstanceValid(_subtitle)) return;
+                _said = null;
+                _subtitle.Text = _count;
+            });
+        });
+
         private void Back() => Safe("leaving run history", _actions.Back);
 
         private void Open(RunEntry run)
@@ -338,10 +358,11 @@ internal static class HistoryPage
             if (_view.Selected == null || filtered.All(r => r.Name != _view.Selected))
                 _view.Selected = HistoryList.Select(shown, null) ?? HistoryList.Select(filtered, null);
 
-            _subtitle.Text = all.Count == 0 ? ""
+            _count = all.Count == 0 ? ""
                 : _view.Filter.Any
                     ? Loc.Text("WHO_CARRIED.history.showing", filtered.Count.ToString(CultureInfo.InvariantCulture), HistoryText.Runs(all.Count))
                     : Loc.Text("WHO_CARRIED.history.kept", HistoryText.Runs(all.Count));
+            _subtitle.Text = _said ?? _count;
             _keys.Visible = all.Count > 0;
             _heading.Visible = all.Count > 0;
             BuildFilters();

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Godot;
 using MegaCrit.Sts2.Core.Logging;
+using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen;
 using MegaCrit.Sts2.Core.Runs;
 using WhoCarried.Core;
@@ -12,6 +13,7 @@ namespace WhoCarried.UI;
 /// <summary>
 /// Owns the overlay: F8 polling, the canvas layer, opening on the end-of-run screen, image export, and keeping the
 /// open recap live (refreshed in place when the stats change, and every couple of seconds for floor, deck and HP).
+/// Also the run history page (<see cref="ShowHistory"/>) and the older runs opened from it (<see cref="OpenRun"/>).
 /// </summary>
 internal static class RecapUi
 {
@@ -32,14 +34,35 @@ internal static class RecapUi
 
     private static PanelHandle? _handle;
     private static Func<string?, Texture2D?>? _icons;
+    private static RecapChrome? _chrome;
+    private static DateTime? _date;
     private static Vector2 _laidOutFor;
     private static bool _resizePending;
     private static bool _copying;
     private static int _statusVersion;
     private static int _copiedVersion;
 
+    /// <summary>The history page's state for the game session: the runs read, the filter, sort and selection.</summary>
+    private static readonly HistoryView _history = new();
+    /// <summary>The older run on screen in the recap (its Name is what the page selects); null for the latest.</summary>
+    private static RunEntry? _openRun;
+    /// <summary>The history page while it's open, what it was opened with, and the older run it goes back to (or null).</summary>
+    private static HistoryHandle? _page;
+    private static HistoryActions? _pageActions;
+    private static RunEntry? _pageCameFrom;
+    /// <summary>Set once opening the page has failed: "Run history" then does nothing for the rest of the session.</summary>
+    private static bool _historyBroken;
+    private static int _readVersion;
+    private static bool _readDone;
+    private static bool _selectLatestOnRead;
+    /// <summary>What had key focus before any of ours opened; it gets focus back when the last of them closes.</summary>
+    private static Control? _gameFocus;
+
     /// <summary>The open recap, or null. A resize replaces it, so hold on to this only for the moment.</summary>
     public static PanelHandle? Open => _handle != null && GodotObject.IsInstanceValid(_handle.Root) ? _handle : null;
+
+    /// <summary>The open history page, or null. A resize replaces it, so hold on to this only for the moment.</summary>
+    public static HistoryHandle? Page => _page != null && GodotObject.IsInstanceValid(_page.Root) ? _page : null;
 
     public static void Install()
     {
@@ -58,31 +81,72 @@ internal static class RecapUi
         }
     }
 
+    /// <summary>Closes whatever of ours is open (the recap or the history page), or opens the recap.</summary>
     public static void Toggle()
     {
-        if (_panel != null && GodotObject.IsInstanceValid(_panel)) Hide();
+        if (AnythingOpen) Hide();
         else Show();
     }
 
-    /// <summary>Opens the recap for the current (or just-finished) run and keeps it live.</summary>
+    /// <summary>
+    /// Opens the recap for the current (or just-finished) run and keeps it live, with the "Run history" button. With no
+    /// run loaded, opens the history page instead. If the recap can't be drawn with the button, it opens without it.
+    /// </summary>
     public static void Show()
     {
         IRunState? run = Tracker.CurrentRun;
-        if (run == null) return;
+        if (run == null)
+        {
+            ShowHistory();
+            return;
+        }
+        try
+        {
+            ShowLive(run, new RecapChrome(OnHistory: ShowHistory));
+        }
+        catch (Exception e)
+        {
+            Tracker.LogError("opening the recap with run history", e);
+            ShowPlain();
+        }
+    }
+
+    /// <summary>The recap as it was before run history: the live run and no extra buttons. Never throws.</summary>
+    private static void ShowPlain()
+    {
+        try
+        {
+            if (Tracker.CurrentRun is IRunState run) ShowLive(run, null);
+        }
+        catch (Exception e)
+        {
+            Tracker.LogError("opening the recap", e);
+        }
+    }
+
+    private static void ShowLive(IRunState run, RecapChrome? chrome)
+    {
         ShowView(BuildView(run), GameReader.WithPowerIcons(id => GameReader.CharacterIcon(run, id)),
-            new CardVisuals((playerId, cardId) => GameReader.DeckCardModel(run, playerId, cardId)));
+            new CardVisuals((playerId, cardId) => GameReader.DeckCardModel(run, playerId, cardId)), chrome);
         _liveRun = run;
         int generation = _generation;
         IdleTick(generation);
     }
 
-    public static PanelHandle ShowView(RecapView view, Func<string?, Texture2D?> icons, CardVisuals? cards)
+    /// <summary>Draws a recap from a view, not live. Closes whatever of ours was open first.</summary>
+    /// <param name="chrome">The buttons, title and note beyond the view; none when null.</param>
+    /// <param name="date">An older run's start: the exported and copied pictures carry it. Today when null.</param>
+    public static PanelHandle ShowView(RecapView view, Func<string?, Texture2D?> icons, CardVisuals? cards,
+                                       RecapChrome? chrome = null, DateTime? date = null)
     {
-        Hide();
+        RememberGameFocus();
+        Clear();
         _cards = cards;
         _currentView = view;
-        PanelHandle handle = RecapPanel.Create(view, icons, cards, Hide, h => Export(_currentView ?? view, icons, h),
-            h => CopyToClipboard(_currentView ?? view, icons, h));
+        _chrome = chrome;
+        _date = date;
+        PanelHandle handle = RecapPanel.Create(view, icons, cards, Hide, h => Export(_currentView ?? view, icons, h, date),
+            h => CopyToClipboard(_currentView ?? view, icons, h, date), chrome);
         _panel = handle.Root;
         _handle = handle;
         _icons = icons;
@@ -102,8 +166,29 @@ internal static class RecapUi
         _live.Apply(view);
     }
 
-    /// <summary>Closes the panel. Cards go back to the game's pool first, before their slots are freed.</summary>
+    /// <summary>
+    /// Closes the recap and the history page; the next open shows the latest run. Key focus goes back to what had it
+    /// before the first of them opened, unless something else has taken it.
+    /// </summary>
     public static void Hide()
+    {
+        try
+        {
+            Clear();
+            GiveGameFocusBack();
+        }
+        catch (Exception e)
+        {
+            Tracker.LogError("closing the recap", e);
+        }
+    }
+
+    /// <summary>
+    /// Frees the recap and the history page. Cards go back to the game's pool first, before their slots are freed. Each
+    /// root is hidden as it's freed: hidden, it lets go of key focus, and its key reader can't take focus back from what
+    /// opens next in the same frame.
+    /// </summary>
+    private static void Clear()
     {
         _generation++;
         _live = null;
@@ -111,10 +196,55 @@ internal static class RecapUi
         _currentView = null;
         _cards?.ReleaseAll();
         _cards = null;
-        if (_panel != null && GodotObject.IsInstanceValid(_panel)) _panel.QueueFree();
+        if (_panel != null && GodotObject.IsInstanceValid(_panel))
+        {
+            _panel.Visible = false;
+            _panel.QueueFree();
+        }
         _panel = null;
         _handle = null;
         _icons = null;
+        _chrome = null;
+        _date = null;
+        _openRun = null;
+        if (_page != null && GodotObject.IsInstanceValid(_page.Root))
+        {
+            _page.Root.Visible = false;
+            _page.Root.QueueFree();
+        }
+        _page = null;
+    }
+
+    private static bool AnythingOpen => (_panel != null && GodotObject.IsInstanceValid(_panel)) || Page != null;
+
+    private static void RememberGameFocus()
+    {
+        if (AnythingOpen) return;
+        try { _gameFocus = ((SceneTree)Engine.GetMainLoop()).Root.GuiGetFocusOwner(); }
+        catch (Exception) { _gameFocus = null; }
+    }
+
+    /// <summary>
+    /// The recap and the page each give focus back to what had it when they opened; once one has opened the other,
+    /// that is a root that's gone. So the game's control gets it back here, if focus is nowhere by then.
+    /// </summary>
+    private static void GiveGameFocusBack()
+    {
+        Control? focus = _gameFocus;
+        _gameFocus = null;
+        if (focus == null) return;
+        Callable.From(() =>
+        {
+            try
+            {
+                if (AnythingOpen || !GodotObject.IsInstanceValid(focus) || !focus.IsInsideTree() || !focus.IsVisibleInTree()) return;
+                if (focus.GetViewport()?.GuiGetFocusOwner() == null) focus.GrabFocus();
+            }
+            catch (Exception e)
+            {
+                Tracker.LogError("giving key focus back to the game", e);
+            }
+        }).CallDeferred();
     }
 
     /// <summary>
@@ -123,7 +253,7 @@ internal static class RecapUi
     /// </summary>
     private static void OnScreenResized()
     {
-        if (_resizePending || Open == null) return;
+        if (_resizePending || (Open == null && Page == null)) return;
         _resizePending = true;
         Later.Run(ResizeDelay, () =>
         {
@@ -132,21 +262,278 @@ internal static class RecapUi
         });
     }
 
-    /// <summary>Reopens the recap at the new size on the same view, still live if it was.</summary>
+    /// <summary>
+    /// Reopens the recap at the new size on the same view, still live if it was, with the same buttons and date; or
+    /// builds the history page again from its kept state.
+    /// </summary>
     private static void Relayout()
     {
-        if (Open is not PanelHandle old || _currentView is not RecapView view || _icons is not { } icons) return;
         Vector2 screen = RecapPanel.ScreenSize();
         if (screen == _laidOutFor) return;
+        if (Page != null)
+        {
+            try
+            {
+                if (_pageActions is HistoryActions actions) BuildPage(actions);
+                Tracker.Note($"run history laid out again for {screen}");
+            }
+            catch (Exception e)
+            {
+                Tracker.LogError("laying out run history again", e);
+            }
+            return;
+        }
+        if (Open is not PanelHandle old || _currentView is not RecapView view || _icons is not { } icons) return;
         IRunState? run = _liveRun;
+        RunEntry? openRun = _openRun;
         int tab = old.Tabs.CurrentTab;
-        PanelHandle handle = ShowView(view, icons, _cards);
+        PanelHandle handle = ShowView(view, icons, _cards, _chrome, _date);
+        _openRun = openRun;
         handle.Tabs.CurrentTab = tab;
         Tracker.Note($"recap laid out again for {screen}");
         if (run == null) return;
         _liveRun = run;
         IdleTick(_generation);
     }
+
+    // ------------------------------------------------------------------ run history
+
+    /// <summary>
+    /// Opens the run history page in the recap's place, the run that was open selected. The kept list shows at once
+    /// and a fresh read replaces it. If the page can't be opened, the recap stays as it was and this does nothing more
+    /// for the rest of the session.
+    /// </summary>
+    public static void ShowHistory()
+    {
+        if (_historyBroken) return;
+        try
+        {
+            RunEntry? cameFrom = _openRun;
+            string? live = LiveName();
+            if (live != null) _history.Latest = live;
+            _history.Selected = cameFrom?.Name ?? _history.Latest;
+            // The first open with no run loaded doesn't know the latest yet: the read says.
+            _selectLatestOnRead = _history.Selected == null;
+            // "Reading your runs…" only until the first read of the session is back; later opens show the kept list.
+            if (!_readDone) _history.Reading = true;
+            var actions = new HistoryActions(OpenRun, LeaveHistory, BackIsClose: Tracker.CurrentRun == null && cameFrom == null);
+            _pageCameFrom = cameFrom;
+            BuildPage(actions);
+            StartRead();
+        }
+        catch (Exception e)
+        {
+            _historyBroken = true;
+            Tracker.LogError("opening run history (its button is off for this session)", e);
+            if (Page is HistoryHandle page)
+            {
+                page.Root.Visible = false;
+                page.Root.QueueFree();
+            }
+            _page = null;
+            if (!AnythingOpen) ShowPlain();
+        }
+    }
+
+    /// <summary>
+    /// Builds the page, then closes what was open and puts the page on the recap's layer, so the "More" menu's shade
+    /// (on the page's root) covers it and goes with it. The page is built first: its key reader remembers what has focus
+    /// when it's made, and a page that fails to build leaves the recap as it was.
+    /// </summary>
+    private static void BuildPage(HistoryActions actions)
+    {
+        HistoryHandle page = HistoryPage.Create(_history, OlderRunIcons(), actions, DateTime.Today);
+        RememberGameFocus();
+        Clear();
+        _page = page;
+        _pageActions = actions;
+        _laidOutFor = RecapPanel.ScreenSize();
+        EnsureLayer().AddChild(page.Root);
+    }
+
+    /// <summary>The page's way back: the older run it was opened from, the live run's recap, or closed.</summary>
+    private static void LeaveHistory()
+    {
+        try
+        {
+            RunEntry? cameFrom = _pageCameFrom;
+            if (cameFrom != null && Directory.Exists(cameFrom.Folder)) OpenRun(cameFrom);
+            else if (Tracker.CurrentRun != null) Show();
+            else Hide();
+        }
+        catch (Exception e)
+        {
+            Tracker.LogError("leaving run history", e);
+            ShowPlain();
+        }
+    }
+
+    /// <summary>
+    /// Opens a run from the history page in the recap: the live run as usual; an older one rebuilt from its folder, not
+    /// live, with its result and start in the title, "Back to latest run" and "Run history". A run whose folder has gone
+    /// says so on the page, and the list is read again.
+    /// </summary>
+    public static void OpenRun(RunEntry run)
+    {
+        try
+        {
+            if (run.Result == RunResult.Unreadable) return;
+            string? live = LiveName();
+            if (live != null && run.Name == live)
+            {
+                Show();
+                return;
+            }
+            if (!Directory.Exists(run.Folder))
+            {
+                Gone(run);
+                return;
+            }
+            // The game's saved run is looked up here, on the main thread: its file list is cached without a lock.
+            WhoCarried.Core.RunHistory? gameRun = run.HasSummary ? null : GameSavedRuns.Find(RunKeyOf(run.Folder));
+            if (SavedRun.Load(run.Folder, gameRun, GameSavedRuns.Today, GameReader.BadgeText) is not SavedRun saved)
+            {
+                Tracker.Note($"run history: {run.Name} can't be read any more");
+                StartRead();
+                return;
+            }
+            string title = Loc.Text("WHO_CARRIED.history.title_old", RecapTexts.Result(saved.View).Text,
+                HistoryText.Day(saved.Started, DateTime.Today), HistoryText.Time(saved.Started));
+            string? note = saved.DetailsMissing ? Loc.Text("WHO_CARRIED.history.note.no_summary") : null;
+            // With no run loaded, the newest folder is the latest run: open as an older run, it has no way back to itself.
+            bool latest = live == null && run.Name == NewestName();
+            var chrome = new RecapChrome(ShowHistory, latest ? null : BackToLatest, title, note);
+            ShowView(saved.View, OlderRunIcons(), new CardVisuals((_, cardId) => GameSavedRuns.CardModelFor(cardId)), chrome, saved.Started);
+            _openRun = run;
+        }
+        catch (Exception e)
+        {
+            Tracker.LogError("opening an older run", e);
+            ShowPlain();
+        }
+    }
+
+    /// <summary>"Back to latest run": the live run's recap, or with none loaded, the newest folder as an older run.</summary>
+    private static void BackToLatest()
+    {
+        try
+        {
+            _openRun = null;
+            if (Tracker.CurrentRun != null)
+            {
+                Show();
+                return;
+            }
+            if (Tracker.Runs?.Newest() is not string newest)
+            {
+                Hide();
+                return;
+            }
+            string name = Path.GetFileName(newest);
+            OpenRun(_history.Runs.FirstOrDefault(r => r.Name == name) ?? RunLibrary.ReadOne(newest));
+        }
+        catch (Exception e)
+        {
+            Tracker.LogError("going back to the latest run", e);
+            ShowPlain();
+        }
+    }
+
+    private static void Gone(RunEntry run)
+    {
+        Tracker.Note($"run history: {run.Name} is no longer there");
+        Page?.Say(Loc.Text("WHO_CARRIED.history.gone"));
+        StartRead();
+    }
+
+    /// <summary>
+    /// Reads runs\ on a background thread and hands the list to the page on the main thread. Only the newest read's
+    /// answer is used. A read that fails is logged and the kept list stays.
+    /// </summary>
+    private static void StartRead()
+    {
+        int version = ++_readVersion;
+        RunFolders? runs = Tracker.Runs;
+        if (runs == null)
+        {
+            ReadBack(version, Array.Empty<RunEntry>(), null, null);
+            return;
+        }
+        Task.Run(() => (Runs: RunLibrary.Read(runs), Newest: runs.Newest())).ContinueWith(done =>
+        {
+            bool ok = done.IsCompletedSuccessfully;
+            Callable.From(() => ReadBack(version, ok ? done.Result.Runs : null, ok ? done.Result.Newest : null,
+                done.Exception?.GetBaseException())).CallDeferred();
+        });
+    }
+
+    private static void ReadBack(int version, IReadOnlyList<RunEntry>? runs, string? newest, Exception? error)
+    {
+        try
+        {
+            if (version != _readVersion) return; // a newer read is under way; its answer is the one to show
+            if (error != null) Tracker.LogError("reading run history", error);
+            else if (runs != null)
+            {
+                _history.Runs = WithLiveRun(runs);
+                _history.Latest = LiveName() ?? (newest == null ? null : Path.GetFileName(newest));
+            }
+            if (_selectLatestOnRead)
+            {
+                _history.Selected = _history.Latest;
+                _selectLatestOnRead = false;
+            }
+            _history.Reading = false;
+            _readDone = true;
+            Page?.Refresh();
+        }
+        catch (Exception e)
+        {
+            Tracker.LogError("showing run history", e);
+        }
+    }
+
+    /// <summary>
+    /// The list with the run being played built from memory, not its files: a half-written file must not show it as
+    /// unreadable. Left as read if that fails.
+    /// </summary>
+    private static IReadOnlyList<RunEntry> WithLiveRun(IReadOnlyList<RunEntry> runs)
+    {
+        if (Tracker.CurrentRun is not IRunState run || Tracker.RunDir is not string folder) return runs;
+        try
+        {
+            RunStats stats = Tracker.Stats;
+            RunInfo info = GameReader.ReadRunInfo(run, GameReader.RunKey(run), ModEntry.Version);
+            RunSummary summary = RunSummary.From(stats, GameReader.Facts(run), GameReader.Defense(run), GameReader.Decks(run));
+            RunEntry live = RunLibrary.Entry(folder, DateTime.Now, stats, info, summary);
+            return runs.Where(r => r.Name != live.Name).Append(live)
+                .OrderByDescending(e => e.Started).ThenByDescending(e => e.Name, StringComparer.Ordinal).ToList();
+        }
+        catch (Exception e)
+        {
+            Tracker.LogError("run history: the run being played", e);
+            return runs;
+        }
+    }
+
+    /// <summary>The live run's folder name, or null when no run is loaded.</summary>
+    private static string? LiveName() =>
+        Tracker.CurrentRun != null && Tracker.RunDir is string folder ? Path.GetFileName(folder.TrimEnd('\\', '/')) : null;
+
+    private static string? NewestName() => Tracker.Runs?.Newest() is string newest ? Path.GetFileName(newest) : null;
+
+    /// <summary>The run key in a folder's stats.dat (for the game's saved run), or "" when it can't be read.</summary>
+    private static string RunKeyOf(string folder)
+    {
+        try { return RunStatsStore.Load(Path.Combine(folder, RunFolders.StatsFile))?.RunKey ?? ""; }
+        catch (Exception) { return ""; }
+    }
+
+    /// <summary>Pictures for runs not loaded: characters by id (modded ones too, while their mod is on).</summary>
+    private static Func<string?, Texture2D?> OlderRunIcons() =>
+        GameReader.WithPowerIcons(id => GameReader.CharacterById(id) is CharacterModel c ? GameReader.CharacterIcon(c) : null);
+
+    // ------------------------------------------------------------------ the live recap
 
     /// <summary>Called after the victory/defeat screen is ready: open the recap once its banner has animated in.</summary>
     public static void OnGameOverScreen(NGameOverScreen screen)
@@ -197,12 +584,12 @@ internal static class RecapUi
 
     /// <summary>
     /// Saves the summary card: into the player's Steam screenshots when the game runs on Steam, the same on every OS;
-    /// otherwise as a PNG in the game's data folder.
+    /// otherwise as a PNG in the game's data folder. An older run's card and file name carry its <paramref name="date"/>.
     /// </summary>
-    private static void Export(RecapView view, Func<string?, Texture2D?> icons, PanelHandle handle)
+    private static void Export(RecapView view, Func<string?, Texture2D?> icons, PanelHandle handle, DateTime? date)
     {
         SetStatus(handle, Loc.Text("WHO_CARRIED.export.saving"));
-        PngExporter.Render(SummaryCard.Create(view, icons), SummaryCard.Width, (image, error) =>
+        PngExporter.Render(SummaryCard.Create(view, icons, date), SummaryCard.Width, (image, error) =>
         {
             if (image == null)
             {
@@ -220,7 +607,7 @@ internal static class RecapUi
                 return;
             }
             string result = view.Victory switch { true => "victory", false => "defeat", null => "in-progress" };
-            string path = Path.Combine(PngExporter.FallbackFolder, $"run-{DateTime.Now:yyyy-MM-dd_HHmm}-{result}.png");
+            string path = Path.Combine(PngExporter.FallbackFolder, $"run-{(date ?? DateTime.Now):yyyy-MM-dd_HHmm}-{result}.png");
             string? saveError = PngExporter.SavePng(image, path);
             Tracker.Note(saveError == null ? $"exported {path}" : $"export failed: {saveError}");
             Say(handle, saveError == null ? Loc.Text("WHO_CARRIED.export.saved", PngExporter.FallbackFolder) : Loc.Text("WHO_CARRIED.export.failed"));
@@ -237,9 +624,9 @@ internal static class RecapUi
     /// <summary>
     /// Copy to clipboard: renders the picture players paste into Discord (<see cref="ShareCard"/>) and puts it on the
     /// clipboard. A click while a copy is under way is ignored. The recap may close before it's done; nothing here then
-    /// touches it, and the next copy still works.
+    /// touches it, and the next copy still works. An older run's picture carries its <paramref name="date"/>.
     /// </summary>
-    private static void CopyToClipboard(RecapView view, Func<string?, Texture2D?> icons, PanelHandle handle)
+    private static void CopyToClipboard(RecapView view, Func<string?, Texture2D?> icons, PanelHandle handle, DateTime? date)
     {
         if (_copying) return;
         _copying = true;
@@ -256,7 +643,7 @@ internal static class RecapUi
         }
         try
         {
-            PngExporter.Render(ShareCard.Create(view, icons), ShareCard.PixelWidth, (image, error) =>
+            PngExporter.Render(ShareCard.Create(view, icons, date), ShareCard.PixelWidth, (image, error) =>
             {
                 if (image == null)
                 {

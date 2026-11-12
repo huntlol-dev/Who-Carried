@@ -40,9 +40,29 @@ public static class LocalizationTests
             .ToHashSet();
         HashSet<string> english = Loc.Read("eng").Keys.ToHashSet();
         Check.Equal("", string.Join(", ", used.Except(english).Order()), "used but missing from eng.json");
-        // TODO(run history): the history page (later tasks) is the only user of most WHO_CARRIED.history.* keys, and HistoryText builds
-        // its month and weekday keys at run time; drop this exemption once HistoryPage exists and the unused ones are gone.
-        Check.Equal("", string.Join(", ", english.Except(used).Where(k => !k.StartsWith("WHO_CARRIED.history.")).Order()), "in eng.json but never used");
+        // HistoryText builds the month and weekday keys from their numbers: they're checked below instead.
+        Check.Equal("", string.Join(", ", english.Except(used).Where(k => !DateNameFamilies.Any(k.StartsWith)).Order()), "in eng.json but never used");
+    }
+
+    private static readonly string[] DateNameFamilies =
+    {
+        "WHO_CARRIED.history.month.", "WHO_CARRIED.history.month_short.",
+        "WHO_CARRIED.history.weekday.", "WHO_CARRIED.history.weekday_short.",
+    };
+
+    /// <summary>The names HistoryText looks up by number: every month 1–12 and weekday 0–6 (Sunday first), long and short, and no others.</summary>
+    [Test]
+    public static void EveryMonthAndWeekdayNameIsInBothCatalogs()
+    {
+        string[] expected = Enumerable.Range(1, 12).SelectMany(m => new[] { $"WHO_CARRIED.history.month.{m}", $"WHO_CARRIED.history.month_short.{m}" })
+            .Concat(Enumerable.Range(0, 7).SelectMany(d => new[] { $"WHO_CARRIED.history.weekday.{d}", $"WHO_CARRIED.history.weekday_short.{d}" }))
+            .Order().ToArray();
+        foreach (string language in new[] { "eng", "zhs" })
+        {
+            var catalog = Loc.Read(language);
+            Check.Equal("", string.Join(", ", expected.Where(k => string.IsNullOrWhiteSpace(catalog.GetValueOrDefault(k)))), language + ": missing");
+            Check.Equal("", string.Join(", ", catalog.Keys.Where(k => DateNameFamilies.Any(k.StartsWith)).Except(expected).Order()), language + ": not a month or weekday");
+        }
     }
 
     [Test]

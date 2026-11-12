@@ -10,6 +10,13 @@ namespace WhoCarried.UI;
 /// <summary>The bar's hotkey readout: the cap with the key on it, the words beside it, and the faint prompt hint.</summary>
 internal sealed record HotkeyLine(Button Cap, Label Text, Label Hint, Action<HewnStone.CapLook> Look);
 
+/// <summary>What the recap's chrome shows beyond the view. All null for a recap opened the old way.</summary>
+/// <param name="OnHistory">"Run history", after Export as image.</param>
+/// <param name="OnLatest">"Back to latest run", between Export as image and "Run history" (an older run's recap).</param>
+/// <param name="Title">Shown after "Who Carried? ·" in place of the result word (an older run's result and start).</param>
+/// <param name="Note">A muted line under the tabs (an older run whose details weren't saved).</param>
+internal sealed record RecapChrome(Action? OnHistory = null, Action? OnLatest = null, string? Title = null, string? Note = null);
+
 /// <summary>
 /// What the caller needs to drive an open recap: switch views, show a status message, push live updates, and what the
 /// controller and mouse can do (each view's rows, close, save, copy), and the Copied look on the copy button.
@@ -28,7 +35,7 @@ internal static class RecapPanel
     private static readonly string[] Views = { "WHO_CARRIED.tab.scoreboard", "WHO_CARRIED.tab.awards", "WHO_CARRIED.tab.sources", "WHO_CARRIED.tab.debuffs", "WHO_CARRIED.tab.support", "WHO_CARRIED.tab.timeline", "WHO_CARRIED.tab.defense", "WHO_CARRIED.tab.decks" };
 
     public static PanelHandle Create(RecapView view, Func<string?, Texture2D?> icons, CardVisuals? cards,
-                                     Action onClose, Action<PanelHandle> onSave, Action<PanelHandle> onCopy)
+                                     Action onClose, Action<PanelHandle> onSave, Action<PanelHandle> onCopy, RecapChrome? chrome = null)
     {
         Vector2 screen = ScreenSize();
         float scale = Math.Min(screen.X / DesignW, screen.Y / DesignH);
@@ -71,7 +78,7 @@ internal static class RecapPanel
             copy.AddThemeColorOverride("font_hover_color", copied ? RecapTheme.Green : copyHover);
         }
         var hints = new PadHints();
-        Control bar = TopBar(k, view, status, onClose, live, screen.X, stage.Position.X, hints, out HotkeyLine hotkeyLine);
+        Control bar = TopBar(k, view, status, onClose, live, screen.X, stage.Position.X, hints, chrome?.Title, out HotkeyLine hotkeyLine);
         handle = new PanelHandle(root, tabs, status, hotkeyLine, live, pads, onClose, Save, Copy, ShowCopied);
 
         tabs.AddChild(Safe(k, 0, pads[0], () => ScoreboardTab.Create(k, view, live, deal: true, pads[0])));
@@ -87,7 +94,7 @@ internal static class RecapPanel
         save.Pressed += Save;
         if (GameCompat.Confirm is StringName confirm) hints.OnButton(save, confirm);
         root.AddChild(bar);
-        stage.AddChild(Nav(k, tabs, hints, copy, save));
+        stage.AddChild(Nav(k, tabs, hints, copy, save, chrome));
         hints.Attach(root);
         return handle;
     }
@@ -131,7 +138,7 @@ internal static class RecapPanel
     /// the views sit centred in the space below it.
     /// </summary>
     private static Control TopBar(Kit k, RecapView view, Label status, Action onClose, Live live, float screenWidth,
-                                  float stageLeft, PadHints hints, out HotkeyLine hotkey)
+                                  float stageLeft, PadHints hints, string? titleText, out HotkeyLine hotkey)
     {
         Control bar = BarBackground(k, screenWidth);
 
@@ -205,7 +212,7 @@ internal static class RecapPanel
         void Apply(RecapView v)
         {
             (string text, Color color) = RecapTexts.Result(v);
-            result.Text = text;
+            result.Text = titleText ?? text;
             result.AddThemeColorOverride("font_color", color);
             int f = RecapTexts.Floor(v);
             floorText.Text = f.ToString();
@@ -371,7 +378,7 @@ internal static class RecapPanel
     /// The tabs: plain words; the chosen one is white with a gold brush stroke under it, painted in left to right
     /// each time a tab is chosen. Stays in sync when the view is switched from code (dev preview).
     /// </summary>
-    private static Control Nav(Kit k, TabContainer tabs, PadHints hints, Button copy, Button save)
+    private static Control Nav(Kit k, TabContainer tabs, PadHints hints, Button copy, Button save, RecapChrome? chrome)
     {
         // Where the tabs sit is shared with the scoreboard, whose cards keep clear of them (HandLayout).
         const float top = HandLayout.TabsTop;
@@ -411,23 +418,56 @@ internal static class RecapPanel
         nav.AddChild(HewnStone.Shadow(k, copy));
         nav.AddChild(copy);
         HewnStone.Lift(copy, k);
-        // Export as image follows Copy, and moves along if Copy's word comes out wider once it's drawn: a substitute
-        // font (Chinese) can widen a word after the first measure, as it did Close's.
-        Panel saveShadow = HewnStone.Shadow(k, save);
-        Vector2 saveRest = Vector2.Zero;
-        void PlaceSave()
+        // Export as image follows Copy, and each stone after it follows the one before. They all move along if a word
+        // comes out wider once it's drawn: a substitute font (Chinese) can widen a word after the first measure, as it
+        // did Close's. An older run's recap adds "Back to latest run" (bronze); the recap adds "Run history" (plain).
+        var followers = new List<Button> { save };
+        if (chrome?.OnLatest is Action onLatest)
         {
-            float copyWidth = Math.Max(copy.Size.X, copy.GetCombinedMinimumSize().X);
-            saveRest = new Vector2(copy.Position.X + copyWidth + k.U(16), k.U(slabY));
-            save.Position = saveRest;
-            saveShadow.Position = saveRest + k.V(0, HewnStone.ShadowDrop);
+            Button latest = HewnStone.Slab(k, Loc.Text("WHO_CARRIED.history.latest"), HewnStone.SlabHeight);
+            latest.Name = "RecapLatestRun";
+            latest.Pressed += onLatest;
+            followers.Add(latest);
         }
-        PlaceSave();
-        copy.MinimumSizeChanged += PlaceSave;
-        copy.Resized += PlaceSave;
-        nav.AddChild(saveShadow);
-        nav.AddChild(save);
-        HewnStone.Lift(save, k, () => saveRest);
+        if (chrome?.OnHistory is Action onHistory)
+        {
+            Button history = HewnStone.Slab(k, Loc.Text("WHO_CARRIED.history.open"), HewnStone.SlabHeight, HewnStoneArt.Palette.Plain);
+            history.Name = "RecapRunHistory";
+            history.Pressed += onHistory;
+            followers.Add(history);
+        }
+        Panel[] shadows = followers.Select(b => HewnStone.Shadow(k, b)).ToArray();
+        var rests = new Vector2[followers.Count];
+        void PlaceFollowers()
+        {
+            // From where each stone rests: a hover lifts it, but only up and down.
+            float left = copy.Position.X, width = Math.Max(copy.Size.X, copy.GetCombinedMinimumSize().X);
+            for (int i = 0; i < followers.Count; i++)
+            {
+                rests[i] = new Vector2(left + width + k.U(16), k.U(slabY));
+                followers[i].Position = rests[i];
+                shadows[i].Position = rests[i] + k.V(0, HewnStone.ShadowDrop);
+                left = rests[i].X;
+                width = Math.Max(followers[i].Size.X, followers[i].GetCombinedMinimumSize().X);
+            }
+        }
+        PlaceFollowers();
+        copy.MinimumSizeChanged += PlaceFollowers;
+        copy.Resized += PlaceFollowers;
+        for (int i = 0; i < followers.Count; i++)
+        {
+            int index = i;
+            if (i < followers.Count - 1)
+            {
+                followers[i].MinimumSizeChanged += PlaceFollowers;
+                followers[i].Resized += PlaceFollowers;
+            }
+            nav.AddChild(shadows[i]);
+            nav.AddChild(followers[i]);
+            HewnStone.Lift(followers[i], k, () => rests[index]);
+        }
+        if (chrome?.Note is string note)
+            nav.AddChild(k.At(k.Text(note, 15, RecapTheme.Muted), 0, HandLayout.TabLine - top + 4));
 
         // LB and RB either side of the tabs, in controller mode only.
         float glyphY = (HandLayout.TabsBottom - top - 28) / 2;
