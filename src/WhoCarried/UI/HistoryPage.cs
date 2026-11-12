@@ -297,10 +297,8 @@ internal static class HistoryPage
 
             IReadOnlyList<RunEntry> all = _view.Runs;
             _mates = HistoryList.Mates(all);
-            IReadOnlyList<RunEntry> filtered = HistoryList.Sort(HistoryList.Filter(all, _view.Filter), _view.Sort, _view.Descending);
+            (IReadOnlyList<RunEntry> filtered, IReadOnlyList<RunEntry> shown) = Rows();
             bool grouped = _view.Sort == HistorySort.Started;
-            bool Collapsed(RunEntry run) => grouped && _view.Collapsed.Contains(HistoryList.GroupOf(run.Started, _today));
-            List<RunEntry> shown = filtered.Where(r => !Collapsed(r)).ToList();
             // Only a filter moves the selection: a run hidden in a collapsed group stays chosen.
             if (_view.Selected == null || filtered.All(r => r.Name != _view.Selected))
                 _view.Selected = HistoryList.Select(shown, null) ?? HistoryList.Select(filtered, null);
@@ -437,6 +435,20 @@ internal static class HistoryPage
 
         // ------------------------------------------------------------------ filters and sorting
 
+        /// <summary>
+        /// The runs the view's filter lets through, in the list's order, and of those the rows that show (a collapsed
+        /// group's runs left out, when sorted by Started). Build and a filter change both use this, so they agree.
+        /// </summary>
+        private (IReadOnlyList<RunEntry> Filtered, IReadOnlyList<RunEntry> Shown) Rows()
+        {
+            IReadOnlyList<RunEntry> filtered = HistoryList.Sort(HistoryList.Filter(_view.Runs, _view.Filter), _view.Sort, _view.Descending);
+            bool grouped = _view.Sort == HistorySort.Started;
+            List<RunEntry> shown = filtered
+                .Where(r => !grouped || !_view.Collapsed.Contains(HistoryList.GroupOf(r.Started, _today)))
+                .ToList();
+            return (filtered, shown);
+        }
+
         /// <summary>Rebuilds the filters at the left of the filter row: their counts and strokes follow the view.</summary>
         private void BuildFilters()
         {
@@ -463,10 +475,7 @@ internal static class HistoryPage
             Safe("changing the history filter", () =>
             {
                 _view.Filter = filter;
-                bool grouped = _view.Sort == HistorySort.Started;
-                List<RunEntry> shown = HistoryList.Filter(_view.Runs, filter)
-                    .Where(r => !grouped || !_view.Collapsed.Contains(HistoryList.GroupOf(r.Started, _today)))
-                    .ToList();
+                (_, IReadOnlyList<RunEntry> shown) = Rows();
                 _view.Selected = HistoryList.Select(shown, _view.Selected);
                 Build();
             });
