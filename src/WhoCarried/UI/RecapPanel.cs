@@ -133,16 +133,7 @@ internal static class RecapPanel
     private static Control TopBar(Kit k, RecapView view, Label status, Action onClose, Live live, float screenWidth,
                                   float stageLeft, PadHints hints, out HotkeyLine hotkey)
     {
-        var bar = new Control { Size = new Vector2(screenWidth, k.U(74)), MouseFilter = Control.MouseFilterEnum.Ignore };
-        TextureRect art = k.Stretch(GameArt.Get(GameArt.TopBar), 0, 0);
-        art.Position = Vector2.Zero;
-        art.Size = bar.Size;
-        if (art.Texture == null)
-        {
-            var plain = new ColorRect { Color = new Color("1b2635"), Size = art.Size, MouseFilter = Control.MouseFilterEnum.Ignore };
-            bar.AddChild(plain);
-        }
-        bar.AddChild(art);
+        Control bar = BarBackground(k, screenWidth);
 
         HBoxContainer row = k.Row(28);
         row.Position = new Vector2(stageLeft + k.U(30), 0);
@@ -194,22 +185,7 @@ internal static class RecapPanel
         // Close is a word, not a stone: it is the one control nobody hunts for, and the key beside it already does the
         // job. The cap and the glyph are the same hint for two devices — PadHints shows exactly one of them. The cap
         // is a button like the hotkey's: clicking it closes too, since that is what it reads as.
-        HBoxContainer closing = k.Row(9);
-        TextureRect closeGlyph = k.Pic(null, 26, 26);
-        closeGlyph.Visible = false;
-        hints.Glyph(closeGlyph, MegaInput.cancel);
-        closing.AddChild(Kit.Center(closeGlyph));
-        if (CloseKeyName() is string closeKey)
-        {
-            Button closeCap = HewnStone.Cap(k, closeKey);
-            closeCap.Name = "RecapCloseKey";
-            closeCap.Pressed += onClose;
-            hints.MouseOnly(closeCap);
-            closing.AddChild(Kit.Center(closeCap));
-        }
-        Button close = HewnStone.Word(k, Loc.Text("WHO_CARRIED.action.close"));
-        close.Pressed += onClose;
-        closing.AddChild(Kit.Center(close));
+        HBoxContainer closing = Closing(k, hints, Loc.Text("WHO_CARRIED.action.close"), onClose);
         // Close is placed by hand rather than by the row, so it has to centre itself on the row's band the way
         // Kit.Center does for everything in it — otherwise the key line and Close sit at different heights.
         // It's placed again whenever its size changes: a substitute font (Chinese) can widen the word after this first
@@ -254,6 +230,50 @@ internal static class RecapPanel
         Apply(view);
         live.On(Apply);
         return bar;
+    }
+
+    /// <summary>
+    /// The game's top bar art stretched across the screen at the bar's height, or a plain strip when the art can't be
+    /// loaded. The recap's bar and the history page's header both stand on it.
+    /// </summary>
+    public static Control BarBackground(Kit k, float screenWidth)
+    {
+        var bar = new Control { Size = new Vector2(screenWidth, k.U(74)), MouseFilter = Control.MouseFilterEnum.Ignore };
+        TextureRect art = k.Stretch(GameArt.Get(GameArt.TopBar), 0, 0);
+        art.Position = Vector2.Zero;
+        art.Size = bar.Size;
+        if (art.Texture == null)
+        {
+            var plain = new ColorRect { Color = new Color("1b2635"), Size = art.Size, MouseFilter = Control.MouseFilterEnum.Ignore };
+            bar.AddChild(plain);
+        }
+        bar.AddChild(art);
+        return bar;
+    }
+
+    /// <summary>
+    /// The bar's way out: the controller's cancel glyph, or the keyboard's cancel key on a cap (PadHints shows one of
+    /// them), then the word. The cap and the word both call <paramref name="onClose"/>.
+    /// </summary>
+    public static HBoxContainer Closing(Kit k, PadHints hints, string word, Action onClose)
+    {
+        HBoxContainer closing = k.Row(9);
+        TextureRect closeGlyph = k.Pic(null, 26, 26);
+        closeGlyph.Visible = false;
+        hints.Glyph(closeGlyph, MegaInput.cancel);
+        closing.AddChild(Kit.Center(closeGlyph));
+        if (CloseKeyName() is string closeKey)
+        {
+            Button closeCap = HewnStone.Cap(k, closeKey);
+            closeCap.Name = "RecapCloseKey";
+            closeCap.Pressed += onClose;
+            hints.MouseOnly(closeCap);
+            closing.AddChild(Kit.Center(closeCap));
+        }
+        Button close = HewnStone.Word(k, word);
+        close.Pressed += onClose;
+        closing.AddChild(Kit.Center(close));
+        return closing;
     }
 
     /// <summary>
