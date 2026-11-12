@@ -34,6 +34,7 @@ public static class RunInfoTests
         RunInfo? loaded = RunInfo.Load(path);
         Check.True(loaded != null, "loaded");
         Check.Equal(RunInfo.CurrentFormat, loaded!.Format, "format");
+        Check.Equal(2, RunInfo.CurrentFormat, "format");
         Check.Equal("CEKDYSK8A9AB:1790705897", loaded.RunKey, "run key");
         Check.Equal("v0.111.0", loaded.GameBuild, "build");
         Check.Equal("zhs", loaded.Language, "language");

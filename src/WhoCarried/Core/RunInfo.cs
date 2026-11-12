@@ -10,7 +10,7 @@ namespace WhoCarried.Core;
 public sealed class RunInfo
 {
     /// <summary>Raised whenever the run folder's files change shape, so a later reader knows what it's reading.</summary>
-    public const int CurrentFormat = 1;
+    public const int CurrentFormat = 2;
 
     public const string Unknown = "unknown";
 

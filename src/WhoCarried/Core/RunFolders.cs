@@ -13,6 +13,7 @@ public sealed class RunFolders(string root)
     public const string StatsFile = "stats.dat";
     public const string LogFile = "events.log";
     public const string InfoFile = "run.json";
+    public const string SummaryFile = "summary.json";
 
     /// <summary>How many runs are kept; past that, the least recently played go.</summary>
     public const int Keep = 100;
