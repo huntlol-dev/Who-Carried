@@ -62,7 +62,7 @@ public sealed record SavedRun(RecapView View, DateTime Started, bool DetailsMiss
                 }
                 foreach (RunHistory.PlayerRecord r in records.Values)
                     stats.SetBadges(r.Id, r.Badges ?? Array.Empty<EarnedBadge>());
-                foreach (FightBucket fight in stats.Fights.Where(f => f != null && f.Room.Length == 0))
+                foreach (FightBucket fight in stats.Fights.Where(f => f != null && string.IsNullOrEmpty(f.Room)))
                     if (gameRun.Rooms?.GetValueOrDefault(fight.Floor) is "monster" or "elite" or "boss" or "unknown")
                         fight.Room = gameRun.Rooms[fight.Floor];
                 int floors = gameRun.Floors > 0 ? gameRun.Floors : lastFightFloor;

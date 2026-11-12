@@ -107,21 +107,36 @@ internal static class RecapUi
         catch (Exception e)
         {
             Tracker.LogError("opening the recap with run history", e);
-            ShowPlain();
+            Recover();
         }
     }
 
-    /// <summary>The recap as it was before run history: the live run and no extra buttons. Never throws.</summary>
-    private static void ShowPlain()
+    /// <summary>
+    /// After something failed (perhaps with what was open already freed): the recap as it was before run history, the
+    /// live run with no extra buttons; with no run loaded, the history page; if that's broken too, nothing, and key focus
+    /// goes back to the game. Never throws, and can't loop: a failing page sets <see cref="_historyBroken"/> before it
+    /// comes back here.
+    /// </summary>
+    private static void Recover()
     {
         try
         {
-            if (Tracker.CurrentRun is IRunState run) ShowLive(run, null);
+            if (Tracker.CurrentRun is IRunState run)
+            {
+                ShowLive(run, null);
+                return;
+            }
+            if (!_historyBroken)
+            {
+                ShowHistory(); // never throws; if it fails it comes back here with _historyBroken set
+                return;
+            }
         }
         catch (Exception e)
         {
             Tracker.LogError("opening the recap", e);
         }
+        Hide();
     }
 
     private static void ShowLive(IRunState run, RecapChrome? chrome)
@@ -331,7 +346,7 @@ internal static class RecapUi
                 page.Root.QueueFree();
             }
             _page = null;
-            if (!AnythingOpen) ShowPlain();
+            if (!AnythingOpen) Recover();
         }
     }
 
@@ -364,7 +379,7 @@ internal static class RecapUi
         catch (Exception e)
         {
             Tracker.LogError("leaving run history", e);
-            ShowPlain();
+            Recover();
         }
     }
 
@@ -394,6 +409,7 @@ internal static class RecapUi
             if (SavedRun.Load(run.Folder, gameRun, GameSavedRuns.Today, GameReader.BadgeText) is not SavedRun saved)
             {
                 Tracker.Note($"run history: {run.Name} can't be read any more");
+                Page?.Say(Loc.Text("WHO_CARRIED.history.unreadable_row"));
                 StartRead();
                 return;
             }
@@ -401,7 +417,8 @@ internal static class RecapUi
                 HistoryText.Day(saved.Started, DateTime.Today), HistoryText.Time(saved.Started));
             string? note = saved.DetailsMissing ? Loc.Text("WHO_CARRIED.history.note.no_summary") : null;
             // With no run loaded, the newest folder is the latest run: open as an older run, it has no way back to itself.
-            bool latest = live == null && run.Name == NewestName();
+            // The last read says which that is; the folders are scanned here only before any read is back.
+            bool latest = live == null && run.Name == (_history.Latest ?? NewestName());
             var chrome = new RecapChrome(ShowHistory, latest ? null : BackToLatest, title, note);
             ShowView(saved.View, OlderRunIcons(), new CardVisuals((_, cardId) => GameSavedRuns.CardModelFor(cardId)), chrome, saved.Started);
             _openRun = run;
@@ -409,7 +426,7 @@ internal static class RecapUi
         catch (Exception e)
         {
             Tracker.LogError("opening an older run", e);
-            ShowPlain();
+            Recover();
         }
     }
 
@@ -424,7 +441,10 @@ internal static class RecapUi
                 Show();
                 return;
             }
-            if (Tracker.Runs?.Newest() is not string newest)
+            // The last read says which folder is newest; the folders are scanned here only if it hasn't, or that one's gone.
+            string? newest = _history.Latest is string known ? Tracker.Runs?.Named(known) : null;
+            newest ??= Tracker.Runs?.Newest();
+            if (newest == null)
             {
                 Hide();
                 return;
@@ -435,7 +455,7 @@ internal static class RecapUi
         catch (Exception e)
         {
             Tracker.LogError("going back to the latest run", e);
-            ShowPlain();
+            Recover();
         }
     }
 
@@ -459,15 +479,19 @@ internal static class RecapUi
             ReadBack(version, Array.Empty<RunEntry>(), null, null);
             return;
         }
-        Task.Run(() => (Runs: RunLibrary.Read(runs), Newest: runs.Newest())).ContinueWith(done =>
+        // The run being played isn't read from its files: an open read can make its next save fail on Windows, and
+        // WithLiveRun adds it from memory.
+        string? live = LiveName();
+        Task.Run(() => (Runs: RunLibrary.Read(runs, live), Newest: runs.Newest())).ContinueWith(done =>
         {
             bool ok = done.IsCompletedSuccessfully;
             Callable.From(() => ReadBack(version, ok ? done.Result.Runs : null, ok ? done.Result.Newest : null,
-                done.Exception?.GetBaseException())).CallDeferred();
+                done.Exception?.GetBaseException(), live)).CallDeferred();
         });
     }
 
-    private static void ReadBack(int version, IReadOnlyList<RunEntry>? runs, string? newest, Exception? error)
+    /// <param name="skipped">The live run's folder name when the read began (not read from its files), or null.</param>
+    private static void ReadBack(int version, IReadOnlyList<RunEntry>? runs, string? newest, Exception? error, string? skipped = null)
     {
         try
         {
@@ -477,6 +501,8 @@ internal static class RecapUi
             {
                 _history.Runs = WithLiveRun(runs);
                 _history.Latest = LiveName() ?? (newest == null ? null : Path.GetFileName(newest));
+                // The run that was skipped has stopped being the live one meanwhile: read again so it's listed from its files.
+                if (skipped != null && skipped != LiveName()) StartRead();
             }
             if (_selectLatestOnRead)
             {
@@ -506,8 +532,8 @@ internal static class RecapUi
             RunInfo info = GameReader.ReadRunInfo(run, GameReader.RunKey(run), ModEntry.Version);
             RunSummary summary = RunSummary.From(stats, GameReader.Facts(run), GameReader.Defense(run), GameReader.Decks(run));
             RunEntry live = RunLibrary.Entry(folder, DateTime.Now, stats, info, summary);
-            return runs.Where(r => r.Name != live.Name).Append(live)
-                .OrderByDescending(e => e.Started).ThenByDescending(e => e.Name, StringComparer.Ordinal).ToList();
+            // Names are borrowed again with the live run in: the read skipped its folder, so others can't have borrowed from it.
+            return RunLibrary.WithNames(runs.Where(r => r.Name != live.Name).Append(live));
         }
         catch (Exception e)
         {

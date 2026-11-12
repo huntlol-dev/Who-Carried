@@ -32,16 +32,25 @@ public static class RunLibrary
     private const int PrefixLength = 16;
 
     /// <summary>Every run, newest start first. Names missing from one run are borrowed from the most recent other run with that id.</summary>
-    public static IReadOnlyList<RunEntry> Read(RunFolders runs)
+    /// <param name="skip">A folder name not to read or list (the run being played: its files are being written, and
+    /// <see cref="WithNames"/> adds it from memory).</param>
+    public static IReadOnlyList<RunEntry> Read(RunFolders runs, string? skip = null)
     {
         var entries = new List<RunEntry>();
         foreach (string folder in runs.All())
-            entries.Add(ReadOne(folder));
+            if (skip == null || !string.Equals(Path.GetFileName(folder.TrimEnd('\\', '/')), skip, StringComparison.OrdinalIgnoreCase))
+                entries.Add(ReadOne(folder));
+        return WithNames(entries);
+    }
 
+    /// <summary>The entries newest start first, each name missing from one run borrowed from the most recent other run with that id.</summary>
+    public static IReadOnlyList<RunEntry> WithNames(IEnumerable<RunEntry> runs)
+    {
+        List<RunEntry> entries = runs.ToList();
         var names = new Dictionary<string, string>();
         foreach (RunEntry e in entries.OrderBy(e => e.LastPlayed))
             foreach (RunPlayer p in e.Players)
-                if (p.Name.Length > 0) names[p.Id] = p.Name;
+                if (p.Name.Length > 0 && p.Id.Length > 0) names[p.Id] = p.Name;
 
         var filled = new List<RunEntry>();
         foreach (RunEntry e in entries)
@@ -92,7 +101,7 @@ public static class RunLibrary
         if (info != null)
         {
             foreach (RunInfo.PlayerEntry p in info.Players ?? new())
-                if (p != null) players.Add(new RunPlayer(p.Id, CleanName(p.Name), p.CharacterId ?? "", CleanName(p.CharacterName), p.Colour ?? "", Damage(p.Id)));
+                if (p != null) players.Add(new RunPlayer(p.Id ?? "", CleanName(p.Name), p.CharacterId ?? "", CleanName(p.CharacterName), p.Colour ?? "", Damage(p.Id ?? "")));
             int local = players.FindIndex(p => p.Id == info.LocalPlayer);
             if (local > 0)
             {

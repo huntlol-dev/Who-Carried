@@ -120,6 +120,22 @@ public static class SavedRunTests
     }
 
     [Test]
+    public static void AFightWithANullRoomStillOpens()
+    {
+        string folder = Folder(NewRoot());
+        RunStats stats = Stats(true, false);
+        stats.Fights[0].Room = null!;
+        stats.Fights[1].Room = null!;
+        RunStatsStore.Save(stats, Path.Combine(folder, RunFolders.StatsFile));
+        Check.True(File.ReadAllText(Path.Combine(folder, RunFolders.StatsFile)).Replace(" ", "").Contains("\"Room\":null"), "a JSON null on disk");
+        var game = new RunHistory(true, 50, 1789137571, new List<RunHistory.PlayerRecord>(),
+            new Dictionary<int, string> { [4] = "monster" }, 5320, 4, "GAMESEED");
+        SavedRun? run = SavedRun.Load(folder, game);
+        Check.True(run != null, "opens");
+        Check.Equal("monster", run!.View.FightPoints[0].Room, "room filled from the game run");
+    }
+
+    [Test]
     public static void NoSummaryTakesAMissingResultFromTheGameRun()
     {
         string folder = Folder(NewRoot());

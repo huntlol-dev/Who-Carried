@@ -253,4 +253,41 @@ public static class RunLibraryTests
         Check.Equal(4, all.Count, "all listed");
         Check.Equal(5, all.Single(r => r.Name.EndsWith("GOOD")).Players[0].Damage, "good run intact");
     }
+
+    [Test]
+    public static void ASkippedFolderIsNeitherReadNorListed()
+    {
+        string root = NewRoot();
+        string older = Folder(root, "2026-11-01_1000_AAA", Stats("AAA:1", true, true, ("7", 5), ("8", 6)));
+        string named = Folder(root, "2026-11-03_1000_CCC", Stats("CCC:1", true, true, ("8", 1)), Info("8", ("8", "Kit", "X")));
+        string live = Folder(root, "2026-11-05_1000_BBB", Stats("BBB:1", false, null, ("7", 1)), Info("7", ("7", "Jo", "X")));
+        File.SetLastWriteTimeUtc(Path.Combine(older, RunFolders.StatsFile), new DateTime(2026, 11, 1, 12, 0, 0, DateTimeKind.Utc));
+        foreach (string file in Directory.GetFiles(named))
+            File.SetLastWriteTimeUtc(file, new DateTime(2026, 11, 3, 12, 0, 0, DateTimeKind.Utc));
+
+        var read = RunLibrary.Read(new RunFolders(root), "2026-11-05_1000_BBB");
+        Check.Equal("2026-11-03_1000_CCC,2026-11-01_1000_AAA", string.Join(",", read.Select(r => r.Name)), "the skipped run isn't listed");
+        RunEntry a = read.Single(r => r.Name.EndsWith("AAA"));
+        Check.Equal("", a.Players.Single(p => p.Id == "7").Name, "nothing borrowed from the skipped run's files");
+        Check.Equal("Kit", a.Players.Single(p => p.Id == "8").Name, "still borrowed from the other runs");
+
+        // The run being played, added from memory, lends its names like any other.
+        RunEntry fromMemory = RunLibrary.Entry(live, DateTime.Now, Stats("BBB:1", false, null, ("7", 1)), Info("7", ("7", "Jo", "X")), null);
+        var all = RunLibrary.WithNames(read.Append(fromMemory));
+        Check.Equal("2026-11-05_1000_BBB,2026-11-03_1000_CCC,2026-11-01_1000_AAA", string.Join(",", all.Select(r => r.Name)), "newest first");
+        Check.Equal("Jo", all.Single(r => r.Name.EndsWith("AAA")).Players.Single(p => p.Id == "7").Name, "borrowed from the live run");
+    }
+
+    [Test]
+    public static void APlayerWithANullIdNeverLosesTheList()
+    {
+        string root = NewRoot();
+        Folder(root, "2026-11-01_1000_GOOD", Stats("GOOD:1", true, true, ("1", 5)), Info("1", ("1", "Ann", "A")));
+        string a = Folder(root, "2026-11-02_1000_NULLID", Stats("N:1", true, true, ("1", 5)));
+        File.WriteAllText(Path.Combine(a, RunFolders.InfoFile), "{\"LocalPlayer\":\"1\",\"Players\":[{\"Id\":null,\"Name\":\"Zed\"}]}");
+        var all = RunLibrary.Read(new RunFolders(root));
+        Check.Equal(2, all.Count, "both listed");
+        Check.Equal("Victory", all.Single(r => r.Name.EndsWith("NULLID")).Result.ToString(), "the run with a null id is still readable");
+        Check.Equal("Ann", all.Single(r => r.Name.EndsWith("GOOD")).Players[0].Name, "good run intact");
+    }
 }
