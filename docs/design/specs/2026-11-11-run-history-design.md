@@ -1,6 +1,6 @@
 # Run history
 
-Date: 2026-11-11. Draft for review. Branch: `feat/run-history` (not made yet). Plan: [Run history](../plans/2026-11-11-run-history.md).
+Date: 2026-11-11. Built on branch `feat/run-history`. The preview screenshots and the manual checks M1–M12 are still to do. Plan: [Run history](../plans/2026-11-11-run-history.md).
 
 ## Intent
 
@@ -29,7 +29,7 @@ The owner made these during brainstorming, on a clickable mockup (`docs/mockups/
 - **Not in the panel:** a chart of the climb, awards, deaths. All were tried and removed.
 - **Every run is listed**, including ones abandoned after a few floors.
 
-Proposed here and not yet agreed (see [Open questions](#open-questions)): the controller buttons, what the hotkey does on the main menu, and using the game's own saved run for runs from before this version.
+Proposed here and built as proposed, for the owner to confirm (see [Open questions](#open-questions)): the controller buttons, what the hotkey does on the main menu, and using the game's own saved run for runs from before this version.
 
 ## What the player sees
 
@@ -282,10 +282,14 @@ Not tested by hand: missing `run.json`, unreadable `stats.dat`, a folder vanishi
 
 ## Open questions
 
-1. **The controller buttons** above are a proposal. They weren't mocked up.
-2. **The hotkey on the main menu.** Today it does nothing there, because no run is loaded. Proposed: it opens the history page (with "Close" for the button), so old runs can be looked at without starting one. The alternative is to leave it doing nothing.
-3. **The game's own saved run as a fallback** for runs from before this version. It fills in decks for finished old runs at the cost of one more thing that can differ between game versions. The alternative is to show those runs without decks until they age out.
-4. **Team damage as a column.** It was kept without sorting. It compares badly between a two-player and a four-player run, so run length may earn the space better.
+How each was built. The owner confirms or changes them.
+
+1. **The controller buttons** were built as proposed above. They weren't mocked up.
+2. **The hotkey on the main menu** opens the history page, with "Close" for the button, so old runs can be looked at without starting one.
+3. **The game's own saved run** is the fallback for runs from before this version. If it and `stats.dat` disagree, the result in `stats.dat` wins.
+4. **Team damage** is kept as a column that doesn't sort. It compares badly between a two-player and a four-player run, so run length may earn the space better.
+
+Decided during the build: a filter that is switched on shows the number of runs it is showing, as in the mockup. It doesn't show the count you'd get by switching it off. The other choices still show what clicking them would give.
 
 ## Out of scope
 

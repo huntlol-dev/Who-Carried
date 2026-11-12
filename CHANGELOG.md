@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Run history**, a button on the recap right of Export. It lists your last 100 runs, grouped by day and month, with who played, the result, floor, ascension, team damage and who dealt the most. Filter by Co-op or Solo, Victories or Defeats, and who you played with; sort by when it started, floor or ascension. Pick a run to see its damage ranking, then open its recap, decks included. An older run's recap has its date in the title and a **Back to latest run** button. Works with a controller, and in Simplified Chinese.
+- Pressing the hotkey when no run is loaded, like on the main menu, now opens the run history.
+- Each run now also saves a small `summary.json` (decks, damage taken, healing, gold, floor, ascension and length; about 5 KB, text only). Runs from before this update are listed too, and their decks come from the game's own saved run if it still has it.
+
 ## [1.4.1] — 2026-11-13
 
 ### Fixed

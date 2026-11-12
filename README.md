@@ -16,6 +16,7 @@ When a run ends, the recap opens over the victory or defeat screen and deals eve
 - **Timeline:** damage per fight across the run.
 - **Defense:** damage taken, blocked and healed, and how close anyone came to dying.
 - **Decks:** everyone's final deck, with the damage each card dealt, and the gold each player earned over the run.
+- **Run history:** the **Run history** button, right of Export, lists the last 100 runs by day and month: who played, the result, floor, ascension, team damage and who dealt the most. Filter by Co-op or Solo, Victories or Defeats, and who you played with, and sort by start, floor or ascension. Pick a run to see its damage ranking, and open its recap, decks included; **Back to latest run** returns. The hotkey with no run loaded (the main menu, say) opens it too.
 
 **Copy to clipboard** puts a picture of the scoreboard on the clipboard, ready to paste into Discord: everyone's card, their top sources and gold earned, and what they gave their teammates. **Export as image** renders the whole run as one tall summary card and puts it in the player's Steam screenshots.
 
@@ -29,7 +30,7 @@ When a run ends, the recap opens over the victory or defeat screen and deals eve
 - **Controller** support: bumpers switch tabs, the d-pad moves around.
 - **Hotkey:** open the recap and click the key on the top bar — the one reading **F8 toggles the recap** — then press the key you want. Esc cancels; Delete or Backspace clears it, leaving the podium button. The setting is saved in `settings.json` in the mod's data folder.
 - **Experimental:** some modded effects deal damage with no dealer and no card (Hextech Runes' Burn), which shows as Unknown. `"experimentalEffectSources": true` in `settings.json` credits it to the effect that was running; restart the game after changing it.
-- **Files** live in the game's save folder under `WhoCarried/` (`%APPDATA%\SlayTheSpire2\WhoCarried` on Windows). Each run has its own folder in `runs\`, named by when it started and its seed, holding its stats, its log (`events.log`) and `run.json` (the mods, game build and players it was played with). The last 100 runs are kept. Lines written before a run starts go to `mod.log`, fresh each launch.
+- **Files** live in the game's save folder under `WhoCarried/` (`%APPDATA%\SlayTheSpire2\WhoCarried` on Windows). Each run has its own folder in `runs\`, named by when it started and its seed, holding its stats, its log (`events.log`), `run.json` (the mods, game build and players it was played with) and `summary.json` (decks, damage taken, healing, gold, floor, ascension and length, about 5 KB of text, so run history can show the run again). The last 100 runs are kept. Lines written before a run starts go to `mod.log`, fresh each launch.
 - **Saves look gone?** They aren't deleted. The game keeps modded saves apart from vanilla ones, so progress seems to vanish the first time you play with any mod, not just this one. Vanilla saves are untouched and come back without mods. To bring them into your modded game, use [Import Vanilla Saves](https://steamcommunity.com/sharedfiles/filedetails/?id=3747503308).
 
 ### Steam Deck and Linux
