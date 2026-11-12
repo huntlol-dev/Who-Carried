@@ -314,7 +314,7 @@ internal static class RecapUi
             _history.Selected = cameFrom?.Name ?? _history.Latest;
             // The first open with no run loaded doesn't know the latest yet: the read says.
             _selectLatestOnRead = _history.Selected == null;
-            // "Reading your runs…" only until the first read of the session is back; later opens show the kept list.
+            // "Reading your runsâ€¦" only until the first read of the session is back; later opens show the kept list.
             if (!_readDone) _history.Reading = true;
             var actions = new HistoryActions(OpenRun, LeaveHistory, BackIsClose: Tracker.CurrentRun == null && cameFrom == null);
             _pageCameFrom = cameFrom;
