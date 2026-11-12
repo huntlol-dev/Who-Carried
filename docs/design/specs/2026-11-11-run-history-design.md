@@ -61,7 +61,7 @@ Left to right:
 Rules:
 
 - The groups combine: Co-op + Victories + a teammate shows co-op wins with that teammate.
-- **Every count is the number of runs you'd see if you clicked it**, given the other filters. A choice that would show nothing is dimmed and can't be clicked, so an empty result can't be reached. A plain "No runs match these filters" with a "Clear filters" button stays as a fallback.
+- **A choice that is off counts the runs you'd see if you clicked it**, given the other filters. A choice that is on counts the runs it is showing. A choice that would show nothing is dimmed and can't be clicked, so an empty result can't be reached. A plain "No runs match these filters" with a "Clear filters" button stays as a fallback.
 - Choosing Solo clears the teammate. Choosing a teammate while Solo is on switches to All.
 - A name is cut at 88 px (about nine Latin letters, about four Chinese characters). The count has a fixed 25 px slot (room for "100").
 - The top three never change place. A teammate picked from "More" is shown on the "More" entry itself, with the brush stroke.
