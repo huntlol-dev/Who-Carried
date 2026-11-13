@@ -150,7 +150,7 @@ it already works, change nothing.
 - Build against **both** reference sets: `-p:GameData=E:\Claude\sts2-refs\v0.111.0` and the installed v0.113.
 - **In-game, last, with the owner's go-ahead.** v0.113 beta, other mods turned off, a testing profile (1 or 2), not
   the owner's Profile 3:
-  1. `mod.log` shows 22/22 patches.
+  1. `mod.log` shows 25/25 patches.
   2. A short singleplayer run as the Fool. Use the console to reach a fight, shoot arrows, die or win. The recap
      shows a finished run with the right result and badges, and arrow damage under the right cards.
   3. If it's reachable with the console: get the Wuppy relic, take a hit, and check Defense and `PetTanked`.
