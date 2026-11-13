@@ -57,9 +57,12 @@ internal static class EffectSources
         var harmony = new Harmony("whocarried.effects");
         List<MethodInfo> hooks = TurnBoundaryHooks(Models.Types(), out int generic);
         int watched = Patch(harmony, hooks, nameof(EnterEffect), nameof(LeaveEffect));
-        // The one-creature overload hands its creature to this one.
+        // The overload every other one hands its creatures to: v0.113 added a card source, and the old form now just
+        // passes null on, so one-creature and damage kills skip it there.
         MethodInfo? kill = AccessTools.Method(typeof(CreatureCmd), nameof(CreatureCmd.Kill),
-            new[] { typeof(IReadOnlyCollection<Creature>), typeof(bool) });
+                               new[] { typeof(IReadOnlyCollection<Creature>), typeof(CardModel), typeof(bool) })
+                           ?? AccessTools.Method(typeof(CreatureCmd), nameof(CreatureCmd.Kill),
+                               new[] { typeof(IReadOnlyCollection<Creature>), typeof(bool) });
         bool kills = kill != null && Patch(harmony, new[] { kill }, nameof(EnterKill), nameof(LeaveKill)) > 0;
         string damage = "damage commands off (experimental)";
         if (settings.ExperimentalEffectSources)
