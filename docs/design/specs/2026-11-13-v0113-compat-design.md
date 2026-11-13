@@ -216,3 +216,7 @@ classes with Harmony against the real game DLLs:
   `stats.dat` has `Finished: true`, `Victory: false`, `Badges: []` (none earned on floor 3).
 - Not tested: Blitz is locked on the test profile ("play a single Ascension run"), and `unlock` changes the real
   profile. A victory with badges wasn't played either; `RunFrom` with a filled result was covered by the harness.
+- **The Fool itself** (unlocked on test Profile 1 only, with `unlock epochs FOOL1_EPOCH`): one fight playing Foolish Shot
+  (21, with the Song Bow's 6 Aim) and two Strikes (5 and 6), then a console death. The recap shows the Fool's portrait
+  and yellow colour, Foolish Shot as card of the run (66%), the right numbers in Sources (21 and 11), and the Fool's
+  card art in Decks. The arrow returned to the bow when the slime it hit died.
