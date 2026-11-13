@@ -204,3 +204,15 @@ classes with Harmony against the real game DLLs:
   `SerializableRun`, null, an empty result and a filled result.
 - v0.111, this branch: 25/25. The kill watch picks `Kill(collection, bool)`, and `RunFrom` passes the run straight
   through.
+
+## In-game check (2026-11-13, v0.113.0 beta, only Who Carried enabled, test Profile 1)
+
+- `mod.log`: `game v0.113.0: 25/25 patches applied`. Every `GameCompat` API resolved. The kill command was watched.
+- **Fool arrows** (Ironclad given Quick Shot, which grants an arrow slot): `You <- Card:QUICK_SHOT (Quick Shot) 10 hp`.
+  The recap's top source and card of the run is Quick Shot.
+- **Wuppy** (`relic WUPPY`): it took both slime hits before block (60 → 53 HP, the Ironclad untouched). The log shows
+  `You pet WUPPY took 4 hp` and `3 hp`. Defense shows "7 tanked by pets", and `stats.dat` has `PetTanked: 7`.
+- **Run end** (a console death in the second fight): `run ended: defeat`. The recap header says Defeat, and
+  `stats.dat` has `Finished: true`, `Victory: false`, `Badges: []` (none earned on floor 3).
+- Not tested: Blitz is locked on the test profile ("play a single Ascension run"), and `unlock` changes the real
+  profile. A victory with badges wasn't played either; `RunFrom` with a filled result was covered by the harness.
