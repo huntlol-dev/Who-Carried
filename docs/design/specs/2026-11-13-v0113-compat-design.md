@@ -23,7 +23,7 @@ at runtime, where the compiler can't see it.
 struct holding the run in a public field `run` (plus `success`, `isSingleplayer` and the ascension change).
 `RunEndedPatch.Postfix` asks for `SerializableRun __result`. Harmony checks this when patching
 (`MethodCreatorTools`: "Cannot assign method return type ... to __result type ..."), and throws. `ModEntry` catches
-it, so the game doesn't crash: the mod logs `patch RunEndedPatch failed` and loads with **21/22 patches**.
+it, so the game doesn't crash: the mod logs `patch RunEndedPatch failed` and loads with **24/25 patches** (the earlier count of 22 was wrong; `ModEntry` lists 25).
 
 What players see on v0.113:
 - The recap still opens on the game-over screen (that's a separate patch), but `Tracker.OnRunEnded` never runs.
@@ -163,11 +163,44 @@ it already works, change nothing.
 1.4.1: `WhoCarried.json` version, CHANGELOG, a short friendly Workshop note ("works with the v0.113 beta: runs end
 properly again"), following `docs/releasing.md` and the gallery-vanishing precautions.
 
-## Open questions for the owner
+## Decisions (owner, 2026-11-13)
 
-1. What broke for you or the players? A launch crash, no recap, or wrong numbers? The diff predicts silent problems
-   (no finished run or badges), not a crash. If something crashes, we need `godot.log`.
-2. Support both v0.111 and v0.113 in one DLL? (Recommended.)
-3. Ship 1.4.1 before merging run history, and rebase run history onto it? (Recommended: the fix is small and
-   players on the beta are affected now.)
-4. Count Wuppy as a pet, like Osty?
+1. Nothing was seen to break; the owner assumed the update broke the mod. The diff confirmed it does (B1, B2, B4).
+2. One DLL for v0.111 and v0.113: yes.
+3. Ship 1.4.1 before run history, then rebase run history onto it: yes.
+4. Count Wuppy as a pet, like Osty: yes.
+
+## Found while building
+
+### B4. The kill-command watch missed most kills on v0.113
+
+`EffectSources` watches `CreatureCmd.Kill(IReadOnlyCollection<Creature>, bool)` as the overload every kill passes
+through. v0.113 added `Kill(..., CardModel? cardSource, bool)` overloads and made the new collection form the one
+every kill ends up in. The old form just passes `null` on, so one-creature kills and damage kills skip it. Direct-kill
+credit (a mod's Doom, Zone the Spire's Hallowed) would have been lost.
+- Fix: watch the new form when it exists, and the old one otherwise.
+
+### Wuppy already counts like Osty
+
+Each result of a hit is reported through `Hook.AfterDamageGiven` with that result's receiver as the target. Wuppy is
+added by `PlayerCmd.AddPet`, so it has a `PetOwner`. Its pre-block share therefore takes the existing pet path in
+`Tracker.OnDamage` and lands in its owner's `PetTanked`. D4 needs no code change, only the in-game check.
+- A known leftover, shared with Osty: Weak's "prevented" maths uses the owner's block and HP and ignores what the
+  pet would soak.
+
+### Checked and fine
+
+- Every `GameCompat` lookup still resolves on v0.113.
+- `CardCreationSources`' base hook is unchanged.
+- Dislodging an arrow deals no damage. It only gives energy or block (Yah, Twine, Epic Retrieval).
+
+### Patch check without the game
+
+A scratch harness (the same approach as `tools/spikes/CardCreationAttribution`) applies all of `ModEntry`'s patch
+classes with Harmony against the real game DLLs:
+- v0.113, unfixed `main`: **24/25**, with `RunEndedPatch` failing: "Cannot assign method return type
+  PostRunProgressUpdateResult to __result type SerializableRun".
+- v0.113, this branch: 25/25. The kill watch picks `Kill(collection, CardModel, bool)`. `RunFrom` handles a
+  `SerializableRun`, null, an empty result and a filled result.
+- v0.111, this branch: 25/25. The kill watch picks `Kill(collection, bool)`, and `RunFrom` passes the run straight
+  through.
