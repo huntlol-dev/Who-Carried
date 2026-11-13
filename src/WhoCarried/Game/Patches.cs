@@ -14,6 +14,7 @@ using MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen;
 using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.ValueProps;
+using WhoCarried.Core;
 using WhoCarried.UI;
 
 namespace WhoCarried.Game;
@@ -75,8 +76,9 @@ internal static class ModifyHpLostPatch
     private static void Postfix(Creature target, decimal amount, HpLossHookPhase phases, decimal __result,
                                 ref IEnumerable<AbstractModel> modifiers)
     {
-        // Real damage settles one phase at a time; a call naming both is a preview and never removes HP.
-        if (phases != HpLossHookPhase.BeforeOsty && phases != HpLossHookPhase.AfterOsty) return;
+        // Real damage settles one phase at a time; a call naming several is a preview and never removes HP. Checked by
+        // shape, not by name: the phase numbers differ between game versions (see HpLossPhases).
+        if (!HpLossPhases.IsSingle((int)phases)) return;
         try { AbsorbLayers.Measured(target, amount, __result, modifiers); }
         catch (Exception e) { Tracker.LogError("ModifyHpLost", e); }
     }
@@ -211,12 +213,16 @@ internal static class AfterCombatEndPatch
     }
 }
 
+/// <summary>
+/// The run is over. OnEnded returns the saved run up to v0.111 and a result wrapping it from v0.113; Harmony refuses a
+/// __result typed as either on the other game, so take it as object (see <see cref="GameCompat.RunFrom"/>).
+/// </summary>
 [HarmonyPatch(typeof(RunManager), nameof(RunManager.OnEnded))]
 internal static class RunEndedPatch
 {
-    private static void Postfix(bool isVictory, SerializableRun __result)
+    private static void Postfix(bool isVictory, object? __result)
     {
-        try { Tracker.OnRunEnded(isVictory, __result); }
+        try { Tracker.OnRunEnded(isVictory, GameCompat.RunFrom(__result)); }
         catch (Exception e) { Tracker.LogError("RunManager.OnEnded", e); }
     }
 }

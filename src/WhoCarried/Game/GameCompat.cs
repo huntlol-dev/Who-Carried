@@ -13,6 +13,7 @@ using MegaCrit.Sts2.Core.Logging;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Runs;
+using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.ValueProps;
 
 namespace WhoCarried.Game;
@@ -62,6 +63,26 @@ internal static class GameCompat
                                        decimal damage, ValueProp props, CardModel? cardSource, ModifyDamageHookType type,
                                        CardPreviewMode previewMode) =>
         ModifyDamageImpl.Value(runState, combatState, target, dealer, damage, props, cardSource, type, previewMode, out _);
+
+    private static readonly Dictionary<Type, Func<object, object?>?> RunReaders = new();
+
+    /// <summary>
+    /// The saved run from RunManager.OnEnded's result: the run itself up to v0.111, a PostRunProgressUpdateResult holding
+    /// it in <c>run</c> from v0.113. Null if there's none (a second end returns an empty result).
+    /// </summary>
+    public static SerializableRun? RunFrom(object? result)
+    {
+        if (result is null or SerializableRun) return result as SerializableRun;
+        Type type = result.GetType();
+        if (!RunReaders.TryGetValue(type, out Func<object, object?>? read))
+        {
+            FieldInfo? field = AccessTools.Field(type, "run");
+            PropertyInfo? property = field == null ? AccessTools.Property(type, "run") ?? AccessTools.Property(type, "Run") : null;
+            read = field != null ? field.GetValue : property != null ? property.GetValue : null;
+            RunReaders[type] = read;
+        }
+        return read?.Invoke(result) as SerializableRun;
+    }
 
     /// <summary>The models on the context's stack, top first (for the log). Empty if there are none.</summary>
     public static IEnumerable<AbstractModel> ModelStack(PlayerChoiceContext? context) =>
