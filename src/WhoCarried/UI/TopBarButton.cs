@@ -216,14 +216,14 @@ internal static class TopBarButton
 
     /// <summary>
     /// The game's tips take their title from its own text tables, which don't have ours: start from one of its plain
-    /// lines and put our words in.
+    /// lines and put our words in. Id became get-only in game v0.113, so MemberWrite falls back to its backing field.
     /// </summary>
     private static IHoverTip GameTip()
     {
         object tip = new HoverTip(new LocString("static_hover_tips", "DECK.description"));
-        AccessTools.Property(typeof(HoverTip), nameof(HoverTip.Title)).SetValue(tip, Title);
-        AccessTools.Property(typeof(HoverTip), nameof(HoverTip.Description)).SetValue(tip, Description);
-        AccessTools.Property(typeof(HoverTip), nameof(HoverTip.Id)).SetValue(tip, NodeName);
+        MemberWrite.Set(tip, nameof(HoverTip.Title), Title);
+        MemberWrite.Set(tip, nameof(HoverTip.Description), Description);
+        MemberWrite.Set(tip, nameof(HoverTip.Id), NodeName);
         return (IHoverTip)tip;
     }
 
