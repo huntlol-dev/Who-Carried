@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+## [1.4.1] — 2026-11-13
+
+### Fixed
+
+- Works with Slay the Spire 2's v0.113 beta (the Fool) as well as the current public version. On the beta, 1.4.0 didn't record how a run ended: no victory or defeat, no badges, and the run was never marked as finished.
+- On the beta, damage soaked after Osty took his share went uncounted, and kills that don't come from a hit, like Doom's, weren't credited.
+- The podium's tooltip in the top bar uses the game's style again on the beta.
+- The Fool's Wuppy counts like Osty: hits it soaks go to its owner's Defense.
+
 ## [1.4.0] — 2026-11-09
 
 ### Added
