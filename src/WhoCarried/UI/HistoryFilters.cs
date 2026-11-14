@@ -306,8 +306,8 @@ internal static class HistoryFilters
     // ------------------------------------------------------------------ the "More" menu
 
     /// <summary>
-    /// Everyone outside the top three, most played with first: a tip-style panel 280 wide under the "More" entry
-    /// (kept inside the page's right edge), a heading, and a list that scrolls past 330 px. The chosen teammate is gold;
+    /// Everyone outside the top three, most played with first: a tip-style panel 320 wide under the "More" entry
+    /// (kept inside the page's right edge), a heading, and a list that scrolls past 440 px. The chosen teammate is gold;
     /// one who would show nothing is dimmed. A click outside shuts it; a click on a teammate picks them and shuts it.
     /// </summary>
     private static void OpenMenu(Kit k, Control row, Chip more, IReadOnlyList<Mate> rest, HistoryFilter filter,
@@ -340,17 +340,15 @@ internal static class HistoryFilters
         box.SetCornerRadiusAll((int)Math.Round(k.U(D(11))));
         box.SetBorderWidthAll((int)Math.Max(1, Math.Round(k.U(D(1.5f)))));
         panel.AddThemeStyleboxOverride("panel", box);
-        float width = k.U(D(280));
+        float width = k.U(D(320));
         panel.CustomMinimumSize = new Vector2(width, 0);
         VBoxContainer body = k.Column(0);
         panel.AddChild(body);
 
-        // The heading: "Everyone else", and how many there are at the right.
+        // The heading: "Everyone else".
         MarginContainer head = Margins(k, 16, 12, 16, 8);
         HBoxContainer headLine = k.Row(D(12));
         headLine.AddChild(Kit.Center(k.Caps(Loc.Text("WHO_CARRIED.history.everyone_else"), D(12), RecapTheme.Faint, D(1.56f), bold: true)));
-        headLine.AddChild(Kit.Fill());
-        headLine.AddChild(Kit.Center(k.Text(Loc.Text("WHO_CARRIED.history.players", Number(rest.Count)), D(13), RecapTheme.Faint)));
         head.AddChild(headLine);
         body.AddChild(head);
         body.AddChild(new ColorRect { Color = RecapTheme.Line, CustomMinimumSize = new Vector2(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore });
@@ -419,14 +417,18 @@ internal static class HistoryFilters
             }) { Key = "mate:" + mate.Id });
         }
 
-        // The list scrolls past 330 px.
-        float listHeight = inset.GetCombinedMinimumSize().Y;
-        scroll.CustomMinimumSize = new Vector2(0, Math.Min(listHeight, k.U(D(330))));
-
         shade.AddChild(panel);
         host.AddChild(shade);
+        // Sized once it's in the tree (the fonts only measure there): the whole list, scrolling past 440 px.
+        void Fit()
+        {
+            if (!GodotObject.IsInstanceValid(panel)) return;
+            scroll.CustomMinimumSize = new Vector2(0, Math.Min(inset.GetCombinedMinimumSize().Y, k.U(D(440))));
+            panel.Size = panel.GetCombinedMinimumSize();
+        }
+        Fit();
+        inset.MinimumSizeChanged += () => Safe("sizing the history menu", Fit);
         Vector2 size = panel.GetCombinedMinimumSize();
-        panel.Size = size;
         Rect2 at = more.Button.GetGlobalRect();
         Vector2 origin = host.GlobalPosition;
         Rect2 bounds = new(stage.GlobalPosition - origin, stage.Size);
