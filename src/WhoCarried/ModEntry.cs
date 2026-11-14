@@ -88,7 +88,7 @@ public static class ModEntry
     }
 
     /// <summary>The game's version from release_info.json beside the executable ("v0.113.0"), or "?".</summary>
-    private static string GameVersion()
+    internal static string GameVersion()
     {
         try
         {

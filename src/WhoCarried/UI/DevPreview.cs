@@ -136,7 +136,9 @@ internal static class DevPreview
                      $"content {window.ContentScaleSize} {window.ContentScaleAspect}");
         TimelineTab.PreviewDiagnostics = true;
         Climb.IgnoreHover = true;
-        RecapUi.ShowView(sample.View, sample.Icons, new CardVisuals(sample.CardFor));
+        // With the Run history stone, as the recap of a live run has it.
+        RecapUi.ShowView(sample.View, sample.Icons, new CardVisuals(sample.CardFor),
+            new RecapChrome(OnHistory: () => Tracker.Note("preview: Run history pressed")));
         CaptureTab(0);
 
         // Live check: push a newer view into the open recap and capture the scoreboard after the transitions settle.
@@ -1094,11 +1096,12 @@ internal static class DevPreview
             }
             RunResult outcome = result switch { 'V' => RunResult.Victory, 'D' => RunResult.Defeat, _ => RunResult.Unfinished };
             runs.Add(new RunEntry(folder, name, started, started.AddSeconds(seconds), outcome, players, floor, ascension, seconds,
-                !noInfo, true, seed, noInfo ? "" : "v0.98.3", noInfo ? "" : "1.4.0", noInfo ? 0 : 2));
+                !noInfo, true, seed, noInfo ? "" : ModEntry.GameVersion(), noInfo ? "" : ModEntry.Version, noInfo ? 0 : 2));
         }
 
         IdOf("Mika"); // you, first in every party
-        Add(0, "20:14", 'V', 43, "1:21:39", 6, new[] { ("Mika", 'g'), ("Jo", 'p'), ("Sam", 'o'), ("Ash", 'r') }, new[] { 3578, 3185, 3145, 2462 });
+        // The latest run is the recap sample's run: the same characters as there (Ash has the first, Mika the second).
+        Add(0, "20:14", 'V', 43, "1:21:39", 6, new[] { ("Mika", 'p'), ("Jo", 'r'), ("Sam", 'o'), ("Ash", 'g') }, new[] { 3578, 3185, 3145, 2462 });
         Add(0, "18:02", 'D', 17, "0:34:10", 6, new[] { ("Mika", 'o') }, new[] { 2104 });
         Add(1, "21:40", 'D', 31, "0:58:02", 5, new[] { ("Mika", 'p'), ("Jo", 'g') }, new[] { 3902, 3510 });
         Add(2, "22:05", 'V', 43, "1:30:12", 5, new[] { ("Mika", 'r'), ("Sam", 'g'), ("Ash", 'o'), ("Jo", 'p') }, new[] { 2877, 4120, 3301, 2790 });
