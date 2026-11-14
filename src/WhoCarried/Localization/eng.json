@@ -115,7 +115,7 @@
   "WHO_CARRIED.history.everyone_else": "Everyone else",
   "WHO_CARRIED.history.first": "This is your first run with run history. Later runs are added above it, newest first, and the last 100 are kept on this PC.",
   "WHO_CARRIED.history.folder": "Folder {0}",
-  "WHO_CARRIED.history.footer": "Seed {0} · game {1} · Who Carried? {2} · {3} mods",
+  "WHO_CARRIED.history.footer": "Seed {0} · game {1} · Who Carried? {2} · {3} mods",
   "WHO_CARRIED.history.footer_no_info": "Seed {0} · game and mod versions not saved",
   "WHO_CARRIED.history.gone": "That run is no longer on this PC.",
   "WHO_CARRIED.history.hint.choose": "choose",

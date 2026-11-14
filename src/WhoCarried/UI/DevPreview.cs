@@ -102,6 +102,29 @@ internal static class DevPreview
         }
         if (wanted == "history")
         {
+            // "history eng 2560x1080": the page in a borderless window of that size, scaled the way the game's "Auto"
+            // aspect setting would (NGlobalUi.OnWindowChange). Nothing is saved: the game writes its window size only
+            // when it quits normally, and the preview run is killed.
+            if (options.Skip(1).Select(WindowSize).FirstOrDefault(s => s != null) is Vector2I size)
+            {
+                Window gameWindow = ((SceneTree)Engine.GetMainLoop()).Root;
+                DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
+                DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.Borderless, true);
+                DisplayServer.WindowSetSize(size);
+                DisplayServer.WindowSetPosition(Vector2I.Zero);
+                float ratio = (float)size.X / size.Y;
+                (gameWindow.ContentScaleAspect, gameWindow.ContentScaleSize) = ratio > 2.3888888f
+                    ? (Window.ContentScaleAspectEnum.KeepWidth, new Vector2I(2580, 1080))
+                    : ratio < 1.3333334f
+                        ? (Window.ContentScaleAspectEnum.KeepHeight, new Vector2I(1680, 1260))
+                        : (Window.ContentScaleAspectEnum.Expand, new Vector2I(1680, 1080));
+                Later.Run(2, () =>
+                {
+                    Tracker.Note($"history preview: window {DisplayServer.WindowGetSize()}, canvas {gameWindow.GetVisibleRect().Size}, {gameWindow.ContentScaleAspect}");
+                    CheckHistory(dataDir, sample, characters, startLanguage);
+                });
+                return;
+            }
             CheckHistory(dataDir, sample, characters, startLanguage);
             return;
         }
@@ -585,6 +608,14 @@ internal static class DevPreview
     /// preview-history-10-old-run.png and logs the filter counts, each filter's x before and after a change (PASS when
     /// none moved) and the older run's top row. The game's language is put back afterwards.
     /// </summary>
+    /// <summary>"1920x1080" → that size; anything else → null.</summary>
+    private static Vector2I? WindowSize(string option)
+    {
+        string[] parts = option.Split('x');
+        return parts.Length == 2 && int.TryParse(parts[0], out int w) && int.TryParse(parts[1], out int h) && w > 0 && h > 0
+            ? new Vector2I(w, h) : null;
+    }
+
     private static async void CheckHistory(string dataDir, Sample sample, CharacterModel[] characters, string startLanguage)
     {
         var tree = (SceneTree)Engine.GetMainLoop();

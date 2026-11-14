@@ -115,7 +115,7 @@
   "WHO_CARRIED.history.everyone_else": "其他队友",
   "WHO_CARRIED.history.first": "这是历史战绩记录的第一局。之后的对局会按时间由新到旧排在上方，本机保留最近 100 局。",
   "WHO_CARRIED.history.folder": "文件夹 {0}",
-  "WHO_CARRIED.history.footer": "种子 {0} · 游戏 {1} · Who Carried? {2} · {3} 个 Mod",
+  "WHO_CARRIED.history.footer": "种子 {0} · 游戏 {1} · Who Carried? {2} · {3} 个 Mod",
   "WHO_CARRIED.history.footer_no_info": "种子 {0} · 未保存游戏和 Mod 版本",
   "WHO_CARRIED.history.gone": "这局已不在本机上。",
   "WHO_CARRIED.history.hint.choose": "选择",
