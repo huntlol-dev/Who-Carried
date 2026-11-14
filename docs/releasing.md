@@ -35,26 +35,44 @@ Put `steam` in the flag instead and it also presses Export and screenshots the r
    the changelog's `[Unreleased]` heading to that version and today's date.
 2. Copy the Release `WhoCarried.dll` and `WhoCarried.json` into the workspace's `content\`.
 3. Put the change note in `workshop.json`'s `changeNote` — see the BBCode note below.
-4. Copy the workspace folder (`WhoCarried\`) to a scratch folder and **delete the copy's `previews\`**,
-   unless this release changes the gallery. Then from the uploader folder:
-   `ModUploader.exe upload -w <scratch copy>`
+4. From the uploader folder, do a dry run first:
+   `ModUploader.exe upload -w ..\WhoCarried --dry-run`
+   It reads the live item and prints what would happen to each gallery image, without changing
+   anything. For a release that doesn't touch the gallery it should say
+   `8 unchanged image(s) left as they are, 0 to replace`. Then upload for real by dropping `--dry-run`.
    (Steam must be running and signed in; the item ID comes from `mod_id.txt`.)
 5. Check the live page: file size, visibility, the gallery's image count and the change note. Check
-   the gallery again later the same day and the next day.
+   the gallery again the next day.
 
 ### The gallery vanishing after uploads
 
-The public gallery has lost some or all of its images within hours to a day of four uploads
-(2026-09-18, 09-25, 11-02, 11-09). Steam still listed all 8 to the owner. Re-uploading the same images
-fixed it each time. The cause isn't known. The likely suspect: the uploader re-sends every image in
-`previews\` on every upload (`UpdateItemPreviewFile` in `UploadCommand.cs`, with no check for whether
-it changed). Steam names images after their content's hash, so each replacement has the same name as
-the image it replaces, and Steam's later cleanup of the old one may take the new one with it.
+The public gallery lost some or all of its images within hours to a day of five uploads
+(2026-09-18, 09-25, 11-02, 11-09, 11-14). The cause, worked out on 2026-11-14:
 
-The uploader leaves the gallery alone when the workspace has no `previews\` folder, so releases that
-don't change the gallery upload without it (step 4). If that stops the vanishing, it confirms the
-suspect. **If the gallery vanishes anyway**, re-upload a scratch copy *with* `previews\` and the
-`changeNote` set to `null`, so no new note shows on the changelog page.
+- The official uploader re-sent every image in `previews\` on every upload
+  (`UpdateItemPreviewFile`), changed or not.
+- Steam stores each re-sent image under a **new** handle, even when the bytes are identical. Image
+  URLs are `ugc/<handle>/<SHA-1>/`, so the old and new copies share a SHA-1. The old handle starts
+  returning 404.
+- Hours to a day later, Steam's delete of the old copy takes the new one with it, and the public
+  page drops the image. Steam still lists it to the owner.
+- Every vanish followed an upload made while the old copies were still live. Every repair upload
+  made after they had already died held until the next release. The banner (`image.png`, also sent
+  on every upload) never vanishes: Steam skips an unchanged banner, and its handle hasn't changed
+  since September.
+
+Valve doesn't document this, so it's an inference from the evidence, not a confirmed bug.
+
+**The fix:** the workspace's `uploader\ModUploader.exe` is a patched build of Mega Crit's uploader
+(branch `skip-unchanged-previews` in `uploader\source\`). It compares each local image's SHA-1 with the
+one in its live URL and leaves unchanged images alone. An unchanged image whose live URL returns 404 is
+re-sent, so a plain upload also repairs a vanished gallery, and `--dry-run` shows which images it
+would re-send. The official build is kept as `uploader\ModUploader.official.exe`. **Don't swap the
+official build back in**: it has no `--dry-run`, so the dry run in step 4 fails loudly if it ever is.
+
+Rebuilding the patched uploader needs the .NET 9 SDK and the standard NuGet feed as well as the
+repo's local `steam\` package source. Its `nuget.config` lists only the local one, so restore
+with a config that lists both.
 
 ### Traps
 
@@ -74,10 +92,10 @@ workspace first — same filenames, because the names map to gallery slots.
 `workshop.json`. The embedded one goes stale and uploading pushes it over the newer text.
 Copy `description.txt` into the field before uploading.
 
-**Every upload pushes the whole item** — content, description, title, tags, visibility and all
-previews. The only partial update is leaving out `previews\`, which leaves the gallery alone. Whatever
-else is in the workspace becomes what is live, so anything stale in there is a regression waiting
-to happen.
+**Every upload pushes the whole item**: content, description, title, tags and visibility. The
+patched uploader only re-sends gallery images that changed or died, and leaving out `previews\` still
+leaves the gallery alone. Whatever else is in the workspace becomes what is live, so anything stale in
+there is a regression waiting to happen.
 
 ### Editing `workshop.json` from PowerShell
 
