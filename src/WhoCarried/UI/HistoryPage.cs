@@ -244,6 +244,8 @@ internal static class HistoryPage
                     HistoryRows.Started => HistorySort.Started,
                     HistoryRows.Floor => HistorySort.Floor,
                     HistoryRows.Asc => HistorySort.Ascension,
+                    HistoryRows.Team => HistorySort.TeamDamage,
+                    HistoryRows.Top => HistorySort.TopShare,
                     _ => null,
                 };
                 bool right = i is HistoryRows.Floor or HistoryRows.Asc or HistoryRows.Team;

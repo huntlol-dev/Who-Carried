@@ -196,6 +196,25 @@ public static class HistoryListTests
     }
 
     [Test]
+    public static void SortByTeamDamageAndTopShare()
+    {
+        var day = new DateTime(2026, 6, 1);
+        RunEntry Team(string name, int days, params RunPlayer[] players) =>
+            new(name, name, day.AddDays(days), day.AddDays(days), RunResult.Defeat, players, 10, null, 100, true, true, "", "", "", 0);
+        var runs = new[]
+        {
+            Team("big", 0, P("1", "A", 600), P("2", "B", 400)),       // 1000, top 60%
+            Team("carried", 1, P("1", "A", 90), P("2", "B", 10)),     // 100, top 90%
+            Team("solo", 2, P("1", "A", 5000)),                         // 5000, no top
+            Team("none", 3),                                            // 0, no top
+        };
+        Check.Equal("solo,big,carried,none", Names(HistoryList.Sort(runs, HistorySort.TeamDamage, true)), "team high first");
+        Check.Equal("none,carried,big,solo", Names(HistoryList.Sort(runs, HistorySort.TeamDamage, false)), "team low first");
+        Check.Equal("carried,big,none,solo", Names(HistoryList.Sort(runs, HistorySort.TopShare, true)), "share high first, solo last");
+        Check.Equal("big,carried,none,solo", Names(HistoryList.Sort(runs, HistorySort.TopShare, false)), "share low first, solo last");
+    }
+
+    [Test]
     public static void GroupOfUsesCalendarDates()
     {
         var today = new DateTime(2026, 11, 9, 12, 0, 0);

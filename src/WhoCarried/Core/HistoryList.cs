@@ -1,7 +1,7 @@
 namespace WhoCarried.Core;
 
 public enum WhoFilter { All, Coop, Solo }
-public enum HistorySort { Started, Floor, Ascension }
+public enum HistorySort { Started, Floor, Ascension, TeamDamage, TopShare }
 public enum DateGroupKind { Today, Yesterday, Last7Days, Month }
 public readonly record struct DateGroup(DateGroupKind Kind, int Year = 0, int Month = 0);
 
@@ -87,16 +87,26 @@ public static class HistoryList
         return new RowSlots(mates.Take(TeammateSlots - 1).ToList(), mates.Skip(TeammateSlots - 1).ToList());
     }
 
-    /// <summary>Runs with no value for the chosen column (unreadable, floor unknown, ascension not saved) always come last.</summary>
+    /// <summary>
+    /// Runs with no value for the chosen column (unreadable, floor unknown, ascension not saved, no top player in a solo
+    /// run) always come last. Most damage sorts by the top player's share of the team's damage.
+    /// </summary>
     public static IReadOnlyList<RunEntry> Sort(IReadOnlyList<RunEntry> runs, HistorySort by, bool descending)
     {
         if (by == HistorySort.Started)
             return (descending ? runs.OrderByDescending(r => r.Started) : runs.OrderBy(r => r.Started)).ToList();
 
-        int? Value(RunEntry r)
+        double? Value(RunEntry r)
         {
             if (r.Result == RunResult.Unreadable) return null;
-            return by == HistorySort.Floor ? (r.Floor > 0 ? r.Floor : null) : r.Ascension;
+            return by switch
+            {
+                HistorySort.Floor => r.Floor > 0 ? r.Floor : null,
+                HistorySort.Ascension => r.Ascension,
+                HistorySort.TeamDamage => r.TeamDamage,
+                HistorySort.TopShare => r.Top is RunPlayer top && r.TeamDamage > 0 ? (double)top.Damage / r.TeamDamage : null,
+                _ => null,
+            };
         }
 
         var withValue = runs.Where(r => Value(r) != null);

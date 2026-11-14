@@ -20,7 +20,7 @@ internal static class HistoryRows
     // The list's columns: Started, Who played, Result, Floor, Asc., Team damage, Most damage. Who played takes what the
     // others leave of the row.
     public const float ListWidth = 904, PadLeft = 16, PadRight = 14, ColumnGap = 10;
-    private static readonly float[] Fixed = { 124, 0, 86, 58, 56, 108, 126 };
+    private static readonly float[] Fixed = { 124, 0, 86, 58, 56, 122, 134 };
     public const int Started = 0, Who = 1, Result = 2, Floor = 3, Asc = 4, Team = 5, Top = 6;
 
     public static float ColumnWidth(int column) => column == Who
@@ -267,7 +267,14 @@ internal static class HistoryRows
         // The game's own round character icon, as its top bar shows it; the select-screen picture in a coin only for a
         // modded character without one.
         if (hasInfo && k.Icon(RecapTexts.RoundIconKey(player.CharacterId)) is Texture2D round)
-            return k.Pic(round, D(size), D(size));
+        {
+            // On a dark disc of the player's colour, ringed in it.
+            Color accent = RecapTheme.Accent(player.ColorHex);
+            Panel disc = Circle(k, size, accent.Lerp(new Color("0b0f16"), 0.72f), accent);
+            float inset = D(size) * 0.1f;
+            disc.AddChild(k.At(k.Pic(round, D(size) - inset * 2, D(size) - inset * 2), inset, inset));
+            return disc;
+        }
         if (key != null && k.Icon(key) != null) return RecapPanel.Coin(k, key, RecapTheme.Accent(player.ColorHex), D(size));
         if (key != null)
         {
