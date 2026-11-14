@@ -196,6 +196,13 @@ public static class HistoryListTests
     }
 
     [Test]
+    public static void NoTopPlayerWhenNobodyDealtDamage()
+    {
+        var run = Run("x", 1, RunResult.Defeat, P("1", "A", 0), P("2", "B", 0));
+        Check.True(run.Top == null, "no top at 0 damage");
+    }
+
+    [Test]
     public static void SortByTeamDamageAndTopShare()
     {
         var day = new DateTime(2026, 6, 1);

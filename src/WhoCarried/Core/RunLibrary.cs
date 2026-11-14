@@ -22,7 +22,7 @@ public sealed record RunEntry(
     string Seed, string GameBuild, string ModVersion, int Mods)
 {
     public int TeamDamage => Players.Sum(p => p.Damage);
-    public RunPlayer? Top => Players.Count > 1 ? Players.MaxBy(p => p.Damage) : null;
+    public RunPlayer? Top => Players.Count > 1 && TeamDamage > 0 ? Players.MaxBy(p => p.Damage) : null;
     public bool Solo => Players.Count == 1;
 }
 
