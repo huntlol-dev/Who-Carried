@@ -32,6 +32,9 @@ internal static class RecapTexts
 
     public static string? PortraitKey(string? characterId) => string.IsNullOrEmpty(characterId) ? null : GameReader.PortraitPrefix + characterId;
 
+    /// <summary>The character's round top-bar icon, from any run (not only the one being played).</summary>
+    public static string? RoundIconKey(string? characterId) => string.IsNullOrEmpty(characterId) ? null : GameReader.RoundIconPrefix + characterId;
+
     public static string? EnergyKey(string? characterId) => string.IsNullOrEmpty(characterId) ? null : GameReader.EnergyPrefix + characterId;
 
     /// <summary>The word after "Who Carried? ·": Victory, Defeat, or the act while the run is still going.</summary>

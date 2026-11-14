@@ -88,7 +88,7 @@ internal static class GameReader
     }
 
     /// <summary>Icon keys for a character's select-screen portrait and its card energy gem: prefix + character id.</summary>
-    public const string PortraitPrefix = "portrait:", EnergyPrefix = "energy:";
+    public const string PortraitPrefix = "portrait:", EnergyPrefix = "energy:", RoundIconPrefix = "round:";
 
     /// <summary>
     /// Extends a character-icon lookup with the recap's other pictures: "power:ID" power icons, "badge…" badge art,
@@ -102,6 +102,7 @@ internal static class GameReader
             _ when key.StartsWith(BadgeInfo.IconPrefix, StringComparison.Ordinal)
                    || key.StartsWith(BadgeInfo.BasePrefix, StringComparison.Ordinal) => BadgeImage(key),
             _ when key.StartsWith(PortraitPrefix, StringComparison.Ordinal) || key.StartsWith(EnergyPrefix, StringComparison.Ordinal)
+                   || key.StartsWith(RoundIconPrefix, StringComparison.Ordinal)
                    || key.StartsWith(SourceArt.Card, StringComparison.Ordinal) || key.StartsWith(SourceArt.Relic, StringComparison.Ordinal)
                    || key.StartsWith(SourceArt.Potion, StringComparison.Ordinal) || key.StartsWith(SourceArt.Orb, StringComparison.Ordinal)
                    || key.StartsWith(SourceArt.Model, StringComparison.Ordinal) => ModelArt(key),
@@ -122,6 +123,7 @@ internal static class GameReader
             texture = prefix switch
             {
                 PortraitPrefix => CharacterById(id)?.CharacterSelectIcon,
+                RoundIconPrefix => CharacterById(id) is CharacterModel round ? CharacterIcon(round) : null,
                 EnergyPrefix => CharacterById(id) is CharacterModel c && ResourceLoader.Exists(c.CardPool.EnergyIconPath)
                     ? ResourceLoader.Load<Texture2D>(c.CardPool.EnergyIconPath) : null,
                 SourceArt.Card => Model<CardModel>("CARD", id)?.Portrait,

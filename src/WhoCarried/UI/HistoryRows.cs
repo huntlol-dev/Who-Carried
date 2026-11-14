@@ -264,6 +264,10 @@ internal static class HistoryRows
     public static Control Portrait(Kit k, RunPlayer player, bool hasInfo, float size, Action<Control, string, string?> tip)
     {
         string? key = hasInfo ? RecapTexts.PortraitKey(player.CharacterId) : null;
+        // The game's own round character icon, as its top bar shows it; the select-screen picture in a coin only for a
+        // modded character without one.
+        if (hasInfo && k.Icon(RecapTexts.RoundIconKey(player.CharacterId)) is Texture2D round)
+            return k.Pic(round, D(size), D(size));
         if (key != null && k.Icon(key) != null) return RecapPanel.Coin(k, key, RecapTheme.Accent(player.ColorHex), D(size));
         if (key != null)
         {
@@ -363,7 +367,8 @@ internal static class HistoryRows
         }
 
         foreach (RunPlayer off in run.HasInfo
-                     ? run.Players.Where(p => p.CharacterId.Length > 0 && k.Icon(RecapTexts.PortraitKey(p.CharacterId)) == null)
+                     ? run.Players.Where(p => p.CharacterId.Length > 0 && k.Icon(RecapTexts.RoundIconKey(p.CharacterId)) == null
+                                 && k.Icon(RecapTexts.PortraitKey(p.CharacterId)) == null)
                          .GroupBy(p => p.CharacterName.Length > 0 ? p.CharacterName : p.CharacterId).Select(g => g.First())
                      : Enumerable.Empty<RunPlayer>())
         {

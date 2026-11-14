@@ -81,6 +81,10 @@ internal static class HistoryPage
 
         /// <summary>The filters' row of entries, and the shoulder-button glyphs either side of it.</summary>
         private Control? _entriesRow;
+
+        /// <summary>Whether the page has runs, and where the key hints start: they give way when the filters need the room.</summary>
+        private bool _hasRuns;
+        private float _keysLeft;
         private readonly Control _shoulders;
         private readonly TextureRect _shoulderNext;
 
@@ -209,6 +213,7 @@ internal static class HistoryPage
                 keys.Size = keySize;
                 _keys.Size = keySize;
                 _keys.Position = new Vector2(backRest.X - k.U(D(12)) - keySize.X, (filterRow.Size.Y - keySize.Y) / 2);
+                _keysLeft = _keys.Position.X;
                 float right = _keys.Visible && keys.Visible ? _keys.Position.X : backRest.X;
                 Filters.Position = Vector2.Zero;
                 Filters.Size = new Vector2(Math.Max(0, right - k.U(D(12))), filterRow.Size.Y);
@@ -363,7 +368,8 @@ internal static class HistoryPage
                     ? Loc.Text("WHO_CARRIED.history.showing", filtered.Count.ToString(CultureInfo.InvariantCulture), HistoryText.Runs(all.Count))
                     : Loc.Text("WHO_CARRIED.history.kept", HistoryText.Runs(all.Count));
             _subtitle.Text = _said ?? _count;
-            _keys.Visible = all.Count > 0;
+            _hasRuns = all.Count > 0;
+            _keys.Visible = _hasRuns;
             _heading.Visible = all.Count > 0;
             BuildFilters();
             MarkSort();
@@ -453,7 +459,8 @@ internal static class HistoryPage
             bool shut = _view.Collapsed.Contains(group);
             // Pass, not Stop, so the mouse wheel still reaches the list.
             var heading = new Panel { MouseFilter = Control.MouseFilterEnum.Pass, SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin };
-            Vector2 size = k.V(D(HistoryRows.ListWidth), D(shut ? 43 : 38));
+            // The same height open or shut, so collapsing a group never moves what's above it.
+            Vector2 size = k.V(D(HistoryRows.ListWidth), D(43));
             heading.CustomMinimumSize = size;
             heading.Size = size;
             StyleBoxFlat look = RecapTheme.Box(new Color(1, 1, 1, shut ? 0.022f : 0), k.U(D(7)));
@@ -478,15 +485,10 @@ internal static class HistoryPage
             line.AddChild(Kit.Center(sign));
             line.AddChild(Kit.Center(k.Text(HistoryText.Group(group, _today), D(14), RecapTheme.Gold, true, Ink.None, D(0.56f))));
             line.AddChild(Kit.Center(k.Text(HistoryText.Runs(count), D(13), RecapTheme.Faint)));
-            line.Position = k.V(D(16), D(13));
+            line.Position = k.V(D(16), D(11));
             line.Size = k.V(D(HistoryRows.ListWidth - 32), D(21));
             heading.AddChild(line);
-            if (!shut) return heading;
-            // A shut group sits a little apart from the one above it.
-            VBoxContainer spaced = k.Column(0);
-            spaced.AddChild(k.Gap(0, D(4)));
-            spaced.AddChild(heading);
-            return spaced;
+            return heading;
         }
 
         // ------------------------------------------------------------------ filters and sorting
@@ -520,8 +522,13 @@ internal static class HistoryPage
             Filters.AddChild(row);
             FilterEntries = entries;
             _entriesRow = row;
-            row.MinimumSizeChanged += () => Safe("history shoulder hints", PlaceShoulders);
+            row.MinimumSizeChanged += () => Safe("history shoulder hints", () =>
+            {
+                FitKeys();
+                PlaceShoulders();
+            });
             _shoulders.Visible = entries.Count > 0;
+            FitKeys();
             PlaceShoulders();
             // The menu was shut by the rebuild; the focus mark stays on the same filter, or the one now in its place.
             _menuList = null;
@@ -540,6 +547,19 @@ internal static class HistoryPage
             _focusIndex = at;
             _focusKey = entries[at].Key;
             entries[at].Focus(true);
+        }
+
+        /// <summary>
+        /// Hides the ↑ ↓ / Enter hints when the filters would run under them (many teammates, a long name, Chinese):
+        /// the filters matter more, and "Open this run's recap" already shows Enter.
+        /// </summary>
+        private void FitKeys()
+        {
+            if (!GodotObject.IsInstanceValid(_keys)) return;
+            float width = _entriesRow != null && GodotObject.IsInstanceValid(_entriesRow) ? _entriesRow.GetCombinedMinimumSize().X : 0;
+            bool fits = width <= _keysLeft - _k.U(D(12));
+            bool show = _hasRuns && fits;
+            if (_keys.Visible != show) _keys.Visible = show;
         }
 
         /// <summary>The right shoulder glyph follows the last filter entry, 6 px after it.</summary>
