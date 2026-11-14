@@ -431,9 +431,14 @@ internal static class RecapPanel
         // Export as image.
         float slabY = HandLayout.TabLine - HewnStone.SlabHeight - HewnStone.ShadowDrop - top;
         copy.Position = k.V(x + 20, slabY);
-        nav.AddChild(HewnStone.Shadow(k, copy));
+        Panel copyShadow = HewnStone.Shadow(k, copy);
+        nav.AddChild(copyShadow);
         nav.AddChild(copy);
         HewnStone.Lift(copy, k);
+        // No pad button presses Copy, so in controller mode it steps aside and the stones after it move up: with
+        // their button pictures, an older run's four stones ran past the right edge.
+        hints.MouseOnly(copy);
+        hints.MouseOnly(copyShadow);
         // Export as image follows Copy, and each stone after it follows the one before. They all move along if a word
         // comes out wider once it's drawn: a substitute font (Chinese) can widen a word after the first measure, as it
         // did Close's. An older run's recap adds "Back to latest run" (bronze); the recap adds "Run history" (plain).
@@ -443,6 +448,7 @@ internal static class RecapPanel
             Button latest = HewnStone.Slab(k, Loc.Text("WHO_CARRIED.history.latest"), HewnStone.SlabHeight);
             latest.Name = "RecapLatestRun";
             latest.Pressed += onLatest;
+            if (GameCompat.ViewMap is StringName viewMap) hints.OnButton(latest, viewMap);
             followers.Add(latest);
         }
         if (chrome?.OnHistory is Action onHistory)
@@ -450,6 +456,7 @@ internal static class RecapPanel
             Button history = HewnStone.Slab(k, Loc.Text("WHO_CARRIED.history.open"), HewnStone.SlabHeight, HewnStoneArt.Palette.Plain);
             history.Name = "RecapRunHistory";
             history.Pressed += onHistory;
+            if (GameCompat.TopPanel is StringName topPanel) hints.OnButton(history, topPanel);
             followers.Add(history);
         }
         Panel[] shadows = followers.Select(b => HewnStone.Shadow(k, b)).ToArray();
@@ -457,7 +464,8 @@ internal static class RecapPanel
         void PlaceFollowers()
         {
             // From where each stone rests: a hover lifts it, but only up and down.
-            float left = copy.Position.X, width = Math.Max(copy.Size.X, copy.GetCombinedMinimumSize().X);
+            float left = copy.Position.X;
+            float width = copy.Visible ? Math.Max(copy.Size.X, copy.GetCombinedMinimumSize().X) : -k.U(16);
             for (int i = 0; i < followers.Count; i++)
             {
                 rests[i] = new Vector2(left + width + k.U(16), k.U(slabY));
@@ -470,6 +478,7 @@ internal static class RecapPanel
         PlaceFollowers();
         copy.MinimumSizeChanged += PlaceFollowers;
         copy.Resized += PlaceFollowers;
+        copy.VisibilityChanged += PlaceFollowers;
         for (int i = 0; i < followers.Count; i++)
         {
             int index = i;

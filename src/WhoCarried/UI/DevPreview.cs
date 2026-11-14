@@ -121,11 +121,13 @@ internal static class DevPreview
                 Later.Run(2, () =>
                 {
                     Tracker.Note($"history preview: window {DisplayServer.WindowGetSize()}, canvas {gameWindow.GetVisibleRect().Size}, {gameWindow.ContentScaleAspect}");
-                    CheckHistory(dataDir, sample, characters, startLanguage);
+                    if (options.Contains("pad")) CheckHistoryPad(dataDir, sample, characters, startLanguage);
+                    else CheckHistory(dataDir, sample, characters, startLanguage);
                 });
                 return;
             }
-            CheckHistory(dataDir, sample, characters, startLanguage);
+            if (options.Contains("pad")) CheckHistoryPad(dataDir, sample, characters, startLanguage);
+            else CheckHistory(dataDir, sample, characters, startLanguage);
             return;
         }
         // The game's canvas for this display setup (the aspect ratio setting picks the content size and how it fits).
@@ -608,6 +610,128 @@ internal static class DevPreview
     /// preview-history-10-old-run.png and logs the filter counts, each filter's x before and after a change (PASS when
     /// none moved) and the older run's top row. The game's language is put back afterwards.
     /// </summary>
+    /// <summary>
+    /// "history pad": the controller pass, with raw joypad presses through the player's bindings, as a pad sends them.
+    /// On the page: down twice, RB onto the filters and along them, Y on Co-op, RB to More and Y to open it, down and
+    /// Y to pick, B to put the mark away, then Y to open the chosen run and B to go back. Then an older run's recap:
+    /// X for Run history and View for Back to latest run. Saves preview-pad-1 … 6 and logs each step with PASS/FAIL.
+    /// </summary>
+    private static async void CheckHistoryPad(string dataDir, Sample sample, CharacterModel[] characters, string startLanguage)
+    {
+        var tree = (SceneTree)Engine.GetMainLoop();
+        Window root = tree.Root;
+        CanvasLayer? layer = null;
+        async Task Wait(double seconds) =>
+            await tree.ToSignal(tree.CreateTimer(seconds, true, false, true), SceneTreeTimer.SignalName.Timeout);
+        void Shot(string file)
+        {
+            root.GetTexture().GetImage().SavePng(Path.Combine(dataDir, file));
+            Tracker.Note($"pad preview: saved {file}");
+        }
+        void Press(JoyButton button, bool down) => Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = down });
+        async Task Tap(JoyButton button)
+        {
+            Press(button, true);
+            Press(button, false);
+            await Wait(0.35);
+        }
+        void Check(string what, bool ok, string detail) => Tracker.Note($"pad preview: {what}: {detail} {(ok ? "PASS" : "FAIL")}");
+        var said = new List<string>();
+
+        try
+        {
+            RecapUi.Hide();
+            PadInput.Diagnostics = true;
+            DateTime today = DateTime.Today;
+            IReadOnlyList<RunEntry> runs = HistoryRuns(characters, today);
+            var view = new HistoryView { Runs = runs, Latest = runs[0].Name, Selected = runs[0].Name };
+            var actions = new HistoryActions(run => said.Add("open " + run.Name), () => said.Add("back"), BackIsClose: false);
+            Func<string?, Texture2D?> icons = GameReader.WithPowerIcons(id =>
+                GameReader.CharacterById(id) is CharacterModel c ? GameReader.CharacterIcon(c) : null);
+            HistoryHandle page = HistoryPage.Create(view, icons, actions, today);
+            layer = new CanvasLayer { Layer = 100, Name = "WhoCarriedPreviewHistoryPad" };
+            root.AddChild(layer);
+            layer.AddChild(page.Root);
+            await Wait(1.0);
+            IReadOnlyList<RunEntry> Order() => HistoryList.Sort(HistoryList.Filter(view.Runs, view.Filter), view.Sort, view.Descending);
+
+            // Rows: the first press only switches the game to controller mode (the game swallows it); two more move twice.
+            await Tap(JoyButton.DpadDown);
+            int start = Order().ToList().FindIndex(r => r.Name == view.Selected);
+            await Tap(JoyButton.DpadDown);
+            await Tap(JoyButton.DpadDown);
+            int at = Order().ToList().FindIndex(r => r.Name == view.Selected);
+            Check("down twice", at == start + 2, $"controller mode {PadInput.ControllerMode}, focus on {root.GuiGetFocusOwner()?.Name}, selected row {at}");
+            Shot("preview-pad-1-rows.png");
+
+            // Filters: RB puts the mark on the first, RB again steps to Co-op, Y presses it.
+            await Tap(JoyButton.RightShoulder);
+            await Tap(JoyButton.RightShoulder);
+            Shot("preview-pad-2-filter-mark.png");
+            await Tap(JoyButton.Y);
+            await Wait(0.4);
+            Check("Y on the second filter", view.Filter.Who == WhoFilter.Coop, $"filter [{view.Filter}]");
+
+            // More: RB along to it (All, Co-op, Solo, Victories, Defeats, three teammates, More), Y opens it.
+            for (int i = 0; i < 7; i++) await Tap(JoyButton.RightShoulder);
+            await Tap(JoyButton.Y);
+            await Wait(0.4);
+            Check("Y on More", HistoryFilters.MenuOpen, $"menu open {HistoryFilters.MenuOpen}, {HistoryFilters.MenuEntries.Count} entries");
+            await Tap(JoyButton.DpadDown);
+            await Tap(JoyButton.DpadDown);
+            Shot("preview-pad-3-more.png");
+            await Tap(JoyButton.Y);
+            await Wait(0.4);
+            Check("Y in the menu", !HistoryFilters.MenuOpen && view.Filter.MateId != null, $"menu open {HistoryFilters.MenuOpen}, filter [{view.Filter}]");
+            Shot("preview-pad-4-picked.png");
+
+            // B puts the mark away; Y then opens the chosen run; B again goes back.
+            await Tap(JoyButton.B);
+            await Tap(JoyButton.DpadDown);
+            string? chosen = view.Selected;
+            await Tap(JoyButton.Y);
+            Check("Y on a row", said.Contains("open " + chosen), $"chosen {chosen}, heard [{string.Join(", ", said)}]");
+            await Tap(JoyButton.B);
+            Check("B with no mark", said.LastOrDefault() == "back", $"heard [{string.Join(", ", said)}]");
+            layer.QueueFree();
+            layer = null;
+            await Wait(0.3);
+
+            // An older run's recap: the two stones show their buttons; X and View press them.
+            DateTime started = today.AddDays(-5).AddHours(22).AddMinutes(5);
+            string title = Loc.Text("WHO_CARRIED.history.title_old", RecapTexts.Result(sample.View).Text,
+                HistoryText.Day(started, today), HistoryText.Time(started));
+            PanelHandle recap = RecapUi.ShowView(sample.View, sample.Icons, new CardVisuals(sample.CardFor),
+                new RecapChrome(() => said.Add("history"), () => said.Add("latest"), title, Loc.Text("WHO_CARRIED.history.note.no_summary")), started);
+            await Wait(1.5);
+            await Tap(JoyButton.DpadDown); // controller mode, if the mouse took it back
+            await Wait(0.3);
+            Tracker.Note($"pad preview: recap in controller mode {PadInput.ControllerMode}");
+            Shot("preview-pad-5-recap-buttons.png");
+            foreach (string name in new[] { "RecapLatestRun", "RecapRunHistory" })
+                Tracker.Note($"pad preview: stone {name} {(recap.Root.FindChild(name, true, false) as Button)?.GetGlobalRect()}, " +
+                             $"glyph {(recap.Root.FindChild(name, true, false) as Button)?.Icon != null}");
+            await Tap(JoyButton.Back);
+            Check("View on an older run", said.LastOrDefault() == "latest", $"heard [{string.Join(", ", said)}]");
+            await Tap(JoyButton.X);
+            Check("X on the recap", said.LastOrDefault() == "history", $"heard [{string.Join(", ", said)}]");
+            Shot("preview-pad-6-after.png");
+        }
+        catch (Exception e)
+        {
+            Tracker.LogError("pad preview FAIL", e);
+        }
+        finally
+        {
+            PadInput.Diagnostics = false;
+            HistoryFilters.CloseMenu();
+            if (layer != null && GodotObject.IsInstanceValid(layer)) layer.QueueFree();
+            RecapUi.Hide();
+            if (startLanguage.Length > 0 && LocManager.Instance.Language != startLanguage) LocManager.Instance.SetLanguage(startLanguage);
+            Tracker.Note("history preview done");
+        }
+    }
+
     /// <summary>"1920x1080" → that size; anything else → null.</summary>
     private static Vector2I? WindowSize(string option)
     {

@@ -4,7 +4,7 @@ namespace WhoCarried.Core;
 public enum PadDirection { Up, Down, Left, Right }
 
 /// <summary>What a controller press means inside the recap.</summary>
-public enum PadCommand { None, TabPrevious, TabNext, Close, Save, Up, Down, Left, Right, ScrollUp, ScrollDown }
+public enum PadCommand { None, TabPrevious, TabNext, Close, Save, Up, Down, Left, Right, ScrollUp, ScrollDown, History, Latest }
 
 /// <summary>One row the controller can step through: how many items it has, and where the first press lands.</summary>
 public readonly record struct PadRowShape(int Count, int Start);

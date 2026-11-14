@@ -12,6 +12,7 @@ internal sealed class PadHints
 {
     private readonly List<(TextureRect Rect, StringName Action)> _glyphs = new();
     private readonly List<(Button Button, StringName Action, Texture2D? MouseIcon)> _buttons = new();
+    private readonly Dictionary<Button, int> _iconCaps = new();
     private readonly List<Control> _mouseOnly = new();
 
     public void Glyph(TextureRect rect, StringName action) => _glyphs.Add((rect, action));
@@ -20,7 +21,12 @@ internal sealed class PadHints
     public void MouseOnly(Control control) => _mouseOnly.Add(control);
 
     /// <summary>In controller mode the button's icon becomes the glyph; in mouse mode it's its own again.</summary>
-    public void OnButton(Button button, StringName action) => _buttons.Add((button, action, button.Icon));
+    public void OnButton(Button button, StringName action)
+    {
+        _buttons.Add((button, action, button.Icon));
+        // The fonts only measure once the stone is in the tree, so it's fitted again whenever its size need changes.
+        button.MinimumSizeChanged += () => Fit(button);
+    }
 
     /// <summary>Shows the right hints now and follows the game's input mode and rebinding until the panel closes.</summary>
     public void Attach(Control root)
@@ -47,6 +53,7 @@ internal sealed class PadHints
     {
         _glyphs.RemoveAll(g => !GodotObject.IsInstanceValid(g.Rect));
         _buttons.RemoveAll(b => !GodotObject.IsInstanceValid(b.Button));
+        foreach (Button gone in _iconCaps.Keys.Where(b => !GodotObject.IsInstanceValid(b)).ToList()) _iconCaps.Remove(gone);
         _mouseOnly.RemoveAll(c => !GodotObject.IsInstanceValid(c));
         Update();
     }
@@ -65,11 +72,13 @@ internal sealed class PadHints
             foreach ((Button button, StringName action, Texture2D? mouseIcon) in _buttons)
             {
                 if (!GodotObject.IsInstanceValid(button)) continue;
-                button.Icon = (pad ? Icon(action) : null) ?? mouseIcon;
-                // A slab's width is pinned to fit its words, so a glyph arriving later has nowhere to go and
-                // ExpandIcon scales it to nothing. Re-fit the width and leave the height alone — a texture
-                // inflating the height is the defect this button started with.
-                button.Size = new Vector2(button.GetCombinedMinimumSize().X, button.Size.Y);
+                Texture2D? icon = (pad ? Icon(action) : null) ?? mouseIcon;
+                // The slab caps a glyph's width (icon_max_width), but a large glyph (Y, View) still stood taller than
+                // the words and pushed the stone's height up. The cap is narrowed until the stone keeps its own height.
+                if (!_iconCaps.TryGetValue(button, out int cap)) _iconCaps[button] = cap = button.GetThemeConstant("icon_max_width");
+                if (cap > 0) button.AddThemeConstantOverride("icon_max_width", cap);
+                button.Icon = icon;
+                Fit(button);
             }
             foreach (Control control in _mouseOnly)
                 if (GodotObject.IsInstanceValid(control)) control.Visible = !pad;
@@ -77,6 +86,39 @@ internal sealed class PadHints
         catch (Exception e)
         {
             Tracker.LogError("controller hints", e);
+        }
+    }
+
+    private bool _fitting;
+
+    /// <summary>
+    /// Keeps a stone at its own height with a glyph in it: a large glyph (Y, View) stood taller than the words and
+    /// pushed the height up, so its width cap is narrowed until it doesn't. The width is re-fitted (a slab's width is
+    /// pinned to its words, and ExpandIcon would scale a late glyph to nothing); the height goes back to the slab's
+    /// own once a glyph leaves, so switching to the mouse and back never leaves a stone taller.
+    /// </summary>
+    private void Fit(Button button)
+    {
+        if (_fitting || !GodotObject.IsInstanceValid(button)) return;
+        _fitting = true;
+        try
+        {
+            if (_iconCaps.TryGetValue(button, out int cap) && cap > 0 && button.Icon != null && button.CustomMinimumSize.Y > 0)
+            {
+                button.AddThemeConstantOverride("icon_max_width", cap);
+                for (int fit = cap; fit > 8 && button.GetCombinedMinimumSize().Y > button.CustomMinimumSize.Y + 0.5f; )
+                    button.AddThemeConstantOverride("icon_max_width", --fit);
+            }
+            Vector2 min = button.GetCombinedMinimumSize();
+            button.Size = new Vector2(min.X, Math.Max(min.Y, button.CustomMinimumSize.Y));
+        }
+        catch (Exception e)
+        {
+            Tracker.LogError("controller hints", e);
+        }
+        finally
+        {
+            _fitting = false;
         }
     }
 

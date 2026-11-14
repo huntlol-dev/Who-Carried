@@ -122,6 +122,12 @@ internal static class GameCompat
 
     public static StringName? ScrollDown => InputName(typeof(MegaInput), "altDown");
 
+    /// <summary>X on a pad by default (the game's top-panel button): "Run history" on the recap.</summary>
+    public static StringName? TopPanel => InputName(typeof(MegaInput), "topPanel");
+
+    /// <summary>View / Select on a pad by default (the game's map button): "Back to latest run" on an older run.</summary>
+    public static StringName? ViewMap => InputName(typeof(MegaInput), "viewMap");
+
     public static StringName? StickUp => InputName(typeof(Controller), "lStickUp", "joystickUp");
 
     public static StringName? StickDown => InputName(typeof(Controller), "lStickDown", "joystickDown");

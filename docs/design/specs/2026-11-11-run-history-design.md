@@ -191,7 +191,7 @@ Then:
 The history page has no tabs, so the shoulder buttons are free.
 
 - Up and down choose a row. Confirm opens it. Back goes back.
-- The shoulder buttons step a focus mark along the filter row, the "More" menu's entries included. While the mark shows, Confirm switches that filter on or off; up or down puts the mark away and goes back to the rows. No button is used that the recap doesn't already use.
+- The shoulder buttons step a focus mark along the filter row, the "More" menu's entries included. While the mark shows, Confirm switches that filter on or off; up or down puts the mark away and goes back to the rows. On the recap, X (the game's top-panel button) presses "Run history" and View / Select (its map button) presses "Back to latest run", each stone showing its button picture; in controller mode Copy to clipboard, which no pad button presses, steps aside so the stones fit (added 2026-11-14, after a pad run showed four stones with pictures running off the edge).
 - Sorting and collapsing are mouse-only in this version.
 - The button pictures come from the game, as the recap's do (`PadHints`).
 
@@ -284,7 +284,7 @@ Not tested by hand: missing `run.json`, unreadable `stats.dat`, a folder vanishi
 
 How each was built. The owner confirms or changes them.
 
-1. **The controller buttons** were built as proposed above. They weren't mocked up.
+1. **The controller buttons** were built as proposed above, and the owner asked for the recap's two stones to get buttons too (X and View, 2026-11-14). A scripted pad pass (`preview.flag` "history eng pad" / "history zhs pad") checks them.
 2. **The hotkey on the main menu** opens the history page, with "Close" for the button, so old runs can be looked at without starting one.
 3. **The game's own saved run** is the fallback for runs from before this version. If it and `stats.dat` disagree, the result in `stats.dat` wins.
 4. **Team damage** is kept as a column, and sorts (the owner asked for it, 2026-11-14), as does Most damage.

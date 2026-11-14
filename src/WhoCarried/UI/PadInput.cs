@@ -28,7 +28,9 @@ internal sealed class PadInput
         (MegaInput.left, PadCommand.Left),
         (MegaInput.right, PadCommand.Right),
         (GameCompat.ScrollUp, PadCommand.ScrollUp),
-        (GameCompat.ScrollDown, PadCommand.ScrollDown));
+        (GameCompat.ScrollDown, PadCommand.ScrollDown),
+        (GameCompat.TopPanel, PadCommand.History),
+        (GameCompat.ViewMap, PadCommand.Latest));
 
     /// <summary>The left stick moves the selection too; the game keeps it out of its rebindable map.</summary>
     private static readonly (StringName Action, PadCommand Command)[] Stick = Present(
@@ -294,6 +296,20 @@ internal sealed class PadInput
                     break;
                 case PadCommand.Save:
                     _panel.Save();
+                    break;
+                case PadCommand.History:
+                case PadCommand.Latest:
+                    // The stone's own press, so the controller does exactly what a click does (and nothing on a recap
+                    // without that stone). Deferred: the press can close this recap, and its input with it.
+                    if (_panel.Root.FindChild(command == PadCommand.History ? "RecapRunHistory" : "RecapLatestRun", true, false) is Button stone
+                        && stone.IsVisibleInTree())
+                    {
+                        _input?.ReleaseHeld();
+                        Callable.From(() =>
+                        {
+                            if (GodotObject.IsInstanceValid(stone)) stone.EmitSignal(BaseButton.SignalName.Pressed);
+                        }).CallDeferred();
+                    }
                     break;
                 case PadCommand.ScrollUp:
                 case PadCommand.ScrollDown:
