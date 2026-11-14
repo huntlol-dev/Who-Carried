@@ -66,7 +66,7 @@ internal static class HistoryRows
     /// One run in the list: a 66 px band with a short bar in the result's colour at its left edge. Hover lights it;
     /// the chosen row is gold-edged (<see cref="Mark"/> changes that without rebuilding the row).
     /// </summary>
-    public static Control Row(Kit k, RunEntry run, IReadOnlyList<Mate> mates, bool selected, bool latest, bool alt, DateTime today,
+    public static Control Row(Kit k, RunEntry run, IReadOnlyList<Mate> mates, bool selected, bool alt, DateTime today,
                               Action<Control, string, string?> tip)
     {
         var row = new Panel
@@ -88,7 +88,7 @@ internal static class HistoryRows
         Color barColor = bad ? UnreadableBar : ResultColor(run.Result);
         row.AddChild(k.At(k.Swatch(new Color(barColor, 0.85f), D(3), D(RowHeight - 30), D(2)), D(4), D(15)));
 
-        row.AddChild(Cell(k, Started, StartedCell(k, run, latest && !bad, today, bad)));
+        row.AddChild(Cell(k, Started, StartedCell(k, run, today, bad)));
         if (bad)
         {
             Label unreadable = T(k, Loc.Text("WHO_CARRIED.history.unreadable_row"), 15, RecapTheme.Faint);
@@ -145,12 +145,11 @@ internal static class HistoryRows
         return cell;
     }
 
-    private static Control StartedCell(Kit k, RunEntry run, bool latest, DateTime today, bool bad)
+    private static Control StartedCell(Kit k, RunEntry run, DateTime today, bool bad)
     {
         VBoxContainer when = k.Column(0);
         HBoxContainer day = k.Row(D(6));
         day.AddChild(Kit.Center(T(k, HistoryText.Day(run.Started, today), 17, bad ? RecapTheme.Faint : RecapTheme.Text, bold: !bad)));
-        if (latest) day.AddChild(Kit.Center(Tag(k)));
         when.AddChild(day);
         when.AddChild(T(k, HistoryText.Time(run.Started), 14, bad ? RecapTheme.Faint : RecapTheme.Muted));
         // A little in from the column's edge, as the mockup sets it.
@@ -158,15 +157,6 @@ internal static class HistoryRows
         inset.AddChild(k.Gap(D(4), 0));
         inset.AddChild(when);
         return inset;
-    }
-
-    /// <summary>The gold "LATEST" tag on the most recently played run.</summary>
-    private static Control Tag(Kit k)
-    {
-        var tag = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        tag.AddThemeStyleboxOverride("panel", RecapTheme.Box(RecapTheme.Gold, k.U(D(4)), null, 0, k.U(D(5)), k.U(D(0.5f))));
-        tag.AddChild(k.Text(Loc.Text("WHO_CARRIED.history.latest_tag"), D(11), OnGold, true, Ink.None, D(1.1f)));
-        return tag;
     }
 
     /// <summary>Your character first and larger, then each teammate in a fixed slot with the name under the portrait.</summary>

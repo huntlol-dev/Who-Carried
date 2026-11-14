@@ -141,7 +141,7 @@ internal static class HistoryFilters
                 }
                 more = picked != null
                     ? Entry(k, HistoryText.Name(picked.Name), Number(Count(filter)), true, true, paint == "mate:" + picked.Id, Toggle, tip)
-                    : Entry(k, Loc.Text("WHO_CARRIED.history.more"), "…", false, true, false, Toggle, tip, countSlot: false);
+                    : Entry(k, Loc.Text("WHO_CARRIED.history.more"), "▼", false, true, false, Toggle, tip, countSlot: false);
                 Add(more, "more");
             }
         }

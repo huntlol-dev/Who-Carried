@@ -416,7 +416,7 @@ internal static class HistoryPage
                     if (_view.Collapsed.Contains(g)) continue;
                 }
                 bool selected = run.Name == _view.Selected;
-                Control row = HistoryRows.Row(k, run, _mates, selected, run.Name == _view.Latest, stripe++ % 2 == 1, _today, _tip);
+                Control row = HistoryRows.Row(k, run, _mates, selected, stripe++ % 2 == 1, _today, _tip);
                 RunEntry clicked = run;
                 row.GuiInput += input => Safe("choosing a run", () => Click(input, clicked));
                 row.Resized += () => Safe("history arrow", PlaceArrow);
