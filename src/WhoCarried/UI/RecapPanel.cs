@@ -197,15 +197,31 @@ internal static class RecapPanel
         // Kit.Center does for everything in it — otherwise the key line and Close sit at different heights.
         // It's placed again whenever its size changes: a substitute font (Chinese) can widen the word after this first
         // measure, and a right edge fixed from the old width pushed Close off the screen.
+        // The room the row was given: Godot grows a row to its content, so its Size can't say it overflowed.
+        float rowRoom = 0;
         void PlaceClosing()
         {
             Vector2 closingSize = closing.GetCombinedMinimumSize();
             closing.Position = new Vector2(stageLeft + k.U(1566) - closingSize.X, (k.U(68) - closingSize.Y) / 2);
-            row.Size = new Vector2(Math.Max(k.U(200), closing.Position.X - k.U(20) - row.Position.X), k.U(68));
+            rowRoom = Math.Max(k.U(200), closing.Position.X - k.U(20) - row.Position.X);
+            row.Size = new Vector2(rowRoom, k.U(68));
+            FitKeys();
+        }
+        // The hotkey line gives way when the row can't hold it (an older run's dated title, in Chinese): otherwise it
+        // runs on under Close.
+        void FitKeys()
+        {
+            if (!GodotObject.IsInstanceValid(keys)) return;
+            float need = row.GetCombinedMinimumSize().X + (keys.Visible ? 0 : keys.GetCombinedMinimumSize().X + k.U(28));
+            bool show = need <= rowRoom + 0.5f;
+            if (keys.Visible == show) return;
+            keys.Visible = show;
+            row.Size = new Vector2(rowRoom, k.U(68));
         }
         PlaceClosing();
         closing.MinimumSizeChanged += PlaceClosing;
         closing.Resized += PlaceClosing;
+        row.MinimumSizeChanged += FitKeys;
         bar.AddChild(closing);
 
         string partyShown = "";
