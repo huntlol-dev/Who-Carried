@@ -155,7 +155,7 @@ The summary repeats a little of `stats.dat` (the result, each player's damage) s
 Every run already on disk when this version arrives has no `summary.json`.
 
 - **In the list:** the result, players, team damage and most damage come from `stats.dat` and `run.json`. The floor is the last fight's floor. Ascension and length show a dash.
-- **Opened:** the recap is built from `stats.dat`. For the rest it tries the game's own saved run (`saves\history\<start time>.run`), which the replay tool already reads (`RunHistory.Parse`). If that file is found, decks, damage taken, healing, gold, ascension and length are all there. If not (an unfinished run, a file the game has cleared), those parts are empty and a line under the title says "Decks, damage taken, healing and gold weren't saved for this run".
+- **Opened:** the recap is built from `stats.dat`. For the rest it tries the game's own saved run (`saves\history\<start time>.run`), which the replay tool already reads (`RunHistory.Parse`). If that file is found, decks, damage taken, healing, gold, ascension and length are all there. If not (an unfinished run, a file the game has cleared), those parts are empty and a note on the scoreboard's bottom line, after "Bonus damage is…", says "Decks, damage taken, healing and gold weren't saved for this run" (under the tabs it sat on the first card).
 
 These runs leave as newer ones push them past the 100 limit.
 

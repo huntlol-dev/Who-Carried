@@ -11,7 +11,8 @@ namespace WhoCarried.UI;
 /// </summary>
 internal static class ScoreboardTab
 {
-    public static Control Create(Kit k, RecapView view, Live live, bool deal, PadTab? pad = null)
+    /// <param name="savedNote">An older run's "weren't saved" note, put on the line under the cards with the others.</param>
+    public static Control Create(Kit k, RecapView view, Live live, bool deal, PadTab? pad = null, string? savedNote = null)
     {
         Control tab = k.Box(RecapPanel.DesignW, RecapPanel.DesignH);
         int n = Players(view).Count;
@@ -29,6 +30,7 @@ internal static class ScoreboardTab
             var parts = new List<string>();
             if (v.BonusNote.Length > 0 && Players(v).Count > 1) parts.Add(v.BonusNote);
             if (unattributed != null) parts.Add(Loc.Text("WHO_CARRIED.summary.unattributed", Kit.Num(unattributed.Value)));
+            if (savedNote != null) parts.Add(savedNote);
             note.Text = string.Join("  ·  ", parts);
         }
         Note(view);

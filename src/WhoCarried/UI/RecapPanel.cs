@@ -81,7 +81,7 @@ internal static class RecapPanel
         Control bar = TopBar(k, view, status, onClose, live, screen.X, stage.Position.X, hints, chrome?.Title, out HotkeyLine hotkeyLine);
         handle = new PanelHandle(root, tabs, status, hotkeyLine, live, pads, onClose, Save, Copy, ShowCopied);
 
-        tabs.AddChild(Safe(k, 0, pads[0], () => ScoreboardTab.Create(k, view, live, deal: true, pads[0])));
+        tabs.AddChild(Safe(k, 0, pads[0], () => ScoreboardTab.Create(k, view, live, deal: true, pads[0], chrome?.Note)));
         tabs.AddChild(Safe(k, 1, pads[1], () => AwardsTab.Create(k, view, live)));
         tabs.AddChild(Safe(k, 2, pads[2], () => SourcesTab.Create(k, view, live, pads[2])));
         tabs.AddChild(Safe(k, 3, pads[3], () => DebuffsTab.Create(k, view, live, pads[3])));
@@ -482,8 +482,6 @@ internal static class RecapPanel
             nav.AddChild(followers[i]);
             HewnStone.Lift(followers[i], k, () => rests[index]);
         }
-        if (chrome?.Note is string note)
-            nav.AddChild(k.At(k.Text(note, 15, RecapTheme.Muted), 0, HandLayout.TabLine - top + 4));
 
         // LB and RB either side of the tabs, in controller mode only.
         float glyphY = (HandLayout.TabsBottom - top - 28) / 2;

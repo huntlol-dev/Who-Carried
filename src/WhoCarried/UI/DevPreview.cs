@@ -890,7 +890,7 @@ internal static class DevPreview
         bool inside = right != null && end <= stageRect.End.X + 0.5f;
         Tracker.Note($"history preview: stage {stageRect} width {stage.Size.X:0.#}; right-most stone '{right?.Text}' ends at {end:0.#}, " +
                      $"stage ends at {stageRect.End.X:0.#}: inside {(inside ? "PASS" : "FAIL")}");
-        Label? noteLabel = nav.GetChildren().OfType<Label>().FirstOrDefault(l => l.Text == note);
+        Label? noteLabel = Descendants<Label>(recap.Root).FirstOrDefault(l => l.Text.Contains(note));
         Control? tab = recap.Tabs.GetCurrentTabControl();
         Control? highest = tab == null ? null : Descendants<Control>(tab)
             .Where(c => c.IsVisibleInTree() && c.Size.Y > 1 && c.Size.Y < tab.Size.Y * 0.9f)
@@ -899,7 +899,7 @@ internal static class DevPreview
         float contentTop = highest?.GetGlobalRect().Position.Y ?? float.NaN;
         Tracker.Note($"history preview: note {(noteLabel == null ? "not found" : noteLabel.GetGlobalRect().ToString())}; tab {tab?.Name} at " +
                      $"{tab?.GetGlobalRect()}, its content's top {contentTop:0.#} ({highest?.GetType().Name} {highest?.Name}); " +
-                     $"note ends above it {noteBottom <= contentTop}");
+                     $"on one line {noteLabel?.Size.Y < 30}");
     }
 
     /// <summary>Every descendant of a type, in tree order (controls made in code have no owner, so FindChildren misses them).</summary>
