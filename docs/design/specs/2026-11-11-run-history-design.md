@@ -1,6 +1,6 @@
 # Run history
 
-Date: 2026-11-11. Built on branch `feat/run-history`. The preview screenshots and the manual checks M1–M12 are still to do. Plan: [Run history](../plans/2026-11-11-run-history.md).
+Date: 2026-11-11. Built on branch `feat/run-history`. Preview screenshots checked in English and Chinese on 2026-11-14, and played with in the owner's own games; changes from that pass are noted where they apply. Plan: [Run history](../plans/2026-11-11-run-history.md).
 
 ## Intent
 
@@ -44,7 +44,7 @@ Sizes below are the mockup's, on a 1440 × 810 layout. The recap is laid out at 
 - **An older run open in the recap:**
   - The title carries the result and the start, e.g. "Who Carried? · Defeat · Sat 7 Nov, 22:05".
   - A gold "Back to latest run" button sits left of "Run history".
-  - The hotkey hint stays.
+  - The hotkey hint stays when there is room; it steps aside when the dated title fills the bar (Chinese).
   - Escape closes the recap. The next time the recap opens, it shows the latest run.
 - **Escape on the history page** goes back to whatever was open before it: the latest run's recap, or the older run's.
 
@@ -54,9 +54,9 @@ Left to right:
 
 1. **Who:** All, Co-op, Solo. One is always on.
 2. **Result:** Victories, Defeats. Click to turn on, click again to turn off.
-3. **Played with:** the three most-played-with teammates, then "More …".
+3. **Played with:** the three most-played-with teammates, then "More ▼".
 4. "Clear filters", only while a filter is on.
-5. The key hints (↑ ↓ choose, Enter open) and "Back to the recap".
+5. The key hints (↑ ↓ choose, Enter open) and "Back to the recap". The hints step aside when the filters need the room (many teammates, long names); "Open this run's recap" shows Enter anyway.
 
 Rules:
 
@@ -65,7 +65,7 @@ Rules:
 - Choosing Solo clears the teammate. Choosing a teammate while Solo is on switches to All.
 - A name is cut at 88 px (about nine Latin letters, about four Chinese characters). The count has a fixed 25 px slot (room for "100").
 - The top three never change place. A teammate picked from "More" is shown on the "More" entry itself, with the brush stroke.
-- The "More" menu is 280 px wide and scrolls past 330 px. It lists everyone outside the top three, most played with first, each with "*n* runs". A click anywhere else closes it.
+- The "More" menu is 320 px wide and fits its whole list, scrolling only past 440 px. It lists everyone outside the top three, most played with first, each with "*n* runs". A click anywhere else closes it.
 - With one run or none there are no filters.
 
 The brush stroke paints in from the left when a filter is chosen, the same way the recap's tabs do (`RecapPanel.Nav`: 0.28 s, ease-out).
@@ -74,20 +74,20 @@ The brush stroke paints in from the left when a filter is chosen, the same way t
 
 Columns: **Started**, **Who played**, **Result**, **Floor**, **Asc.**, **Team damage**, **Most damage**.
 
-- **Started:** the day ("Today", "Yesterday", or "Sat 7 Nov") over the time. The most recently played run has a small gold "LATEST" tag.
-- **Who played:** your character first (40 px), then each teammate as a 34 px portrait with their name under it (14 px), each in a 60 px slot. A solo run shows your character and "Solo". Your own name is never shown.
+- **Started:** the day ("Today", "Yesterday", or "Sat 7 Nov") over the time. (A gold "LATEST" tag was dropped in play-testing: the date already says it.)
+- **Who played:** your character first (40 px), then each teammate as a 34 px portrait (the game's round top-bar character icon on a dark disc ringed in the player's colour; the select-screen picture in a coin for a modded character without one) with their name under it (14 px), each in a 60 px slot. A solo run shows your character and "Solo". Your own name is never shown.
 - **Result:** Victory (gold), Defeat (red), or Unfinished (grey). The row's left edge has a short bar in the same colour.
 - **Floor** and **Asc.** use the recap's stairs and flame icons.
 - **Team damage:** everyone's damage dealt, added up.
-- **Most damage:** the name and share of whoever dealt the most. A dash for a solo run.
+- **Most damage:** the name and share of whoever dealt the most. A dash for a solo run, or when nobody dealt damage.
 
-Sorting: Started, Floor and Asc. sort. They're marked with ↕, and the active one shows ▼ or ▲; a second click flips it. Team damage doesn't sort. The default is Started, newest first.
+Sorting: every column but Who played and Result sorts. Team damage sorts by the total; Most damage by the top player's share, so the most one-sided carries come first. They're marked with ↕, and the active one shows ▼ or ▲; a second click flips it. Runs without a value (no ascension saved, solo for Most damage) always come last. The default is Started, newest first.
 
 Groups: when sorted by Started, rows are grouped under Today, Yesterday, Last 7 days, then a heading per calendar month ("October"; with the year when it isn't this year). A heading shows its run count and a − or +, and a click collapses or opens it. Collapsing never changes the selection. Sorted by Floor or Asc. there are no groups.
 
 Rows are 66 px tall. About nine fit under the header in a month with no headings.
 
-A resumed run sorts by when it started, so the "LATEST" run isn't always the top row. Arriving on the page selects it wherever it is.
+A resumed run sorts by when it started, so the latest run isn't always the top row. Arriving on the page selects it wherever it is.
 
 ### The side panel
 
@@ -203,7 +203,7 @@ Every string below gets its `zhs.json` entry in the same change.
 - Filters: All, Co-op, Solo, Victories, Defeats, Played with, Everyone else, *n* players, *n* run / *n* runs.
 - Columns: Started, Who played, Result, Floor, Asc., Team damage, Most damage.
 - Results: Victory, Defeat, Unfinished, Can't be read.
-- Dates: Today, Yesterday, Last 7 days, LATEST, the twelve months, the seven short and long weekday names, and a format string each for "Sat 7 Nov", "Saturday 7 November" and "October 2025", since Chinese orders them differently (11月7日 周六).
+- Dates: Today, Yesterday, Last 7 days, the twelve months, the seven short and long weekday names, and a format string each for "Sat 7 Nov", "Saturday 7 November" and "October 2025", since Chinese orders them differently (11月7日 周六).
 - Panel: Started *time*, *n* players, solo, your latest run, Damage dealt, the two notes, the footer's parts.
 - The special-case lines and the three tooltips.
 
@@ -265,7 +265,7 @@ The owner plays on the dev machine: check they aren't playing before deploying o
 
 | # | Steps | Expected |
 |---|---|---|
-| M1 | Deploy, start a run, play a fight, open the recap, press "Run history". | The page opens with this run selected and tagged LATEST. Older runs are listed with a dash for ascension. The run's folder has a `summary.json` with the deck. |
+| M1 | Deploy, start a run, play a fight, open the recap, press "Run history". | The page opens with this run selected. Older runs are listed with a dash for ascension. The run's folder has a `summary.json` with the deck. |
 | M2 | Combine Co-op, Victories and a teammate; clear. | Counts match the rows. Nothing in the filter row moves. Dimmed choices can't be clicked. |
 | M3 | Open "More", scroll, pick someone. | Their name shows on the "More" entry with the brush stroke. The top three haven't moved. |
 | M4 | Sort by Floor twice, then Started. Collapse a month. | Order flips; groups come back; the selection stays. |
@@ -287,7 +287,7 @@ How each was built. The owner confirms or changes them.
 1. **The controller buttons** were built as proposed above. They weren't mocked up.
 2. **The hotkey on the main menu** opens the history page, with "Close" for the button, so old runs can be looked at without starting one.
 3. **The game's own saved run** is the fallback for runs from before this version. If it and `stats.dat` disagree, the result in `stats.dat` wins.
-4. **Team damage** is kept as a column that doesn't sort. It compares badly between a two-player and a four-player run, so run length may earn the space better.
+4. **Team damage** is kept as a column, and sorts (the owner asked for it, 2026-11-14), as does Most damage.
 
 Decided during the build: a filter that is switched on shows the number of runs it is showing, as in the mockup. It doesn't show the count you'd get by switching it off. The other choices still show what clicking them would give.
 
