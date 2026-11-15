@@ -234,13 +234,13 @@ internal static class HistoryRows
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         holder.AddChild(portrait);
-        if (crowned) holder.AddChild(k.At(HistoryMarks.Crown(k), D(size / 2 - HistoryMarks.CrownWidth / 2), D(-8)));
+        if (crowned) holder.AddChild(k.At(HistoryMarks.Crown(k), D(size / 2 - HistoryMarks.CrownWidth / 2), D(-5.5f)));
         return holder;
     }
 
     private static VBoxContainer Slot(Kit k)
     {
-        VBoxContainer slot = k.Column(D(4));
+        VBoxContainer slot = k.Column(D(2));
         slot.CustomMinimumSize = new Vector2(k.U(D(SlotWidth)), 0);
         return slot;
     }

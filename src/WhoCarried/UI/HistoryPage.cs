@@ -485,9 +485,8 @@ internal static class HistoryPage
             HBoxContainer line = k.Row(D(8));
             line.AddChild(Kit.Center(HistoryMarks.Chevron(k, !shut, RecapTheme.Gold)));
             line.AddChild(Kit.Center(k.Text(HistoryText.Group(group, _today), D(14), RecapTheme.Gold, true, Ink.None, D(0.56f))));
-            line.AddChild(k.Gap(D(2), 0));
             line.AddChild(Kit.Center(k.Text(HistoryText.Runs(count), D(13), RecapTheme.Faint)));
-            line.AddChild(k.Gap(D(8), 0));
+            line.AddChild(k.Gap(0, 0));
             line.AddChild(new ColorRect
             {
                 Color = RecapTheme.Line, CustomMinimumSize = new Vector2(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore,
@@ -803,9 +802,9 @@ internal static class HistoryPage
             HBoxContainer line = k.Row(D(6));
             line.Alignment = right ? BoxContainer.AlignmentMode.End : BoxContainer.AlignmentMode.Begin;
             line.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-            // The tracking leaves a gap after the last letter; the line runs that far past the column so the letter
-            // itself ends on the numbers' edge.
-            if (right) line.OffsetRight = k.F(D(1.6f));
+            // The tracking leaves a little room after the last letter; the line runs that far past the column so the
+            // letter itself ends on the numbers' edge (half the tracking, measured on a screenshot).
+            if (right) line.OffsetRight = k.U(D(0.8f));
             word.ClipText = false;
             word.HorizontalAlignment = HorizontalAlignment.Left;
             SortMarkView mark = HistoryMarks.Sort(k);
