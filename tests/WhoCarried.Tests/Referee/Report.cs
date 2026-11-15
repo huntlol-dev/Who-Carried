@@ -62,6 +62,10 @@ public static class Report
         var perKind = new Dictionary<(Heading, Kind, bool), List<Found>>();
         var joint = new Dictionary<(bool, string), List<Found>>();
         var fightsUnder = new Dictionary<Heading, int>();
+        // Distinct fights per heading and direction, and per direction what the fights contain.
+        var directionUnder = new Dictionary<(Heading, bool), int>();
+        var contents = new Dictionary<bool, int[]> { [true] = new int[6], [false] = new int[6] };
+        var jointDirection = new Dictionary<bool, int>();
         int withMismatch = 0, mustHold = 0, jointFights = 0;
 
         for (int seed = 0; seed < fights; seed++)
@@ -75,6 +79,19 @@ public static class Report
                 fightsUnder[heading] = fightsUnder.GetValueOrDefault(heading) + 1;
                 foreach (var group in found.GroupBy(m => (m.Kind, m.TooMuch)))
                     Add(perKind, (heading, group.Key.Kind, group.Key.TooMuch), new Found(seed, fight, group.Max(m => Math.Abs(m.Mod - m.Truth))));
+
+                bool death = AnyoneReachesZero(fight), kept = KeepsBlock(fight), mixed = EnemiesDiffer(fight);
+                foreach (bool tooMuch in found.Select(m => m.TooMuch).Distinct())
+                {
+                    directionUnder[(heading, tooMuch)] = directionUnder.GetValueOrDefault((heading, tooMuch)) + 1;
+                    int[] c = contents[tooMuch];
+                    c[0]++;
+                    if (death) c[1]++;
+                    if (kept) c[2]++;
+                    if (mixed) c[3]++;
+                    if (!kept && !mixed) c[4]++;
+                    if (!death && !kept && !mixed) c[5]++;
+                }
             }
 
             if (!Generator.IsMustHold(fight)) continue;
@@ -84,7 +101,10 @@ public static class Report
             jointFights++;
             string kinds = KindsIn(fight);
             foreach (var group in joints.GroupBy(j => j.Mod > j.Truth))
+            {
+                jointDirection[group.Key] = jointDirection.GetValueOrDefault(group.Key) + 1;
                 Add(joint, (group.Key, kinds), new Found(seed, fight, group.Max(j => Math.Abs(j.Mod - j.Truth))));
+            }
         }
 
         output.WriteLine(Inv($"Open ground: {fights} fights (seeds 0 to {fights - 1})."));
@@ -92,9 +112,23 @@ public static class Report
         output.WriteLine(Inv($"{jointFights} of the {mustHold} fights inside \"must hold\" had a player whose three credits together differ from the fight with all three removed."));
         output.WriteLine();
 
+        output.WriteLine("What the fights with a mismatch for one kind contain (a fight can be in more than one line):");
+        foreach (bool tooMuch in new[] { true, false })
+        {
+            int[] c = contents[tooMuch];
+            output.WriteLine(Inv($"  Credited someone {Direction(tooMuch)}: {Fights(c[0])}."));
+            output.WriteLine(Inv($"    with a what-if death: {c[1]}"));
+            output.WriteLine(Inv($"    with block kept between rounds: {c[2]}"));
+            output.WriteLine(Inv($"    with enemies that differ in Weak or Strength loss: {c[3]}"));
+            output.WriteLine(Inv($"    with neither block kept between rounds nor enemies that differ: {c[4]}"));
+            output.WriteLine(Inv($"    with none of these three: {c[5]}"));
+        }
+        output.WriteLine();
+
         foreach ((Heading heading, string title, string meaning) in Headings)
         {
             output.WriteLine(Inv($"{title}: {Fights(fightsUnder.GetValueOrDefault(heading))} ({meaning})."));
+            output.WriteLine(Inv($"  Of these, {Fights(directionUnder.GetValueOrDefault((heading, true)))} credited someone too much and {Fights(directionUnder.GetValueOrDefault((heading, false)))} credited someone too little."));
             bool any = false;
             foreach (Kind kind in Kinds)
                 foreach (bool tooMuch in new[] { true, false })
@@ -115,13 +149,13 @@ public static class Report
         }
 
         output.WriteLine(Inv($"All three together: {Fights(jointFights)} (inside \"must hold\"; the three credits added up, against the fight with all three removed)."));
-        bool anyJoint = false;
         foreach (bool tooMuch in new[] { true, false })
+        {
+            string label = tooMuch ? "claimed twice (mod more than the truth)" : "went to nobody (mod less than the truth)";
+            output.WriteLine(Inv($"  {char.ToUpperInvariant(label[0])}{label[1..]}: {Fights(jointDirection.GetValueOrDefault(tooMuch))}."));
             foreach (var entry in joint.Where(e => e.Key.Item1 == tooMuch).OrderBy(e => e.Key.Item2, StringComparer.Ordinal))
             {
-                anyJoint = true;
                 string kinds = entry.Key.Item2;
-                string label = tooMuch ? "claimed twice (mod more than the truth)" : "went to nobody (mod less than the truth)";
                 WriteGroup(output, $"{label}, fights with {kinds}", entry.Value, s =>
                 {
                     if (!Generator.IsMustHold(s) || KindsIn(s) != kinds) return null;
@@ -129,7 +163,7 @@ public static class Report
                     return j == null ? null : Inv($"player {s.Players[j.Player].Name}: mod {j.Mod}, truth {j.Truth}");
                 });
             }
-        if (!anyJoint) output.WriteLine("  (none)");
+        }
         output.WriteLine();
 
         output.WriteLine("Not covered:");
@@ -159,11 +193,15 @@ public static class Report
     private static Heading HeadingOf(Scenario s)
     {
         if (AnyoneReachesZero(s)) return Heading.WhatIfDeath;
-        if (s.Players.Any(p => p.KeepsBlock)) return Heading.KeptBlock;
-        if (s.Enemies.Select(e => e.Weak).Distinct().Count() > 1) return Heading.SomeAttackersOnly;
-        if (s.Enemies.Select(e => e.StrengthRemoved > 0).Distinct().Count() > 1) return Heading.SomeAttackersOnly;
+        if (KeepsBlock(s)) return Heading.KeptBlock;
+        if (EnemiesDiffer(s)) return Heading.SomeAttackersOnly;
         return Heading.AnythingElse;
     }
+
+    private static bool KeepsBlock(Scenario s) => s.Players.Any(p => p.KeepsBlock);
+
+    private static bool EnemiesDiffer(Scenario s) =>
+        s.Enemies.Select(e => e.Weak).Distinct().Count() > 1 || s.Enemies.Select(e => e.StrengthRemoved > 0).Distinct().Count() > 1;
 
     private static bool AnyoneReachesZero(Scenario s)
     {

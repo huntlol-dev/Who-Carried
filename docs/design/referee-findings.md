@@ -16,16 +16,21 @@ How to read the counts:
   rounds, a debuff on some attackers only, anything else. So the later headings only count fights where nobody died.
 - "Largest gap" is the biggest difference, for one player in one fight, between what the mod credited and the truth.
 
-**Anything else: 0 fights.** Every mismatch the referee found fits one of the four findings below. A one-off check
-(not part of the report) confirmed this: every fight where the mod credited too much had a player reach 0 HP in some
-version of the fight, and every fight where it credited too little had either a player who keeps block between
-rounds or enemies that differ in Weak or Strength loss.
+**Anything else: 0 fights.** The report also lists what the fights with a mismatch contain:
 
-## 1. A what-if death: each hit's credit is capped at the player's HP on its own
+- 15,096 fights credited someone too much. All 15,096 had a player reach 0 HP in some version of the fight.
+- 139 fights credited someone too little. Every one of them had a player who keeps block between rounds (101) or
+  enemies that differ in Weak or Strength loss (81), or both. None had neither.
 
-**Too much.** 15,134 of the 20,000 fights had a mismatch under the "A what-if death" heading. Nearly all of them
-credited too much (the note at the end of this section covers the 144 fights in it that credited too little). The
-fights that credited too much, by kind:
+So every mismatch happened in a fight with the condition of one of the four findings below. That each one is caused by
+the problem the finding describes is an inference: it rests on that condition being present and on the smallest
+examples, which are worked through by hand below. The report does not show the cause of each fight.
+
+## 1. A what-if death: credit for HP the player would not have had to lose
+
+**Too much.** 15,134 of the 20,000 fights had a mismatch under the "A what-if death" heading. 15,096 of them credited
+someone too much, and 130 credited someone too little (a fight can do both; the note at the end of this section
+covers the 130). The fights that credited too much, by kind:
 
 | Kind | Fights | Largest gap |
 |---|---|---|
@@ -35,10 +40,9 @@ fights that credited too much, by kind:
 
 The mod works out each hit on its own: how much more HP this hit would have taken without the debuff or buff, up to
 the HP the player has right now. It never asks whether the player would still have had that HP left in the fight
-without the debuff or buff. If they would have died partway through, the later hits are still credited, each one up
-to the player's full current HP.
+without the debuff or buff. The examples show two shapes of this.
 
-The smallest example the report printed for Strength loss (shrunk from seed 11101), player A: mod 2, truth 1.
+**First shape: hits after the what-if death are still credited.** The smallest example the report printed for Strength loss (shrunk from seed 11101), player A: mod 2, truth 1.
 
 ```
 A has 1 HP, 0 block.
@@ -53,7 +57,8 @@ because A still had 1 HP before each of them: 2 in all.
 The same thing in bigger numbers, from the test suite: A has 15 HP. Three hits of 10 were taken to 0 by Strength
 loss. Only 15 HP could have been lost, but the mod credits 30.
 
-A second shape of it, for Weak (shrunk from seed 5822), player A: mod 1, truth 0.
+**Second shape: credit for HP the player lost anyway a hit later.** The smallest example the report printed for Weak
+(shrunk from seed 5822), player A: mod 1, truth 0.
 
 ```
 A has 1 HP, 3 block.
@@ -63,27 +68,41 @@ Round 1: Enemy 1 hits A for 4, twice.
 
 With Weak each hit does 3. The first uses up the 3 block, and the second takes A's last HP. Without Weak, the first
 hit of 4 would have gone 1 past the block and taken A's last HP right away. A dies either way, so Weak kept off
-nothing. The mod credits 1 HP for the first hit, because on its own that hit would have cost 1 more HP.
+nothing. The mod credits 1 HP for the first hit, because on its own that hit would have cost 1 more HP. In the fight
+without Weak, A still had that 1 HP when the first hit landed, so this credit is not given after a what-if death. It
+is wrong only because of what happens next: the second hit takes the same 1 HP for real.
+
+The report does not say how many fights have each shape.
 
 **What a player would see.** A "damage kept off" total that is too high, for the player who applied the Weak,
 removed the Strength or gave the buff. It happens when the player being hit would have died without it, or died a hit
 later anyway. Each hit can be credited with up to the player's current HP, even though in all only the HP the player
-had could have been kept off. A buff that cuts a multi-hit attack to 0 on a low-HP teammate is where the gap is largest (1,341 in one
-of the referee's fights).
+had could have been kept off.
 
-**What fixing it would involve.** Keep a what-if HP for each player, next to the what-if block the mod already keeps
-since commit dd73184, so that credit stops once the player would have been at 0. This is a correction, not a
-judgement about who gets credit.
+The largest gap, 1,341, is in seed 330, which was looked at by hand for this file (the report prints only its seed). Player A has 58 HP, 18 block, a teammate's buff
+that takes enemy hits to 0, and is Vulnerable. One enemy with 6 Strength hits A 36 times over two rounds. A loses no
+HP. Without the buff A would have lost all 58. The mod credits the buff with 1,399, the truth is 58.
 
-A note on this heading: it also holds 144 fights where the mod credited too little (Weak 39, Strength loss 84, a
-teammate's buff 21; largest gaps 10, 39 and 29). Their smallest examples are findings 3 and 4 below in fights where
-someone also reached 0 HP: the Weak and Strength loss examples have a second enemy without the debuff, and the buff
-example has a player who keeps block between rounds.
+**What fixing it would involve.** The two shapes need different fixes.
+
+- First shape: keep a what-if HP for each player, next to the what-if block the mod already keeps since commit
+  dd73184, so that credit stops once the player would have been at 0. This is a simple correction.
+- Second shape: the credit is given on a hit where it looks right, and only a later hit shows it was not. Fixing it
+  means taking credit back when the player later loses, for real, HP that the what-if player no longer had. This is
+  also a correction, but harder: credit already given has to be taken back later in the fight. The first fix alone
+  leaves this shape in place.
+
+A note on this heading: it also holds 130 fights where the mod credited too little (by kind: Weak 39, Strength loss
+84, a teammate's buff 21, which add up to more than 130 because one fight can be in several; largest gaps 10, 39 and
+29). Their smallest examples are findings 3 and 4 below in fights where someone also reached 0 HP: the Weak and
+Strength loss examples have a second enemy without the debuff, and the buff example has a player who keeps block
+between rounds.
 
 ## 2. All three together: HP that only the three together kept off goes to nobody
 
 **Too little.** It came up in 351 of the 936 fights that are inside "must hold" (fights where nobody reaches 0 HP,
-enemies are alike and nobody keeps block). The mod's figure for each kind on its own was right in all of them.
+enemies are alike and nobody keeps block). The mod's figure for each kind on its own was right in all of them: these
+are exactly the fights the "Anything else" heading would hold, and it has 0.
 
 | Kinds in the fight | Fights | Largest gap |
 |---|---|---|
@@ -123,13 +142,17 @@ between them by how much each shrank the hit. This is a judgement about who gets
 kind's own figure is already right.
 
 **What the referee did not see here.** The spec also expected the opposite case: near-lethal hits where two kinds
-claim the same HP. The report has no "claimed twice" fights, but that tells us nothing, because the three together
-are only checked inside "must hold", where nobody reaches 0 HP. Finding 1 is the per-kind form of that problem.
+claim the same HP. The report shows "Claimed twice: 0 fights", so no kinds claimed the same HP in fights where nobody
+reaches 0 HP. But the three together are only checked inside "must hold", so the referee never looked at near-lethal
+hits for this. Finding 1 is a different problem: there one kind claims more than was kept off, on its own.
 
 ## 3. Block kept between rounds: the mod forgets the what-if block when block is gained
 
-**Too little.** 6 fights under this heading (Weak 2, Strength loss 4, a teammate's buff 1; largest gaps 8, 17 and 8).
-More fights with this shape are counted under finding 1, because a player also died in them.
+**Too little.** 6 fights under this heading, all of them too little (by kind: Weak 2, Strength loss 4, a teammate's
+buff 1, which add up to more than 6 because one fight can be in several; largest gaps 8, 17 and 8). The 2 Weak fights
+may belong to finding 4 instead: the smallest Weak example is a finding 4 fight (see below). In all, 101 fights that
+credited someone too little had a player who keeps block between rounds; most of them are counted under finding 1,
+because a player also reached 0 HP in them.
 
 Since commit dd73184 the mod remembers that the full-size hits would have used up more block than the real ones did.
 When a player gains block, it forgets this and starts again from the block on screen. That is right when old block is
@@ -166,8 +189,9 @@ block and add the new block on top, instead of forgetting it. This is a correcti
 
 ## 4. A debuff on some attackers only: a later enemy without the debuff is not measured
 
-**Too little.** 3 fights under this heading (Weak 1, Strength loss 2; largest gaps 4 and 4). More fights with this
-shape are counted under findings 1 and 3.
+**Too little.** 3 fights under this heading, all of them too little (by kind: Weak 1, Strength loss 2; largest gaps 4
+and 4). In all, 81 fights that credited someone too little had enemies that differ in Weak or Strength loss; most of
+them are counted under findings 1 and 3, because a player also reached 0 HP or kept block in them.
 
 When a Weak enemy, or one that lost Strength, hits a player, the smaller hit leaves more block standing. If another
 enemy without the debuff hits the same player next, in the fight without the debuff that block would already have
@@ -220,6 +244,7 @@ The referee cannot see these, so nothing above says anything about them:
 "/c/Program Files/dotnet/dotnet.exe" run --project tests/WhoCarried.Tests -- referee
 ```
 
-It prints the same report every time. The report was run at commit e2b96cb (the branch head before the commit that
-adds this file), with this task's report code added on top, uncommitted. That code is committed together with this
-file. It took about 2.3 seconds, including the build check, and exited with code 0.
+It prints the same report every time. The numbers in this file come from the version of the report code in the
+commit that added this file's current numbers. That run was made on its parent, commit 15f3fb1, with the new report
+code added on top, uncommitted; the report code and this file were then committed together. It took about 2.3
+seconds, including the build check, and exited with code 0.
