@@ -66,6 +66,56 @@ public static class RefereeTests
     }
 
     [Test]
+    public static void TodaysBugTwoHitsIntoPartialBlockAgrees()
+    {
+        var fight = Fight(new[] { new SimPlayer("A", 50, 10) }, new[] { new SimEnemy("Enemy 1", StrengthRemoved: 11) }, new SimAttack(0, 0, 7, 2));
+        Check.Equal(4, Feed.Truth(fight)[(int)Kind.StrengthLoss][0], "truth");
+        Check.Equal(4, Feed.Credit(fight)[(int)Kind.StrengthLoss][0], "mod");
+        Check.Equal(0, Feed.Mismatches(fight).Count, "no mismatch");
+    }
+
+    [Test]
+    public static void EachKindIsMeasuredWithTheOthersStillOn()
+    {
+        var enemy = new SimEnemy("Enemy 1", Weak: true, StrengthRemoved: 5);
+        var fight = Fight(new[] { new SimPlayer("A", 100, 0, Protection: 0.5m) }, new[] { enemy }, new SimAttack(0, 0, 21, 1));
+        int[][] truth = Feed.Truth(fight);
+        Check.Equal(2, truth[(int)Kind.Weak][0], "8 - 6");
+        Check.Equal(1, truth[(int)Kind.StrengthLoss][0], "7 - 6");
+        Check.Equal(6, truth[(int)Kind.Protection][0], "12 - 6");
+        Check.Equal(0, Feed.Mismatches(fight).Count, "the mod agrees on each");
+    }
+
+    [Test]
+    public static void TheThreeTogetherAreComparedWithTheBareAttack()
+    {
+        var enemy = new SimEnemy("Enemy 1", Weak: true, StrengthRemoved: 5);
+        var fight = Fight(new[] { new SimPlayer("A", 100, 0, Protection: 0.5m) }, new[] { enemy }, new SimAttack(0, 0, 21, 1));
+        Joint joint = Feed.JointMismatches(fight).Single();
+        Check.Equal(9, joint.Mod, "2 + 1 + 6");
+        Check.Equal(15, joint.Truth, "21 - 6: 6 HP went to nobody");
+    }
+
+    [Test]
+    public static void ACoveredHitIsCreditedFromWhereItStarted()
+    {
+        var fight = Fight(new[] { new SimPlayer("A", 50, 0, Protection: 0m) }, new[] { new SimEnemy("Enemy 1") }, new SimAttack(0, 0, 18, 1));
+        Check.Equal(18, Feed.Credit(fight)[(int)Kind.Protection][0], "all 18");
+        Check.Equal(0, Feed.Mismatches(fight).Count, "agrees");
+    }
+
+    [Test]
+    public static void AWhatIfDeathIsAKnownMismatch()
+    {
+        // Three hits of 10 taken to 0 on a 15 HP player: only 15 could be saved; each hit is capped at 15 on its own.
+        var fight = Fight(new[] { new SimPlayer("A", 15, 0) }, new[] { new SimEnemy("Enemy 1", StrengthRemoved: 10) }, new SimAttack(0, 0, 10, 3));
+        Mismatch found = Feed.Mismatches(fight).Single();
+        Check.Equal(15, found.Truth, "their HP");
+        Check.Equal(30, found.Mod, "claimed three times");
+        Check.True(found.TooMuch, "too much");
+    }
+
+    [Test]
     public static void ScenarioDescribesItselfInPlainWords()
     {
         var fight = Fight(new[] { new SimPlayer("A", 50, 10) }, new[] { new SimEnemy("Enemy 1", StrengthRemoved: 11) }, new SimAttack(0, 0, 7, 2));
