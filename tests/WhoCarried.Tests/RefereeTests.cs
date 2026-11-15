@@ -124,4 +124,63 @@ public static class RefereeTests
         Check.True(text.Contains("Enemy 1 lost 11 Strength."), text);
         Check.True(text.Contains("Round 1: Enemy 1 hits A for 7, twice."), text);
     }
+
+    [Test]
+    public static void GeneratorIsTheSameEveryTime()
+    {
+        Check.Equal(Generator.Open(7).Describe(), Generator.Open(7).Describe(), "seed 7");
+        Check.True(Generator.Open(7).Describe() != Generator.Open(8).Describe(), "seeds differ");
+    }
+
+    [Test]
+    public static void MustHoldScenariosKeepTheirConditions()
+    {
+        for (int seed = 0; seed < 500; seed++)
+            Check.True(Generator.IsMustHold(Generator.MustHold(seed)), $"seed {seed}");
+    }
+
+    [Test]
+    public static void OpenGroundReachesTheAwkwardCases()
+    {
+        var open = Enumerable.Range(0, 500).Select(Generator.Open).ToList();
+        Check.True(open.Any(s => !Generator.IsMustHold(s)), "something outside must-hold");
+        Check.True(open.Any(s => s.Players.Any(p => p.KeepsBlock)), "block kept between rounds");
+        Check.True(open.Any(s => s.Enemies.Select(e => e.Weak).Distinct().Count() > 1), "mixed Weak");
+        Check.True(open.Any(s => s.Rounds.SelectMany(r => r.Attacks).Any(a => a.Hits > 1)), "multi-hit");
+    }
+
+    [Test]
+    public static void ShrinkerKeepsTheSameFailure()
+    {
+        // A what-if death buried in a bigger fight.
+        var fight = new Scenario(
+            new[] { new SimPlayer("A", 15, 0), new SimPlayer("B", 60, 20) },
+            new[] { new SimEnemy("Enemy 1", StrengthRemoved: 10), new SimEnemy("Enemy 2", Weak: true) },
+            new[]
+            {
+                new SimRound(new[] { new SimAttack(1, 1, 12, 2), new SimAttack(0, 0, 10, 3) }, new[] { 0, 5 }),
+                new SimRound(new[] { new SimAttack(1, 1, 9, 1) }, new[] { 0, 0 }),
+            });
+        bool Fails(Scenario s) => Feed.Mismatches(s).Any(m => m.Kind == Kind.StrengthLoss && m.TooMuch);
+        Scenario small = Generator.Shrink(fight, Fails);
+        Check.True(Fails(small), "still the same failure");
+        Check.Equal(1, small.Players.Count, "one player");
+        Check.Equal(1, small.Enemies.Count, "one enemy");
+        Check.Equal(1, small.Rounds.Count, "one round");
+    }
+
+    [Test]
+    public static void KeptOffMatchesTheTruthOnFiveThousandFights()
+    {
+        for (int seed = 0; seed < 5000; seed++)
+        {
+            Scenario fight = Generator.MustHold(seed);
+            IReadOnlyList<Mismatch> found = Feed.Mismatches(fight);
+            if (found.Count == 0) continue;
+            Mismatch first = found[0];
+            Scenario small = Generator.Shrink(fight, s => Generator.IsMustHold(s) && Feed.Mismatches(s).Any(m => m.Kind == first.Kind && m.TooMuch == first.TooMuch));
+            Mismatch shown = Feed.Mismatches(small).First(m => m.Kind == first.Kind && m.TooMuch == first.TooMuch);
+            throw new CheckFailed($"seed {seed}: {shown.Kind}, player {small.Players[shown.Player].Name}: mod {shown.Mod}, truth {shown.Truth}\n{small.Describe()}");
+        }
+    }
 }
