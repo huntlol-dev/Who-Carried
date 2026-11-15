@@ -60,7 +60,7 @@ public static class KeptOffTests
     }
 
     [Test]
-    public static void AHitNothingShrankLeavesTheWeakBlockAlone()
+    public static void AHitNothingShrankHasNoWeakShares()
     {
         var kept = new KeptOff<string>();
         Kept none = kept.Weak("A", 10, 50, 9m, Array.Empty<decimal>());

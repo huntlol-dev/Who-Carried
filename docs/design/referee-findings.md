@@ -22,7 +22,8 @@ How to read the counts:
 - 139 fights credited someone too little. Every one of them had a player who keeps block between rounds (101) or
   enemies that differ in Weak or Strength loss (81), or both. None had neither.
 
-So every mismatch happened in a fight with the condition of one of the four findings below. That each one is caused by
+So every per-kind mismatch happened in a fight with the condition of finding 1, 3 or 4 below. Finding 2 comes from the
+separate joint check of the three kinds together. That each one is caused by
 the problem the finding describes is an inference: it rests on that condition being present and on the smallest
 examples, which are worked through by hand below. The report does not show the cause of each fight.
 
@@ -79,18 +80,29 @@ removed the Strength or gave the buff. It happens when the player being hit woul
 later anyway. Each hit can be credited with up to the player's current HP, even though in all only the HP the player
 had could have been kept off.
 
-The largest gap, 1,341, is in seed 330, which was looked at by hand for this file (the report prints only its seed). Player A has 58 HP, 18 block, a teammate's buff
+The largest gap, 1,341, is in seed 330 (the report prints only its seed). Its contents below were read by hand: to
+reproduce them, build the open-ground fight for seed 330 with the generator and print it with the scenario's plain-words
+description. Player A has 58 HP, 18 block, a teammate's buff
 that takes enemy hits to 0, and is Vulnerable. One enemy with 6 Strength hits A 36 times over two rounds. A loses no
 HP. Without the buff A would have lost all 58. The mod credits the buff with 1,399, the truth is 58.
 
-**What fixing it would involve.** The two shapes need different fixes.
+**What fixing it would involve.** One change covers both shapes. Keep a what-if HP for each player, next to the
+what-if block the mod already keeps since commit dd73184. Credit each hit with the HP the what-if player lost on it,
+minus the HP the real player lost on it. This is a correction.
 
-- First shape: keep a what-if HP for each player, next to the what-if block the mod already keeps since commit
-  dd73184, so that credit stops once the player would have been at 0. This is a simple correction.
-- Second shape: the credit is given on a hit where it looks right, and only a later hit shows it was not. Fixing it
-  means taking credit back when the player later loses, for real, HP that the what-if player no longer had. This is
-  also a correction, but harder: credit already given has to be taken back later in the fight. The first fix alone
-  leaves this shape in place.
+Done by hand on the two smallest examples, the credits add up to the truth:
+
+- Seed 11101 (first shape): the real player loses 0 on both hits. The what-if player loses 1 on the first hit and 0 on
+  the second, because the what-if HP is gone. Credits 1 and 0: 1 in all, which is the truth.
+- Seed 5822 (second shape): on the first hit the what-if player loses 1 and the real player 0, so the credit is 1. On
+  the second hit the what-if player has no HP left and loses 0, while the real player loses 1, so the credit is -1.
+  The two add up to 0, which is the truth.
+
+This was worked through only for these two examples. It was not run against the other fights.
+
+The cost: a single hit's credit can be negative, because a later hit takes back credit given on an earlier one. A log
+line for that hit could read "prevented -1". If that is unwanted, only the fight's total can be shown. Fixing the first
+shape alone, by stopping credit once the what-if player is at 0 HP, would leave the second shape in place.
 
 A note on this heading: it also holds 130 fights where the mod credited too little (by kind: Weak 39, Strength loss
 84, a teammate's buff 21, which add up to more than 130 because one fight can be in several; largest gaps 10, 39 and
@@ -142,8 +154,8 @@ between them by how much each shrank the hit. This is a judgement about who gets
 kind's own figure is already right.
 
 **What the referee did not see here.** The spec also expected the opposite case: near-lethal hits where two kinds
-claim the same HP. The report shows "Claimed twice: 0 fights", so no kinds claimed the same HP in fights where nobody
-reaches 0 HP. But the three together are only checked inside "must hold", so the referee never looked at near-lethal
+claim the same HP. The report shows "Claimed twice (mod more than the truth): 0 fights.", so no kinds claimed the same HP in
+the fights inside "must hold". But the three together are only checked inside "must hold", so the referee never looked at near-lethal
 hits for this. Finding 1 is a different problem: there one kind claims more than was kept off, on its own.
 
 ## 3. Block kept between rounds: the mod forgets the what-if block when block is gained
@@ -180,12 +192,13 @@ The smallest examples for the other two kinds under this heading: the teammate's
 problem. The Weak one (seed 9781) is really finding 4: it has a single round and no block gained, and its second
 enemy is not Weak. It is listed here only because its player keeps block, which puts it under this heading first.
 
-**What a player would see.** For a player who keeps block between rounds (Barricade-like), the "damage kept off" by
-debuffs and buffs on them is too low by the block that the earlier, smaller hits saved before the block gain, whenever
-later hits break through. The largest gap under this heading was 17.
+**What a player would see.** The "damage kept off" by debuffs and buffs on a player is too low by the block that the
+earlier, smaller hits saved before a block gain, whenever later hits break through. The mechanism is any block gained on
+top of block still standing after hits, so it is not limited to blocks kept between rounds: any block gain while earlier
+block is still standing has the same effect. The largest gap under this heading was 17.
 
-**What fixing it would involve.** For a player whose block carries over, keep the what-if difference when they gain
-block and add the new block on top, instead of forgetting it. This is a correction.
+**What fixing it would involve.** When a player gains block, keep the what-if difference
+and add the new block on top, instead of forgetting it. This is a correction.
 
 ## 4. A debuff on some attackers only: a later enemy without the debuff is not measured
 
@@ -244,7 +257,5 @@ The referee cannot see these, so nothing above says anything about them:
 "/c/Program Files/dotnet/dotnet.exe" run --project tests/WhoCarried.Tests -- referee
 ```
 
-It prints the same report every time. The numbers in this file come from the version of the report code in the
-commit that added this file's current numbers. That run was made on its parent, commit 15f3fb1, with the new report
-code added on top, uncommitted; the report code and this file were then committed together. It took about 2.3
-seconds, including the build check, and exited with code 0.
+It prints the same report every time. The report at the commit that adds this wording prints exactly the numbers in this
+file. It exits with code 0 and takes a few seconds.

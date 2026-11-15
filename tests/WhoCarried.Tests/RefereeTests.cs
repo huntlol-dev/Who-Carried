@@ -184,6 +184,31 @@ public static class RefereeTests
         }
     }
 
+    // Measured 2026-11-15 over the same 5,000 must-hold seeds: Weak 2,181, Strength loss 2,280, a teammate's buff 2,600 fights with a non-zero truth; 2,767 fights with a block-breaking multi-hit attack. Floors are 1,000 each.
+    // The floors sit well under those counts, so editing the generator can shift them but not empty a kind.
+    [Test]
+    public static void TheMustHoldFightsStillExerciseEveryKindAndBlockBreakingHits()
+    {
+        var withTruth = new int[3];
+        int blockBreaking = 0;
+        for (int seed = 0; seed < 5000; seed++)
+        {
+            Scenario fight = Generator.MustHold(seed);
+            int[][] truth = Feed.Truth(fight);
+            for (int kind = 0; kind < withTruth.Length; kind++)
+                if (truth[kind].Any(t => t > 0)) withTruth[kind]++;
+            // A multi-hit attack into starting block above one hit and below the attack's total.
+            if (fight.Rounds[0].Attacks.Any(a => a.Hits >= 2
+                && fight.Players[a.Victim].Block > a.Base + fight.Enemies[a.Enemy].Strength
+                && fight.Players[a.Victim].Block < (a.Base + fight.Enemies[a.Enemy].Strength) * a.Hits))
+                blockBreaking++;
+        }
+        Check.True(withTruth[(int)Kind.Weak] >= 1000, $"Weak had a non-zero truth in only {withTruth[(int)Kind.Weak]} fights");
+        Check.True(withTruth[(int)Kind.StrengthLoss] >= 1000, $"Strength loss had a non-zero truth in only {withTruth[(int)Kind.StrengthLoss]} fights");
+        Check.True(withTruth[(int)Kind.Protection] >= 1000, $"A teammate's buff had a non-zero truth in only {withTruth[(int)Kind.Protection]} fights");
+        Check.True(blockBreaking >= 1000, $"Only {blockBreaking} fights had a multi-hit attack breaking through block");
+    }
+
     [Test]
     public static void ReportListsMismatchesUnderWhatTriggersThem()
     {
@@ -192,7 +217,7 @@ public static class RefereeTests
         string report = text.ToString();
         Check.True(report.Contains("A what-if death"), "the HP cap heading");
         Check.True(report.Contains("All three together"), "the joint heading");
-        Check.True(report.Contains("seed "), "a seed for each example");
+        Check.True(report.Contains("Smallest example, shrunk from seed "), "a seed for each example");
         Check.True(report.Contains("Not covered:"), "what the referee can't see");
     }
 }
