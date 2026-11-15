@@ -1,6 +1,6 @@
 # Run history: tidier rows
 
-Date: 2026-11-15. Built on branch `feat/history-rows` and checked in the preview the same day (English, Chinese, 1280 × 720, 2560 × 1080, and the controller pass); what that pass changed is under [What the preview changed](#what-the-preview-changed). Not yet looked at in a real game with the owner. Plan: [Run history rows](../plans/2026-11-15-run-history-rows.md). Changes the list on the page that [Run history](2026-11-11-run-history-design.md) added in 2.0.0; where the two disagree about the list, this one wins.
+Date: 2026-11-15. Built on branch `feat/history-rows` and checked in the preview the same day (English, Chinese, 1280 × 720, 2560 × 1080, and the controller pass); what that pass changed is under [What the preview changed](#what-the-preview-changed). Landed on `main` on 2026-11-15 for 2.1.0, which waits for one more feature. The look in a real game with the owner (a real co-op and solo run, the sort headings, a modded character) is still open. Plan: [Run history rows](../plans/2026-11-15-run-history-rows.md). Changes the list on the page that [Run history](2026-11-11-run-history-design.md) added in 2.0.0; where the two disagree about the list, this one wins.
 
 ## Intent
 
