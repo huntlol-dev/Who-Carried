@@ -102,11 +102,11 @@ internal static class HistoryPage
         /// <summary>The filter row's entries, left to right, for the controller to step through (rebuilt with the row).</summary>
         internal IReadOnlyList<FilterEntry> FilterEntries { get; private set; } = Array.Empty<FilterEntry>();
 
-        /// <summary>The column headings' words, in column order (HistoryRows.Started … Top).</summary>
-        internal readonly Label[] HeadingCells = new Label[7];
+        /// <summary>The column headings' words, in column order (HistoryRows.Started … Team).</summary>
+        internal readonly Label[] HeadingCells = new Label[6];
 
-        /// <summary>The three sorting headings: what they sort by, the word and the ↕ / ▼ / ▲ after it.</summary>
-        private readonly List<(HistorySort Sort, Label Word, Label Arrow)> _sorters = new();
+        /// <summary>The sorting headings: what they sort by, the word and its drawn mark.</summary>
+        private readonly List<(HistorySort Sort, Label Word, SortMarkView Mark)> _sorters = new();
 
         public Control Root { get; }
 
@@ -231,11 +231,11 @@ internal static class HistoryPage
             // The list: a heading row that stays put, and the rows scrolling under it.
             _heading = new Panel { MouseFilter = Control.MouseFilterEnum.Ignore };
             _heading.AddThemeStyleboxOverride("panel", RecapTheme.Box(new Color("172131"), k.U(D(6))));
-            k.At(_heading, D(36), D(118), D(HistoryRows.ListWidth), D(30));
+            k.At(_heading, D(36), D(118), D(HistoryRows.ListWidth), D(HistoryRows.HeadingHeight));
             string[] columns =
             {
                 "WHO_CARRIED.history.col.started", "WHO_CARRIED.history.col.who", "WHO_CARRIED.history.col.result",
-                "WHO_CARRIED.history.col.floor", "WHO_CARRIED.history.col.asc", "WHO_CARRIED.history.col.team", "WHO_CARRIED.history.col.top",
+                "WHO_CARRIED.history.col.floor", "WHO_CARRIED.history.col.asc", "WHO_CARRIED.history.col.team",
             };
             for (int i = 0; i < columns.Length; i++)
             {
@@ -245,7 +245,6 @@ internal static class HistoryPage
                     HistoryRows.Floor => HistorySort.Floor,
                     HistoryRows.Asc => HistorySort.Ascension,
                     HistoryRows.Team => HistorySort.TeamDamage,
-                    HistoryRows.Top => HistorySort.TopShare,
                     _ => null,
                 };
                 bool right = i is HistoryRows.Floor or HistoryRows.Asc or HistoryRows.Team;
@@ -256,7 +255,7 @@ internal static class HistoryPage
                 HeadingCells[i] = cell;
                 if (sort is not HistorySort by)
                 {
-                    k.At(cell, D(HistoryRows.ColumnX(i)), 0, D(HistoryRows.ColumnWidth(i)), D(30));
+                    k.At(cell, D(HistoryRows.ColumnX(i)), 0, D(HistoryRows.ColumnWidth(i)), D(HistoryRows.HeadingHeight));
                     _heading.AddChild(cell);
                     continue;
                 }
@@ -269,7 +268,7 @@ internal static class HistoryPage
                 HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
                 MouseFilter = Control.MouseFilterEnum.Pass,
             };
-            k.At(_scroll, D(36), D(148), D(HistoryRows.ListWidth + 14), RecapPanel.DesignH - D(148));
+            k.At(_scroll, D(36), D(150), D(HistoryRows.ListWidth + 14), RecapPanel.DesignH - D(150));
             _content = k.Column(D(2));
             _scroll.AddChild(_content);
             _stage.AddChild(_scroll);
@@ -440,10 +439,10 @@ internal static class HistoryPage
             {
                 Label first = k.Text(Loc.Text("WHO_CARRIED.history.first"), D(16), RecapTheme.Muted);
                 first.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-                first.CustomMinimumSize = new Vector2(k.U(D(HistoryRows.ListWidth - 32)), 0);
+                first.CustomMinimumSize = new Vector2(k.U(D(HistoryRows.ListWidth - HistoryRows.PadLeft - HistoryRows.PadRight)), 0);
                 first.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
                 HBoxContainer inset = k.Row(0);
-                inset.AddChild(k.Gap(D(16), 0));
+                inset.AddChild(k.Gap(D(HistoryRows.PadLeft), 0));
                 inset.AddChild(first);
                 _content.AddChild(k.Gap(0, D(14)));
                 _content.AddChild(inset);
@@ -454,7 +453,10 @@ internal static class HistoryPage
             AfterLayout(keep);
         }
 
-        /// <summary>A date group's heading: − or + (collapsed), the group, and how many runs it holds.</summary>
+        /// <summary>
+        /// A date group's heading: a chevron (down when open, right when collapsed), the group, how many runs it holds
+        /// and a hairline.
+        /// </summary>
         private Control GroupHeading(DateGroup group, int count)
         {
             Kit k = _k;
@@ -462,7 +464,7 @@ internal static class HistoryPage
             // Pass, not Stop, so the mouse wheel still reaches the list.
             var heading = new Panel { MouseFilter = Control.MouseFilterEnum.Pass, SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin };
             // The same height open or shut, so collapsing a group never moves what's above it.
-            Vector2 size = k.V(D(HistoryRows.ListWidth), D(43));
+            Vector2 size = k.V(D(HistoryRows.ListWidth), D(40));
             heading.CustomMinimumSize = size;
             heading.Size = size;
             StyleBoxFlat look = RecapTheme.Box(new Color(1, 1, 1, shut ? 0.022f : 0), k.U(D(7)));
@@ -480,15 +482,19 @@ internal static class HistoryPage
                     Build();
                 });
             };
-            HBoxContainer line = k.Row(D(10));
-            Label sign = k.Text(shut ? "+" : "−", D(16), RecapTheme.Gold, bold: true);
-            sign.CustomMinimumSize = new Vector2(k.U(D(11)), 0);
-            sign.HorizontalAlignment = HorizontalAlignment.Center;
-            line.AddChild(Kit.Center(sign));
+            HBoxContainer line = k.Row(D(8));
+            line.AddChild(Kit.Center(HistoryMarks.Chevron(k, !shut, RecapTheme.Gold)));
             line.AddChild(Kit.Center(k.Text(HistoryText.Group(group, _today), D(14), RecapTheme.Gold, true, Ink.None, D(0.56f))));
+            line.AddChild(k.Gap(D(2), 0));
             line.AddChild(Kit.Center(k.Text(HistoryText.Runs(count), D(13), RecapTheme.Faint)));
-            line.Position = k.V(D(16), D(11));
-            line.Size = k.V(D(HistoryRows.ListWidth - 32), D(21));
+            line.AddChild(k.Gap(D(8), 0));
+            line.AddChild(new ColorRect
+            {
+                Color = RecapTheme.Line, CustomMinimumSize = new Vector2(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore,
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+            });
+            line.Position = k.V(D(HistoryRows.PadLeft), D(14));
+            line.Size = k.V(D(HistoryRows.ListWidth - HistoryRows.PadLeft - HistoryRows.PadRight), D(21));
             heading.AddChild(line);
             return heading;
         }
@@ -785,29 +791,36 @@ internal static class HistoryPage
         }
 
         /// <summary>
-        /// A sorting heading: the word, then ↕ (or ▼ / ▲ in gold when it's the active sort). Pressing the active one
-        /// flips it; pressing another sorts by it, highest or newest first, from the top of the list.
+        /// A sorting heading: the word and its drawn mark (two-headed, or one arrow in gold when it's the active sort).
+        /// On a right-aligned column the mark comes first, so the word ends on the column's edge. Pressing the active
+        /// one flips it; pressing another sorts by it, highest or newest first, from the top of the list.
         /// </summary>
         private Control SortHeading(Label word, HistorySort sort, bool right, int column)
         {
             Kit k = _k;
             var cell = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
-            k.At(cell, D(HistoryRows.ColumnX(column)), 0, D(HistoryRows.ColumnWidth(column)), D(30));
-            HBoxContainer line = k.Row(D(5));
+            k.At(cell, D(HistoryRows.ColumnX(column)), 0, D(HistoryRows.ColumnWidth(column)), D(HistoryRows.HeadingHeight));
+            HBoxContainer line = k.Row(D(6));
             line.Alignment = right ? BoxContainer.AlignmentMode.End : BoxContainer.AlignmentMode.Begin;
             line.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            // The tracking leaves a gap after the last letter; the line runs that far past the column so the letter
+            // itself ends on the numbers' edge.
+            if (right) line.OffsetRight = k.F(D(1.6f));
             word.ClipText = false;
             word.HorizontalAlignment = HorizontalAlignment.Left;
-            Label arrow = k.Text("↕", D(10), RecapTheme.Muted);
-            arrow.VerticalAlignment = VerticalAlignment.Center;
+            SortMarkView mark = HistoryMarks.Sort(k);
+            if (right) line.AddChild(Kit.Center(mark.Root));
             line.AddChild(Kit.Center(word));
-            line.AddChild(Kit.Center(arrow));
+            if (!right) line.AddChild(Kit.Center(mark.Root));
             cell.AddChild(line);
-            _sorters.Add((sort, word, arrow));
+            _sorters.Add((sort, word, mark));
             bool hovered = false;
             void Light()
             {
-                if (_view.Sort != sort) word.AddThemeColorOverride("font_color", hovered ? RecapTheme.Text : RecapTheme.Muted);
+                if (_view.Sort == sort) return;
+                Color color = hovered ? RecapTheme.Text : RecapTheme.Muted;
+                word.AddThemeColorOverride("font_color", color);
+                mark.Show(SortMark.Both, color);
             }
             cell.MouseEntered += () => { hovered = true; Light(); };
             cell.MouseExited += () => { hovered = false; Light(); };
@@ -836,14 +849,12 @@ internal static class HistoryPage
         /// <summary>Shows which column sorts the list and which way.</summary>
         private void MarkSort()
         {
-            foreach ((HistorySort sort, Label word, Label arrow) in _sorters)
+            foreach ((HistorySort sort, Label word, SortMarkView mark) in _sorters)
             {
                 bool active = _view.Sort == sort;
                 Color color = active ? RecapTheme.Gold : RecapTheme.Muted;
                 word.AddThemeColorOverride("font_color", color);
-                arrow.AddThemeColorOverride("font_color", color);
-                arrow.Text = active ? (_view.Descending ? "▼" : "▲") : "↕";
-                arrow.Modulate = new Color(1, 1, 1, active ? 1 : 0.55f);
+                mark.Show(active ? (_view.Descending ? SortMark.Down : SortMark.Up) : SortMark.Both, color);
             }
         }
 

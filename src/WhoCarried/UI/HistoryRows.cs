@@ -12,16 +12,20 @@ namespace WhoCarried.UI;
 /// </summary>
 internal static class HistoryRows
 {
-    public const float RowHeight = 66;   // mockup px, as every size here
+    public const float RowHeight = 72;   // mockup px, as every size here
+    public const float HeadingHeight = 32;
 
     /// <summary>Mockup px to the recap's design px (1440 → 1600).</summary>
     public static float D(float mock) => mock * 10f / 9f;
 
-    // The list's columns: Started, Who played, Result, Floor, Asc., Team damage, Most damage. Who played takes what the
-    // others leave of the row.
-    public const float ListWidth = 904, PadLeft = 16, PadRight = 14, ColumnGap = 10;
-    private static readonly float[] Fixed = { 124, 0, 86, 58, 56, 122, 134 };
-    public const int Started = 0, Who = 1, Result = 2, Floor = 3, Asc = 4, Team = 5, Top = 6;
+    // The list's columns: Started, Who played, Result, Floor, Asc., Team damage. Text columns on the left, number
+    // columns on the right. Who played takes what the others leave of the row: 324, four slots and three gaps.
+    public const float ListWidth = 904, PadLeft = 20, PadRight = 20, ColumnGap = 16;
+    private static readonly float[] Fixed = { 116, 0, 92, 64, 64, 124 };
+    public const int Started = 0, Who = 1, Result = 2, Floor = 3, Asc = 4, Team = 5;
+
+    /// <summary>Who played: every player in an equal slot, the portrait centred in it with the label under it.</summary>
+    public const float SlotWidth = 72, SlotGap = 12, Face = 36;
 
     public static float ColumnWidth(int column) => column == Who
         ? ListWidth - PadLeft - PadRight - Fixed.Sum() - ColumnGap * (Fixed.Length - 1)
@@ -63,7 +67,7 @@ internal static class HistoryRows
     // ------------------------------------------------------------------ a row
 
     /// <summary>
-    /// One run in the list: a 66 px band with a short bar in the result's colour at its left edge. Hover lights it;
+    /// One run in the list: a 72 px band with a short bar in the result's colour at its left edge. Hover lights it;
     /// the chosen row is gold-edged (<see cref="Mark"/> changes that without rebuilding the row).
     /// </summary>
     public static Control Row(Kit k, RunEntry run, IReadOnlyList<Mate> mates, bool selected, bool alt, DateTime today,
@@ -86,25 +90,32 @@ internal static class HistoryRows
 
         bool bad = run.Result == RunResult.Unreadable;
         Color barColor = bad ? UnreadableBar : ResultColor(run.Result);
-        row.AddChild(k.At(k.Swatch(new Color(barColor, 0.85f), D(3), D(RowHeight - 30), D(2)), D(4), D(15)));
+        // The result's bar, 6 in and 16 from the top and bottom.
+        row.AddChild(k.At(k.Swatch(new Color(barColor, 0.85f), D(3), D(RowHeight - 32), D(2)), D(6), D(16)));
 
         row.AddChild(Cell(k, Started, StartedCell(k, run, today, bad)));
         if (bad)
         {
+            // One line across the rest of the row; no dashes.
             Label unreadable = T(k, Loc.Text("WHO_CARRIED.history.unreadable_row"), 15, RecapTheme.Faint);
             if (Italic() is Font italic) unreadable.AddThemeFontOverride("font", italic);
-            row.AddChild(Cell(k, Who, Clip(unreadable)));
-            foreach (int column in new[] { Result, Floor, Asc, Team, Top })
-                row.AddChild(Cell(k, column, T(k, "—", 17, RecapTheme.Faint), Right(column)));
+            HBoxContainer across = k.Row(0);
+            across.Position = k.V(D(ColumnX(Who)), 0);
+            across.Size = k.V(D(ListWidth - PadRight - ColumnX(Who)), D(RowHeight));
+            Clip(unreadable).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            across.AddChild(Kit.Center(unreadable));
+            row.AddChild(across);
             return row;
         }
 
-        row.AddChild(Cell(k, Who, WhoCell(k, run, mates, tip)));
+        // The first portrait, not its slot, starts on the column's edge.
+        row.AddChild(Cell(k, Who, WhoCell(k, run, mates, tip), shift: -(SlotWidth - Face) / 2));
         row.AddChild(Cell(k, Result, T(k, ResultWord(run.Result), 16.5f, ResultColor(run.Result), bold: true)));
         row.AddChild(Cell(k, Floor, Number(k, GameArt.Floor, 21, run.Floor > 0 ? run.Floor.ToString(CultureInfo.InvariantCulture) : null), true));
         row.AddChild(Cell(k, Asc, Number(k, GameArt.Ascension, 20, run.Ascension?.ToString(CultureInfo.InvariantCulture)), true));
-        row.AddChild(Cell(k, Team, T(k, Kit.Num(run.TeamDamage), 17, RecapTheme.Text, bold: true), true));
-        row.AddChild(Cell(k, Top, TopCell(k, run, mates, tip)));
+        Label team = T(k, Kit.Num(run.TeamDamage), 17, RecapTheme.Text, bold: true);
+        team.Name = "Figure";
+        row.AddChild(Cell(k, Team, team, true));
         return row;
     }
 
@@ -133,11 +144,11 @@ internal static class HistoryRows
     private static bool Right(int column) => column is Floor or Asc or Team;
 
     /// <summary>A column's cell: the content centred on the row's height, against the column's left or right edge.</summary>
-    private static Control Cell(Kit k, int column, Control content, bool right = false)
+    private static Control Cell(Kit k, int column, Control content, bool right = false, float shift = 0)
     {
         HBoxContainer cell = k.Row(0);
-        cell.Position = k.V(D(ColumnX(column)), 0);
-        cell.Size = k.V(D(ColumnWidth(column)), D(RowHeight));
+        cell.Position = k.V(D(ColumnX(column) + shift), 0);
+        cell.Size = k.V(D(ColumnWidth(column) - shift), D(RowHeight));
         cell.Alignment = right ? BoxContainer.AlignmentMode.End : BoxContainer.AlignmentMode.Begin;
         if (content is Label label && right) label.HorizontalAlignment = HorizontalAlignment.Right;
         if (content is Label clipped && clipped.ClipText) clipped.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -152,52 +163,81 @@ internal static class HistoryRows
         day.AddChild(Kit.Center(T(k, HistoryText.Day(run.Started, today), 17, bad ? RecapTheme.Faint : RecapTheme.Text, bold: !bad)));
         when.AddChild(day);
         when.AddChild(T(k, HistoryText.Time(run.Started), 14, bad ? RecapTheme.Faint : RecapTheme.Muted));
-        // A little in from the column's edge, as the mockup sets it.
-        HBoxContainer inset = k.Row(0);
-        inset.AddChild(k.Gap(D(4), 0));
-        inset.AddChild(when);
-        return inset;
+        return when;
     }
 
-    /// <summary>Your character first and larger, then each teammate in a fixed slot with the name under the portrait.</summary>
+    /// <summary>
+    /// Everyone in an equal slot: you first ("You", or "Solo" alone), then teammates, then "+N" past four players. All
+    /// portraits are one size, so they share a centre line and the labels a baseline. Whoever dealt the most wears the
+    /// crown; <see cref="HistoryList.Slots"/> makes sure they have a slot.
+    /// </summary>
     private static Control WhoCell(Kit k, RunEntry run, IReadOnlyList<Mate> mates, Action<Control, string, string?> tip)
     {
-        HBoxContainer who = k.Row(D(10));
+        HBoxContainer who = k.Row(D(SlotGap));
+        who.Name = "Who";
         if (run.Players.Count == 0) return who;
-        who.AddChild(Kit.Center(Portrait(k, run.Players[0], run.HasInfo, 40, tip)));
-        if (run.Solo)
-        {
-            who.AddChild(Kit.Center(T(k, Loc.Text("WHO_CARRIED.history.solo_row"), 15, RecapTheme.Muted)));
-            return who;
-        }
+        RunPlayer? top = run.Top;
+        string? Most(RunPlayer player) => ReferenceEquals(player, top)
+            ? Loc.Text("WHO_CARRIED.history.tip.most_damage", Share(player.Damage, run.TeamDamage))
+            : null;
+
+        RunPlayer me = run.Players[0];
+        string mine = Loc.Text(run.Solo ? "WHO_CARRIED.history.solo_row" : "WHO_CARRIED.history.you");
+        who.AddChild(Kit.Center(PlayerSlot(k, run, me, mine, RecapTheme.Muted, Most(me), Most(me) != null, tip)));
+        if (run.Solo) return who;
+
         RowSlots slots = HistoryList.Slots(run);
-        HBoxContainer pairs = k.Row(D(6));
         foreach (RunPlayer mate in slots.Shown)
         {
-            VBoxContainer slot = Slot(k);
-            slot.AddChild(Middle(Portrait(k, mate, run.HasInfo, 34, tip)));
             string name = HistoryText.Name(mate.Name);
-            Label label = Clip(T(k, name, 14, NameGrey), HorizontalAlignment.Center);
-            slot.AddChild(Tipped(label, tip, name, Renamed(mates, mate)));
-            pairs.AddChild(Kit.Center(slot));
+            string? most = Most(mate);
+            who.AddChild(Kit.Center(PlayerSlot(k, run, mate, name, NameGrey, most ?? Renamed(mates, mate), most != null, tip)));
         }
         if (slots.Hidden.Count > 0)
         {
             VBoxContainer slot = Slot(k);
-            Panel more = Circle(k, 34, RecapTheme.Ink, RecapTheme.TipEdge);
+            Panel more = Circle(k, Face, RecapTheme.Ink, RecapTheme.TipEdge);
+            more.Name = "More";
             Label count = T(k, Loc.Text("WHO_CARRIED.history.more_players", slots.Hidden.Count.ToString(CultureInfo.InvariantCulture)), 14, RecapTheme.Text, bold: true);
             more.AddChild(Fill(count));
             slot.AddChild(Middle(Tipped(more, tip, string.Join(", ", slots.Hidden.Select(p => HistoryText.Name(p.Name))), null)));
-            pairs.AddChild(Kit.Center(slot));
+            // An empty label line, so the circle sits on the portraits' centre line.
+            slot.AddChild(T(k, " ", 14, NameGrey));
+            who.AddChild(Kit.Center(slot));
         }
-        who.AddChild(Kit.Center(pairs));
         return who;
+    }
+
+    /// <summary>One player's slot: the portrait (crowned if they dealt the most) and a label under it, cut with "…".</summary>
+    private static Control PlayerSlot(Kit k, RunEntry run, RunPlayer player, string label, Color color, string? second, bool crowned,
+                                      Action<Control, string, string?> tip)
+    {
+        VBoxContainer slot = Slot(k);
+        slot.AddChild(Middle(Crowned(k, Portrait(k, player, run.HasInfo, Face, tip), Face, crowned)));
+        Label text = Clip(T(k, label, 14, color), HorizontalAlignment.Center);
+        slot.AddChild(Tipped(text, tip, label, second));
+        return slot;
+    }
+
+    /// <summary>A portrait in a holder its own size, with the crown over its top edge when asked for.</summary>
+    private static Control Crowned(Kit k, Control portrait, float size, bool crowned)
+    {
+        var holder = new Control
+        {
+            Name = "Face",
+            CustomMinimumSize = k.V(D(size), D(size)),
+            Size = k.V(D(size), D(size)),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        holder.AddChild(portrait);
+        if (crowned) holder.AddChild(k.At(HistoryMarks.Crown(k), D(size / 2 - HistoryMarks.CrownWidth / 2), D(-8)));
+        return holder;
     }
 
     private static VBoxContainer Slot(Kit k)
     {
-        VBoxContainer slot = k.Column(D(5));
-        slot.CustomMinimumSize = new Vector2(k.U(D(60)), 0);
+        VBoxContainer slot = k.Column(D(4));
+        slot.CustomMinimumSize = new Vector2(k.U(D(SlotWidth)), 0);
         return slot;
     }
 
@@ -207,39 +247,26 @@ internal static class HistoryRows
         return control;
     }
 
-    /// <summary>A Floor or Asc. figure: the top bar's icon and the number, or a dash when it isn't known.</summary>
+    /// <summary>
+    /// A Floor or Asc. figure: the top bar's icon in a fixed box and the number in a fixed slot, so the icons line up
+    /// down the column whatever the number; a dash when it isn't known.
+    /// </summary>
     private static Control Number(Kit k, string icon, float iconSize, string? value)
     {
-        HBoxContainer number = k.Row(D(5));
+        HBoxContainer number = k.Row(D(6));
         number.Alignment = BoxContainer.AlignmentMode.End;
-        if (value == null)
+        if (value != null && GameArt.Get(icon) is Texture2D art)
         {
-            number.AddChild(Kit.Center(T(k, "—", 17, RecapTheme.Text, bold: true)));
-            return number;
+            var box = new CenterContainer { CustomMinimumSize = k.V(D(22), D(22)), MouseFilter = Control.MouseFilterEnum.Ignore };
+            box.AddChild(k.Pic(art, D(iconSize), D(iconSize)));
+            number.AddChild(Kit.Center(box));
         }
-        if (GameArt.Get(icon) is Texture2D art) number.AddChild(Kit.Center(k.Pic(art, D(iconSize), D(iconSize))));
-        number.AddChild(Kit.Center(T(k, value, 17, RecapTheme.Text, bold: true)));
+        Label figure = T(k, value ?? "—", 17, RecapTheme.Text, bold: true);
+        figure.Name = "Figure";
+        figure.CustomMinimumSize = new Vector2(k.U(D(21)), 0);
+        figure.HorizontalAlignment = HorizontalAlignment.Right;
+        number.AddChild(Kit.Center(figure));
         return number;
-    }
-
-    /// <summary>Who dealt the most and their share; a dash for a solo run.</summary>
-    private static Control TopCell(Kit k, RunEntry run, IReadOnlyList<Mate> mates, Action<Control, string, string?> tip)
-    {
-        HBoxContainer top = k.Row(D(6));
-        if (run.Top is not RunPlayer best)
-        {
-            top.AddChild(Kit.Center(T(k, "—", 15.5f, RecapTheme.Muted)));
-            return top;
-        }
-        string name = HistoryText.Name(best.Name);
-        Label share = T(k, Share(best.Damage, run.TeamDamage), 15.5f, RecapTheme.Muted);
-        Label who = Clip(T(k, name, 15.5f, RecapTheme.Text, bold: true));
-        // As wide as the name needs, up to what the share leaves: a short name keeps its share right beside it.
-        float room = k.U(D(ColumnWidth(Top) - 6)) - Kit.Measure(share) - 1;
-        who.CustomMinimumSize = new Vector2(Math.Max(0, Math.Min(Kit.Measure(who) + 1, room)), 0);
-        top.AddChild(Kit.Center(Tipped(who, tip, name, Renamed(mates, best))));
-        top.AddChild(Kit.Center(share));
-        return top;
     }
 
     private static string Share(long part, long whole) =>
@@ -429,7 +456,7 @@ internal static class HistoryRows
         number.CustomMinimumSize = new Vector2(k.U(D(16)), 0);
         number.HorizontalAlignment = HorizontalAlignment.Center;
         line.AddChild(Kit.Center(number));
-        line.AddChild(Kit.Center(Portrait(k, player, run.HasInfo, 36, tip)));
+        line.AddChild(Kit.Center(Crowned(k, Portrait(k, player, run.HasInfo, 36, tip), 36, rank == 1 && ReferenceEquals(player, run.Top))));
 
         bool character = run.HasInfo && player.CharacterId.Length > 0;
         Color color = character && player.ColorHex.Length > 0 ? RecapTheme.Accent(player.ColorHex) : RecapTheme.Text;
