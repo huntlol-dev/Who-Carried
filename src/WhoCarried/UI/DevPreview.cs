@@ -809,6 +809,8 @@ internal static class DevPreview
 
             LogFilters("at the start");
             Shot("preview-history-1-list.png");
+            CheckHistoryRows(page.Root, "at the start");
+            CheckSixPlayers(page.Root);
 
             // 2: Co-op, Victories and the top teammate.
             await PressFilter(Loc.Text("WHO_CARRIED.history.who.coop"), "Co-op");
@@ -856,6 +858,7 @@ internal static class DevPreview
             await PressFilter(clear, "Clear filters again");
             Click(HeadingCell(page.Root, Loc.Text("WHO_CARRIED.history.col.floor")), "the Floor heading");
             await Wait(0.5);
+            CheckHistoryRows(page.Root, "sorted by Floor");
             Tracker.Note($"history preview: sorted by {view.Sort}, descending {view.Descending}");
             Click(HeadingCell(page.Root, Loc.Text("WHO_CARRIED.history.col.started")), "the Started heading");
             await Wait(0.5);
@@ -897,6 +900,29 @@ internal static class DevPreview
             }
             Shot("preview-history-5-tooltip.png");
             longName?.EmitSignal(Control.SignalName.MouseExited);
+
+            // 5b: hovering a crowned player's label (the share shows under the name).
+            Label? crowned = Descendants<Control>(page.Root)
+                .Where(c => c.Name.ToString() == "Crown" && c.IsVisibleInTree() && Ancestor<ScrollContainer>(c) != null)
+                .Select(c => c.GetParent().GetParent().GetChildren().OfType<Label>().FirstOrDefault())
+                .FirstOrDefault(l => l != null);
+            if (crowned == null)
+            {
+                Tracker.Note("history preview: no crowned label in the list FAIL");
+            }
+            else
+            {
+                Ancestor<ScrollContainer>(crowned)!.EnsureControlVisible(crowned);
+                await Wait(0.4);
+                crowned.EmitSignal(Control.SignalName.MouseEntered);
+                await Frames(2);
+                crowned.EmitSignal(Control.SignalName.MouseEntered);
+                await Frames(2);
+                PanelContainer? crownTip = page.Root.GetChildren().OfType<PanelContainer>().FirstOrDefault(p => p.ZIndex == 10);
+                Tracker.Note($"history preview: crown tooltip on '{crowned.Text}' shown {crownTip?.Visible} ({(crownTip?.Visible == true ? "PASS" : "FAIL")})");
+            }
+            Shot("preview-history-5b-crown.png");
+            crowned?.EmitSignal(Control.SignalName.MouseExited);
 
             // 6 and 7: the run with no run.json, and the one that can't be read, chosen as the controller would.
             async Task Choose(Func<RunEntry, bool> which, string what, string file)
@@ -984,6 +1010,58 @@ internal static class DevPreview
         control.EmitSignal(Control.SignalName.GuiInput, new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true });
     }
 
+    /// <summary>
+    /// The rows' grid, on every row that shows: portraits one size on one centre line, equal gaps between slots, labels
+    /// on one line, the first portrait under the "Who played" heading, and at most one crown, always on a portrait.
+    /// </summary>
+    private static void CheckHistoryRows(Control page, string when)
+    {
+        int rows = 0, failed = 0;
+        void Fail(string what)
+        {
+            failed++;
+            Tracker.Note($"history preview: rows {when}: {what} FAIL");
+        }
+        Label? heading = Descendants<Label>(page)
+            .FirstOrDefault(l => string.Equals(l.Text, Loc.Text("WHO_CARRIED.history.col.who"), StringComparison.OrdinalIgnoreCase));
+        foreach (HBoxContainer who in Descendants<HBoxContainer>(page).Where(h => h.Name.ToString() == "Who" && h.IsVisibleInTree()))
+        {
+            List<Control> slots = who.GetChildren().OfType<Control>().ToList();
+            List<Control> faces = Descendants<Control>(who).Where(c => c.Name.ToString() is "Face" or "More").ToList();
+            if (faces.Count == 0) continue;
+            rows++;
+            float centre = faces[0].GetGlobalRect().GetCenter().Y;
+            if (faces.Any(f => Math.Abs(f.GetGlobalRect().GetCenter().Y - centre) > 0.5f)) Fail("portraits aren't on one centre line");
+            if (faces.Any(f => Math.Abs(f.Size.X - faces[0].Size.X) > 0.5f)) Fail("portraits aren't one size");
+            for (int i = 2; i < slots.Count; i++)
+            {
+                float first = slots[1].GlobalPosition.X - slots[0].GetGlobalRect().End.X;
+                float gap = slots[i].GlobalPosition.X - slots[i - 1].GetGlobalRect().End.X;
+                if (Math.Abs(gap - first) > 0.5f) Fail($"gap {i} is {gap:0.#}, the first is {first:0.#}");
+            }
+            List<Label> labels = slots.Select(s => s.GetChildren().OfType<Label>().FirstOrDefault()).Where(l => l != null).Select(l => l!).ToList();
+            if (labels.Any(l => Math.Abs(l.GlobalPosition.Y - labels[0].GlobalPosition.Y) > 0.5f)) Fail("labels aren't on one line");
+            if (heading != null && Math.Abs(faces[0].GlobalPosition.X - heading.GlobalPosition.X) > 1f)
+                Fail($"the first portrait is at {faces[0].GlobalPosition.X:0.#}, the heading at {heading.GlobalPosition.X:0.#}");
+            List<Control> crowns = Descendants<Control>(who).Where(c => c.Name.ToString() == "Crown").ToList();
+            if (crowns.Count > 1) Fail($"{crowns.Count} crowns in one row");
+            if (crowns.Any(c => c.GetParent().Name.ToString() != "Face")) Fail("a crown that isn't on a portrait");
+        }
+        Tracker.Note($"history preview: rows {when}: {rows} rows checked, {failed} problems {(rows > 0 && failed == 0 ? "PASS" : "FAIL")}");
+    }
+
+    /// <summary>The six-player sample row: its top dealer (Ash, fifth) has a slot and the crown; Sam gave up the slot.</summary>
+    private static void CheckSixPlayers(Control page)
+    {
+        HBoxContainer? crowded = Descendants<HBoxContainer>(page)
+            .FirstOrDefault(h => h.Name.ToString() == "Who" && Descendants<Control>(h).Any(c => c.Name.ToString() == "More"));
+        List<string> shown = crowded == null ? new List<string>() : Descendants<Label>(crowded).Select(l => l.Text).ToList();
+        Control? crown = crowded == null ? null : Descendants<Control>(crowded).FirstOrDefault(c => c.Name.ToString() == "Crown");
+        string? crownedName = crown?.GetParent().GetParent().GetChildren().OfType<Label>().FirstOrDefault()?.Text;
+        Tracker.Note($"history preview: six players: shown [{string.Join(", ", shown)}], crown on {crownedName ?? "nobody"} " +
+                     $"({(crownedName == "Ash" && !shown.Contains("Sam") ? "PASS" : "FAIL")})");
+    }
+
     /// <summary>A sorting heading's clickable cell, found by its word (the headings are in capitals).</summary>
     private static Control? HeadingCell(Control page, string word)
     {
@@ -1047,7 +1125,7 @@ internal static class DevPreview
 
     /// <summary>
     /// About 46 made-up runs, newest first, as the mockup has them: the four base characters, a long name, a teammate
-    /// renamed (Sammich, now Sam), a character whose mod is off, a run with no run.json, one that can't be read, and
+    /// renamed (Sammich, now Sam), a character whose mod is off, a run with no run.json, one that can't be read, a six-player lobby, and
     /// thirty older runs with 36 more teammates (40 named teammates in all). Ids and names are made up.
     /// </summary>
     private static IReadOnlyList<RunEntry> HistoryRuns(CharacterModel[] characters, DateTime today)
@@ -1105,6 +1183,9 @@ internal static class DevPreview
         Add(0, "18:02", 'D', 17, "0:34:10", 6, new[] { ("Mika", 'o') }, new[] { 2104 });
         Add(1, "21:40", 'D', 31, "0:58:02", 5, new[] { ("Mika", 'p'), ("Jo", 'g') }, new[] { 3902, 3510 });
         Add(2, "22:05", 'V', 43, "1:30:12", 5, new[] { ("Mika", 'r'), ("Sam", 'g'), ("Ash", 'o'), ("Jo", 'p') }, new[] { 2877, 4120, 3301, 2790 });
+        // A six-player lobby whose top dealer (Ash) is fifth: they take a slot, and "+N" never wears the crown.
+        Add(3, "21:17", 'D', 8, "0:19:26", 10, new[] { ("Mika", 'g'), ("Centurion_X", 'r'), ("Jo", 'p'), ("Sam", 'o'), ("Ash", 'r'), ("Pim", 'g') },
+            new[] { 610, 940, 702, 655, 1188, 590 });
         Add(4, "15:48", 'D', 9, "0:12:40", 0, new[] { ("Mika", 'g') }, new[] { 612 });
         Add(8, "23:10", 'U', 22, "0:44:51", 4, new[] { ("Mika", 'g'), ("Jo", '?'), ("Sam", 'o') }, new[] { 2210, 1675, 1345 });
         Add(24, "17:14", 'V', 43, "1:26:03", 4, new[] { ("Mika", 'o'), ("Jo", 'p'), ("Sam", 'g'), ("Ash", 'r') }, new[] { 3804, 3012, 3350, 2735 });
