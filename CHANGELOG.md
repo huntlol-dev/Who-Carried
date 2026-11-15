@@ -2,6 +2,16 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, [semver](https://semver.org/spec/v2.0.0.html) numbers.
 
+## [Unreleased]
+
+### Changed
+
+- **Run history's list is tidier.** Everyone who played has the same size portrait in an evenly spaced slot, with yours first, marked "You". A crown marks whoever dealt the most damage; hover them for their share. The numbers line up, and the headings you can sort by have a clearer arrow. In a lobby of more than four, the top damage dealer is always shown.
+
+### Removed
+
+- The "Most damage" column, and sorting the list by it. The crown and the side panel show the same thing.
+
 ## [2.0.0] — 2026-11-14
 
 ### Added

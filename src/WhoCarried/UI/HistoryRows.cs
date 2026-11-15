@@ -213,7 +213,11 @@ internal static class HistoryRows
                                       Action<Control, string, string?> tip)
     {
         VBoxContainer slot = Slot(k);
-        slot.AddChild(Middle(Crowned(k, Portrait(k, player, run.HasInfo, Face, tip), Face, crowned)));
+        Control portrait = Portrait(k, player, run.HasInfo, Face, tip);
+        Control face = Crowned(k, portrait, Face, crowned);
+        // The crowned portrait says the share too, unless it has a tooltip of its own ("?", the blank circle).
+        if (crowned && second != null && portrait.MouseFilter == Control.MouseFilterEnum.Ignore) Tipped(face, tip, label, second);
+        slot.AddChild(Middle(face));
         Label text = Clip(T(k, label, 14, color), HorizontalAlignment.Center);
         slot.AddChild(Tipped(text, tip, label, second));
         return slot;
