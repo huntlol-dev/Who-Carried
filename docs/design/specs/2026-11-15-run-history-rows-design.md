@@ -1,6 +1,6 @@
 # Run history: tidier rows
 
-Date: 2026-11-15. Not built yet. Plan: [Run history rows](../plans/2026-11-15-run-history-rows.md). Changes the list on the page that [Run history](2026-11-11-run-history-design.md) added in 2.0.0; where the two disagree about the list, this one wins.
+Date: 2026-11-15. Built on branch `feat/history-rows` and checked in the preview the same day (English, Chinese, 1280 × 720, 2560 × 1080, and the controller pass); what that pass changed is under [What the preview changed](#what-the-preview-changed). Not yet looked at in a real game with the owner. Plan: [Run history rows](../plans/2026-11-15-run-history-rows.md). Changes the list on the page that [Run history](2026-11-11-run-history-design.md) added in 2.0.0; where the two disagree about the list, this one wins.
 
 ## Intent
 
@@ -47,7 +47,7 @@ The heading and every row share one grid, 904 px wide:
 ### Who played
 
 - Every player gets a **slot 72 px wide** with 12 px between slots. Four slots fill the column exactly.
-- In a slot: a **36 px portrait**, 4 px, then a label on a 16 px line (14 px text), all centred in the slot.
+- In a slot: a **36 px portrait**, 2 px, then a label (14 px text), all centred in the slot.
 - So in every row all portraits share one centre line, all labels share one baseline, and every gap is the same.
 - **Your slot comes first** and its label reads "You". In a solo run it reads "Solo" and is the only slot. "You" and "Solo" are in the muted grey; teammates' names are in the lighter name grey, as now.
 - The first portrait's left edge is on the column's left edge, under the "W" of "Who played". (The slot itself starts 18 px further left; "You" and "Solo" are short enough not to show it.)
@@ -56,7 +56,7 @@ The heading and every row share one grid, 904 px wide:
 
 ### The crown
 
-- A small gold crown with a dark outline, 18 × 13 px, centred over the portrait with its top 8 px above the portrait's top.
+- A small gold crown with a dark outline, 18 × 13 px, centred over the portrait with its top 5.5 px above the portrait's top.
 - It marks the player who dealt the most damage in that run. **That is its only meaning anywhere in the mod.**
 - Shown when the run has more than one player and somebody dealt damage (`RunEntry.Top`, unchanged). Never in a solo run. On a tie it goes to the first of the tied players in the run's order, as "Most damage" did.
 - It can be on your own portrait.
@@ -151,6 +151,15 @@ How a portrait is chosen doesn't change; only its size (36 px for everyone) and 
 When a "?" or blank portrait belongs to the player who dealt the most, the crown still sits on it; the portrait keeps its own tooltip and the label under it carries the "Most damage" line.
 
 The preview has no installed modded character, so the first two rows' modded cases are seen only in the owner's game. If a fallback picture is hard to read at 36 px, that is recorded here and decided separately, not changed in this work.
+
+## What the preview changed
+
+- **The crown sat on the row's top edge** at the mockup's 8 px lift, because the game's label line is taller than the mockup's. It is lifted 5.5 px, and the gap between portrait and label went from 4 px to 2.
+- **Right-aligned headings overshot the digits** by about a pixel and a half with the full letter-spacing taken back. Half of it (0.8 px) puts the last letter on the digits' edge.
+- **Group titles** had too much room between the title and its count; the extra spacers went.
+- **The sort mark needed no nudge:** its middle is within a pixel of the capitals' middle. The drawn shapes are smooth at every size tried.
+- **Chinese needed no width changes.** The Started column is the tightest: "11月13日 周五" ends a few pixels before the first portrait.
+- Not seen in the preview: an installed modded character (see Modded characters).
 
 ## Risks and open points
 
