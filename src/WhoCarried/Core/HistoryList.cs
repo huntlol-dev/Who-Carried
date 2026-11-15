@@ -1,7 +1,7 @@
 namespace WhoCarried.Core;
 
 public enum WhoFilter { All, Coop, Solo }
-public enum HistorySort { Started, Floor, Ascension, TeamDamage, TopShare }
+public enum HistorySort { Started, Floor, Ascension, TeamDamage }
 public enum DateGroupKind { Today, Yesterday, Last7Days, Month }
 public readonly record struct DateGroup(DateGroupKind Kind, int Year = 0, int Month = 0);
 
@@ -79,17 +79,25 @@ public static class HistoryList
         return mate.Name;
     }
 
-    /// <summary>Teammates for a row: all of them up to three; past three, the first two shown and the rest hidden.</summary>
+    /// <summary>
+    /// Teammates for a row: all of them up to three; past three, two shown and the rest hidden. Whoever dealt the most
+    /// (<see cref="RunEntry.Top"/>) is never hidden: if they'd be past the shown two, they take the second slot. They
+    /// are matched by position, since two players can be equal by value.
+    /// </summary>
     public static RowSlots Slots(RunEntry run)
     {
         var mates = run.Players.Skip(1).ToList();
         if (mates.Count <= TeammateSlots) return new RowSlots(mates, Array.Empty<RunPlayer>());
-        return new RowSlots(mates.Take(TeammateSlots - 1).ToList(), mates.Skip(TeammateSlots - 1).ToList());
+        var shown = Enumerable.Range(0, TeammateSlots - 1).ToList();
+        int top = run.Top is RunPlayer best ? mates.FindIndex(m => ReferenceEquals(m, best)) : -1;
+        if (top >= shown.Count) shown[^1] = top;
+        return new RowSlots(
+            shown.Select(i => mates[i]).ToList(),
+            Enumerable.Range(0, mates.Count).Where(i => !shown.Contains(i)).Select(i => mates[i]).ToList());
     }
 
     /// <summary>
-    /// Runs with no value for the chosen column (unreadable, floor unknown, ascension not saved, no top player in a solo
-    /// run) always come last. Most damage sorts by the top player's share of the team's damage.
+    /// Runs with no value for the chosen column (unreadable, floor unknown, ascension not saved) always come last.
     /// </summary>
     public static IReadOnlyList<RunEntry> Sort(IReadOnlyList<RunEntry> runs, HistorySort by, bool descending)
     {
@@ -104,7 +112,6 @@ public static class HistoryList
                 HistorySort.Floor => r.Floor > 0 ? r.Floor : null,
                 HistorySort.Ascension => r.Ascension,
                 HistorySort.TeamDamage => r.TeamDamage,
-                HistorySort.TopShare => r.Top is RunPlayer top && r.TeamDamage > 0 ? (double)top.Damage / r.TeamDamage : null,
                 _ => null,
             };
         }

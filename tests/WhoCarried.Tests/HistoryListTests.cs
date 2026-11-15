@@ -157,6 +157,51 @@ public static class HistoryListTests
         Check.Equal("Jo", slots.Shown[0].Name, "first teammate");
     }
 
+    [Test]
+    public static void TopDealerPastTheSlotsTakesTheLastOne()
+    {
+        var top = P("600", "Zed", 900);
+        var run = Run("x", 1, RunResult.Victory, P("1", "Me", 100), P("2", "A", 200), P("3", "B", 300), P("4", "C", 250), top, P("7", "D", 50));
+        var slots = HistoryList.Slots(run);
+        Check.Equal("A,Zed", string.Join(",", slots.Shown.Select(p => p.Name)), "first teammate, then the top dealer");
+        Check.Equal("B,C,D", string.Join(",", slots.Hidden.Select(p => p.Name)), "the rest, in order");
+    }
+
+    [Test]
+    public static void TopDealerAlreadyInASlotChangesNothing()
+    {
+        var run = Run("x", 1, RunResult.Victory, P("1", "Me", 100), P("2", "A", 900), P("3", "B", 300), P("4", "C", 250), P("5", "D", 50));
+        var slots = HistoryList.Slots(run);
+        Check.Equal("A,B", string.Join(",", slots.Shown.Select(p => p.Name)), "shown");
+        Check.Equal("C,D", string.Join(",", slots.Hidden.Select(p => p.Name)), "hidden");
+    }
+
+    [Test]
+    public static void YouOnTopChangesNothing()
+    {
+        var run = Run("x", 1, RunResult.Victory, P("1", "Me", 999), P("2", "A", 200), P("3", "B", 300), P("4", "C", 250), P("5", "D", 50));
+        Check.Equal("A,B", string.Join(",", HistoryList.Slots(run).Shown.Select(p => p.Name)), "shown");
+    }
+
+    [Test]
+    public static void NobodyDealtDamageChangesNothing()
+    {
+        var run = Run("x", 1, RunResult.Defeat, P("1", "Me", 0), P("2", "A", 0), P("3", "B", 0), P("4", "C", 0), P("5", "D", 0));
+        Check.Equal("A,B", string.Join(",", HistoryList.Slots(run).Shown.Select(p => p.Name)), "shown");
+    }
+
+    [Test]
+    public static void TopDealerIsMatchedByPositionNotValue()
+    {
+        // Two players equal by value; the later one is not the top (MaxBy keeps the first of a tie).
+        var run = Run("x", 1, RunResult.Victory, P("1", "Me", 100), P("2", "A", 200), P("9", "Twin", 900), P("4", "C", 250), P("9", "Twin", 900));
+        var slots = HistoryList.Slots(run);
+        Check.Equal(2, slots.Shown.Count, "shown");
+        Check.Equal(2, slots.Hidden.Count, "hidden");
+        Check.True(ReferenceEquals(slots.Shown[1], run.Players[2]), "the first twin is already in a slot and stays");
+        Check.True(ReferenceEquals(slots.Hidden[1], run.Players[4]), "the second twin stays hidden");
+    }
+
     private static RunEntry Dated(string folder, DateTime started, int floor = 10, int? asc = null, RunResult result = RunResult.Victory) =>
         new(folder, folder, started, started, result, new[] { Me }, floor, asc, 100, true, true, "", "", "", 0);
 
@@ -203,7 +248,7 @@ public static class HistoryListTests
     }
 
     [Test]
-    public static void SortByTeamDamageAndTopShare()
+    public static void SortByTeamDamage()
     {
         var day = new DateTime(2026, 6, 1);
         RunEntry Team(string name, int days, params RunPlayer[] players) =>
@@ -217,8 +262,6 @@ public static class HistoryListTests
         };
         Check.Equal("solo,big,carried,none", Names(HistoryList.Sort(runs, HistorySort.TeamDamage, true)), "team high first");
         Check.Equal("none,carried,big,solo", Names(HistoryList.Sort(runs, HistorySort.TeamDamage, false)), "team low first");
-        Check.Equal("carried,big,none,solo", Names(HistoryList.Sort(runs, HistorySort.TopShare, true)), "share high first, solo last");
-        Check.Equal("big,carried,none,solo", Names(HistoryList.Sort(runs, HistorySort.TopShare, false)), "share low first, solo last");
     }
 
     [Test]

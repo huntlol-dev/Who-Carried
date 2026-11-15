@@ -39,7 +39,7 @@ Put `steam` in the flag instead and it also presses Export and screenshots the r
    `ModUploader.exe upload -w ..\WhoCarried --dry-run`
    It reads the live item and prints what would happen to each gallery image, without changing
    anything. For a release that doesn't touch the gallery it should say
-   `8 unchanged image(s) left as they are, 0 to replace`. Then upload for real by dropping `--dry-run`.
+   `9 unchanged image(s) left as they are, 0 to replace`. Then upload for real by dropping `--dry-run`.
    (Steam must be running and signed in; the item ID comes from `mod_id.txt`.)
 5. Check the live page: file size, visibility, the gallery's image count and the change note. Check
    the gallery again the next day.
