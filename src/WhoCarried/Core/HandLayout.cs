@@ -19,7 +19,7 @@ public static class HandLayout
     public const float EmsAcross = 18.25f;
 
     /// <summary>The rank gem overhangs the top-left corner: its offset from the corner and its size, in em.</summary>
-    public const float GemLeft = -1.1f, GemTop = -1.25f, GemSize = 4.6f;
+    public const float GemLeft = -1.4f, GemTop = -1.75f, GemSize = 4.6f;
 
     /// <summary>A hovered card rises this far and grows by this factor round its middle.</summary>
     public const float HoverRise = 8f, HoverGrow = 1.03f;

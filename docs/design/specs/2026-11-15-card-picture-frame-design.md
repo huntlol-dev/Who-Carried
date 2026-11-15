@@ -25,6 +25,9 @@ Chosen by the owner from mockups drawn over a screenshot of a real 3-player run:
   picture is only 132×195 px, so at 0.8 it was blown up about 2.6× on a 1440p screen and looked pixelated; at 0.575
   it is about 2.2×. Further out, the stretched edges smear visibly. Sharper art would need a bigger source, which the
   game has only for its base characters (epoch portraits, win pictures); not pursued.
+- **Rank gem clears the picture's corner.** Its tip landed on the box's rounded top-left corner and hid it, which
+  read as a near-miss; it moved 0.3 em left and 0.5 em up. The hand drops a little to keep the higher gem off the
+  tabs (about 12 design px for one or two players), checked in the solo and 2-player previews.
 
 Not changed: banner, gem, the number and its lines, badges, and which band of the portrait shows.
 

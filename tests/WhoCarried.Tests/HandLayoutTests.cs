@@ -17,9 +17,10 @@ public static class HandLayoutTests
     public static void ReachMatchesWhereTheCardsWereMeasuredOnScreen()
     {
         // Preview at 2560x1440 (1.6 screen pixels per design pixel), four players, cards at rest: the third card's
-        // gem topped out at about 200 screen pixels, just under the line below the tabs (124 design = 198 screen).
+        // gem topped out at about 200 screen pixels, just under the line below the tabs (124 design = 198 screen): 127.4
+        // design. The gem was raised 0.5 em on 2026-11-15 to clear the picture's corner, which puts it at 119.2.
         (float w, HandLayout.Slot[] slots) = HandLayout.Layout(4, 1200, HandLayout.PreferredTop);
-        Check.Near(127.4, HandLayout.Reach(w, slots[2], hovered: false), "third card's gem", tolerance: 0.5);
+        Check.Near(119.2, HandLayout.Reach(w, slots[2], hovered: false), "third card's gem", tolerance: 0.5);
     }
 
     [Test]
@@ -56,9 +57,10 @@ public static class HandLayoutTests
     [Test]
     public static void OneAndTwoPlayerHandsBarelyMove()
     {
-        // Their cards sit low already; the 2-player hand's badges end just above the note under the hand.
-        Check.True(HandLayout.TopClearOfTabs(1, 1200) - HandLayout.PreferredTop < 3, "1 player");
-        Check.True(HandLayout.TopClearOfTabs(2, 1200) - HandLayout.PreferredTop < 3, "2 players");
+        // Their cards sit low already. Since the gem was raised clear of the picture's corner (2026-11-15) both hands drop
+        // about 12; the previews showed the solo badges clear of the climb and the 2-player badges clear of the note.
+        Check.True(HandLayout.TopClearOfTabs(1, 1200) - HandLayout.PreferredTop < 13, "1 player");
+        Check.True(HandLayout.TopClearOfTabs(2, 1200) - HandLayout.PreferredTop < 13, "2 players");
     }
 
     [Test]
