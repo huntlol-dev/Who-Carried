@@ -23,10 +23,12 @@ public static class Protection
     /// when any is ×0, evenly between the ×0 ones. Share i goes with multiplier i. All zero when
     /// <paramref name="without"/> is unknown.
     /// </summary>
-    public static int[] Shares(decimal amount, decimal? without, IReadOnlyList<decimal> multipliers, int block, int hpCap)
+    /// <param name="whatIfBlock">Block the unprotected hit would have met, if less than <paramref name="block"/>.</param>
+    public static int[] Shares(decimal amount, decimal? without, IReadOnlyList<decimal> multipliers, int block, int hpCap,
+                               int? whatIfBlock = null)
     {
         if (without is not decimal full || full <= amount) return new int[multipliers.Count];
-        int kept = DebuffBonus.HpDifference(full, amount, block, hpCap);
+        int kept = DebuffBonus.HpDifference(full, amount, block, hpCap, whatIfBlock);
         bool anyZero = multipliers.Any(m => m <= 0m);
         List<decimal> weights = multipliers
             .Select(m => anyZero ? (m <= 0m ? 1m : 0m) : m > 0m && m < 1m ? (decimal)-Math.Log((double)m) : 0m)

@@ -35,6 +35,23 @@ internal sealed class Fight
     /// <summary>Each target's next hit as the game's damage calculation worked it out (<see cref="DebuffBonusTracker"/>).</summary>
     public Dictionary<Creature, DebuffBonusTracker.Calc> Calcs { get; } = new(ReferenceEqualityComparer.Instance);
 
+    /// <summary>Each player's block had enemy hits come without Weak-style debuffs (<see cref="WhatIfBlock{TKey}"/>).</summary>
+    public WhatIfBlock<Creature> BlockWithoutWeak { get; } = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Each player's block had enemy hits come with their Strength back.</summary>
+    public WhatIfBlock<Creature> BlockWithStrength { get; } = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Each player's block had enemy hits come without teammates' protective buffs.</summary>
+    public WhatIfBlock<Creature> BlockUnprotected { get; } = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>The player gained block: none of the what-ifs carries over (<see cref="WhatIfBlock{TKey}.Forget"/>).</summary>
+    public void BlockGained(Creature creature)
+    {
+        BlockWithoutWeak.Forget(creature);
+        BlockWithStrength.Forget(creature);
+        BlockUnprotected.Forget(creature);
+    }
+
     /// <summary>What mods' armour layers ate on each creature's current hit (<see cref="AbsorbLayers"/>).</summary>
     public AbsorbLedger Absorbed { get; } = new();
 

@@ -10,9 +10,12 @@ public static class DebuffBonus
     public static int HpLoss(decimal amount, int block, int hpCap) =>
         hpCap <= 0 ? 0 : Math.Min((int)Math.Max(amount - block, 0m), hpCap);
 
-    /// <summary>How much more HP the bigger of two versions of a hit removes (same block, same HP).</summary>
-    public static int HpDifference(decimal more, decimal less, int block, int hpCap) =>
-        Math.Max(0, HpLoss(more, block, hpCap) - HpLoss(less, block, hpCap));
+    /// <summary>
+    /// How much more HP the bigger of two versions of a hit removes (same HP). The bigger one meets
+    /// <paramref name="whatIfBlock"/> when earlier bigger hits would have used some block up (<see cref="WhatIfBlock{TKey}"/>).
+    /// </summary>
+    public static int HpDifference(decimal more, decimal less, int block, int hpCap, int? whatIfBlock = null) =>
+        Math.Max(0, HpLoss(more, whatIfBlock ?? block, hpCap) - HpLoss(less, block, hpCap));
 
     /// <summary>
     /// Extra HP a hit removed because of one debuff multiplier: HP it actually removed minus HP it would have removed
@@ -61,16 +64,25 @@ public static class DebuffBonus
     /// between them by how much each shrank the hit, like <see cref="Bonuses"/>. Share i goes with multiplier i;
     /// multipliers outside (0, 1) get nothing.
     /// </summary>
-    public static int[] PreventedShares(decimal modifiedAmount, IReadOnlyList<decimal> multipliers, int block, int hpCap)
+    /// <param name="whatIfBlock">Block the unreduced hit would have met, if less than <paramref name="block"/>.</param>
+    public static int[] PreventedShares(decimal modifiedAmount, IReadOnlyList<decimal> multipliers, int block, int hpCap,
+                                        int? whatIfBlock = null)
     {
         var none = new int[multipliers.Count];
         if (modifiedAmount <= 0m) return none;
+        decimal without = Unreduced(modifiedAmount, multipliers);
+        if (without <= modifiedAmount) return none;
+        int kept = HpDifference(without, modifiedAmount, block, hpCap, whatIfBlock);
+        return SplitIndexed(kept, multipliers.Select(m => m > 0m && m < 1m ? (decimal)-Math.Log((double)m) : 0m).ToList());
+    }
+
+    /// <summary>The hit without its damage-reducing multipliers (those in (0, 1)); the same hit if there are none.</summary>
+    public static decimal Unreduced(decimal modifiedAmount, IReadOnlyList<decimal> multipliers)
+    {
         decimal product = 1m;
         foreach (decimal m in multipliers)
             if (m > 0m && m < 1m) product *= m;
-        if (product >= 1m) return none;
-        int kept = HpDifference(modifiedAmount / product, modifiedAmount, block, hpCap);
-        return SplitIndexed(kept, multipliers.Select(m => m > 0m && m < 1m ? (decimal)-Math.Log((double)m) : 0m).ToList());
+        return modifiedAmount / product;
     }
 
     /// <summary>
@@ -86,11 +98,14 @@ public static class DebuffBonus
     /// </param>
     /// <param name="block">The target's block before the hit.</param>
     /// <param name="hpCap">The target's current HP.</param>
-    public static int StrengthPrevented(decimal amount, decimal strength, decimal multiplier, decimal? restored, int block, int hpCap)
-    {
-        decimal without = amount > 0m ? amount + strength * multiplier : restored ?? 0m;
-        return HpDifference(without, amount, block, hpCap);
-    }
+    /// <param name="whatIfBlock">Block the hit with its Strength back would have met, if less than <paramref name="block"/>.</param>
+    public static int StrengthPrevented(decimal amount, decimal strength, decimal multiplier, decimal? restored, int block, int hpCap,
+                                        int? whatIfBlock = null) =>
+        HpDifference(StrengthBack(amount, strength, multiplier, restored), amount, block, hpCap, whatIfBlock);
+
+    /// <summary>The hit with the Strength given back; for a hit floored at zero, <paramref name="restored"/> (0 if unknown).</summary>
+    public static decimal StrengthBack(decimal amount, decimal strength, decimal multiplier, decimal? restored) =>
+        amount > 0m ? amount + strength * multiplier : restored ?? 0m;
 
     /// <summary>
     /// Shares <paramref name="amount"/> between players by weight (stacks each applied). Whole numbers that add up to

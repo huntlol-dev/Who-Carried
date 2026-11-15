@@ -8,6 +8,10 @@
 
 - **Run history's list is tidier.** Everyone who played has the same size portrait in an evenly spaced slot, with yours first, marked "You". A crown marks whoever dealt the most damage; hover them for their share. The numbers line up, and the headings you can sort by have a clearer arrow. In a lobby of more than four, the top damage dealer is always shown.
 
+### Fixed
+
+- **Damage kept off by debuffs was too low on multi-hit attacks.** When Weak, Strength loss (Dying Star, Piercing Wail) or a teammate's protection shrank an enemy's hits, each hit was checked against all of the player's block. The full-size hits would have used that block up, so the later ones would have hurt: two hits of 7 taken to 0 into 10 block now count 4 kept off, not 0.
+
 ### Removed
 
 - The "Most damage" column, and sorting the list by it. The crown and the side panel show the same thing.
