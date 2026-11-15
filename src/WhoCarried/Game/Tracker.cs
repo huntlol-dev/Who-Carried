@@ -273,13 +273,11 @@ internal static class Tracker
         // Weak-style debuffs on the attacker: what they kept off together, shared by how much each shrank the hit.
         IReadOnlyList<DebuffBonusTracker.Amplifier> reducers = DebuffBonusTracker.Reducers(dealer, target, amount, props, cardSource);
         List<decimal> reductions = reducers.Select(r => r.Multiplier).ToList();
-        int unweakened = Fight.Now.BlockWithoutWeak.Left(blocker, block);
-        int[] kept = DebuffBonus.PreventedShares(amount, reductions, block, hp, unweakened);
-        if (reducers.Count > 0) Fight.Now.BlockWithoutWeak.Hit(blocker, block, amount, DebuffBonus.Unreduced(amount, reductions));
+        Kept weakKept = Fight.Now.KeptOff.Weak(blocker, block, hp, amount, reductions);
         for (int i = 0; i < reducers.Count; i++)
         {
             DebuffBonusTracker.Amplifier weak = reducers[i];
-            int prevented = kept[i];
+            int prevented = weakKept.Shares[i];
             if (prevented <= 0) continue;
             foreach ((PowerModel power, ulong player, int share) in PartShares(weak, prevented))
             {
@@ -287,7 +285,7 @@ internal static class Tracker
                 SourceRef debuff = DebuffRef(power);
                 _stats.RecordDebuffPrevented(player, debuff, share);
                 _log?.Write($"{Where} {NameOf(player)} prevented {share} via {debuff.Id} ({debuff.Label}) | " +
-                            $"{Describe(dealer)} hit {NameOf(victim)} for {amount} (x{weak.Multiplier}, block {BlockNote(block, unweakened)})");
+                            $"{Describe(dealer)} hit {NameOf(victim)} for {amount} (x{weak.Multiplier}, block {BlockNote(block, weakKept.WhatIfBlock)})");
             }
         }
 
@@ -323,8 +321,7 @@ internal static class Tracker
         if (without == null)
             _log?.Write($"{Where} protection not counted | {Describe(dealer)} hit {NameOf(victim)} for {amount}: " +
                         $"{string.Join(", ", protectors.Select(p => p.Power.Id.Entry))} took it to nothing, and where it started wasn't seen");
-        int[] shares = Protection.Shares(amount, without, multipliers, block, hp, Fight.Now.BlockUnprotected.Left(blocker, block));
-        Fight.Now.BlockUnprotected.Hit(blocker, block, amount, Math.Max(amount, without ?? amount));
+        int[] shares = Fight.Now.KeptOff.Protection(blocker, block, hp, amount, multipliers, without).Shares;
         for (int i = 0; i < protectors.Count; i++)
             Support(protectors[i].Giver, victim, SupportKind.Protection, shares[i], protectors[i].Power.Id.Entry);
     }
@@ -357,24 +354,22 @@ internal static class Tracker
         decimal? restored = amount <= 0m && baseDamage is decimal start
             ? DebuffBonusTracker.Recalculate(_run, target, dealer, start + removed, props, cardSource)
             : null;
-        int strong = Fight.Now.BlockWithStrength.Left(blocker, block);
-        int prevented = DebuffBonus.StrengthPrevented(amount, removed, multiplier, restored, block, hp, strong);
-        Fight.Now.BlockWithStrength.Hit(blocker, block, amount, Math.Max(amount, DebuffBonus.StrengthBack(amount, removed, multiplier, restored)));
-        int[] shares = DebuffBonusTracker.ShareStrengthLoss(dealer, prevented, parts.Select(p => ((p.Player, p.Debuff.Id), p.Strength)).ToList());
+        Kept strong = Fight.Now.KeptOff.Strength(blocker, block, hp, amount, removed, multiplier, restored);
+        int[] shares = DebuffBonusTracker.ShareStrengthLoss(dealer, strong.Total, parts.Select(p => ((p.Player, p.Debuff.Id), p.Strength)).ToList());
         string without = restored is decimal full ? $", {full} without it" : "";
         for (int i = 0; i < parts.Count; i++)
         {
             if (shares[i] <= 0) continue;
             _stats.RecordDebuffPrevented(parts[i].Player, parts[i].Debuff, shares[i]);
             _log?.Write($"{Where} {NameOf(parts[i].Player)} prevented {shares[i]} via {parts[i].Debuff.Id} ({parts[i].Debuff.Label}) | " +
-                        $"{Describe(dealer)} hit {NameOf(victim)} for {amount}, {removed} Strength removed{without} (x{multiplier}, block {BlockNote(block, strong)})");
+                        $"{Describe(dealer)} hit {NameOf(victim)} for {amount}, {removed} Strength removed{without} (x{multiplier}, block {BlockNote(block, strong.WhatIfBlock)})");
         }
     }
 
     /// <summary>Just before a creature gains block: count what a Frail-style debuff on a player took off it.</summary>
     public static void OnBeforeBlock(Creature creature, decimal amount, ValueProp props, CardModel? cardSource)
     {
-        Fight.Now.BlockGained(creature);
+        Fight.Now.KeptOff.BlockGained(creature);
         if (amount <= 0m || FactsExtractor.PlayerIdOf(creature) is not ulong player) return;
         IReadOnlyList<DebuffBonusTracker.Amplifier> reducers = DebuffBonusTracker.BlockReducers(creature, amount, props, cardSource);
         if (reducers.Count == 0) return;
