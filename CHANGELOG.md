@@ -7,7 +7,7 @@
 ### Changed
 
 - **Run history's list is tidier.** Everyone who played has the same size portrait in an evenly spaced slot, with yours first, marked "You". A crown marks whoever dealt the most damage; hover them for their share. The numbers line up, and the headings you can sort by have a clearer arrow. In a lobby of more than four, the top damage dealer is always shown.
-- **Scoreboard cards take the shape of the game's cards, in neon.** The character picture now runs up behind the game's card ribbon, which closes its top, and its glowing outline in the player's colour has cut corners at the bottom, like the game's own cards. The stats box and the award tab get the same cut corners, and the name sits centred on the ribbon. The coloured bars beside some portraits are gone (the picture's edges stretch to fill its box), and the portrait is zoomed out a little so it looks less pixelated. Award cards and the exported and copied pictures get the same look.
+- **Scoreboard cards take the shape of the game's cards, in neon.** The character picture now runs up behind the game's card ribbon, which closes its top, and its glowing outline in the player's colour has cut corners at the bottom, like the game's own cards. The stats box and the award tab get the same cut corners, and the name sits centred on the ribbon. The rank gem sits a little higher, so it no longer covers the picture's corner. The coloured bars beside some portraits are gone (the picture's edges stretch to fill its box), and the portrait is zoomed out a little so it looks less pixelated. Award cards and the exported and copied pictures get the same look.
 - A card's "0 Block" is greyed out, so the numbers that happened stand out.
 
 ### Fixed
