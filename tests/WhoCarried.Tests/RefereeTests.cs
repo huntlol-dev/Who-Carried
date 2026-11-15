@@ -183,4 +183,16 @@ public static class RefereeTests
             throw new CheckFailed($"seed {seed}: {shown.Kind}, player {small.Players[shown.Player].Name}: mod {shown.Mod}, truth {shown.Truth}\n{small.Describe()}");
         }
     }
+
+    [Test]
+    public static void ReportListsMismatchesUnderWhatTriggersThem()
+    {
+        var text = new StringWriter();
+        Report.Run(text, fights: 2000);
+        string report = text.ToString();
+        Check.True(report.Contains("A what-if death"), "the HP cap heading");
+        Check.True(report.Contains("All three together"), "the joint heading");
+        Check.True(report.Contains("seed "), "a seed for each example");
+        Check.True(report.Contains("Not covered:"), "what the referee can't see");
+    }
 }
