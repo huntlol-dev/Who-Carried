@@ -7,6 +7,8 @@
 ### Changed
 
 - **Run history's list is tidier.** Everyone who played has the same size portrait in an evenly spaced slot, with yours first, marked "You". A crown marks whoever dealt the most damage; hover them for their share. The numbers line up, and the headings you can sort by have a clearer arrow. In a lobby of more than four, the top damage dealer is always shown.
+- **Scoreboard cards have a framed picture.** The character picture is now a whole rounded box with an outline in the player's colour, sitting under the name ribbon instead of behind it, and lined up with the stats box below. The name is centred on its ribbon, and the portrait is zoomed out a little so it looks less pixelated. The coloured bars beside some portraits are gone: the picture's edges now stretch to fill the box. Award cards get the same frame.
+- A card's "0 Block" is greyed out, so the numbers that happened stand out.
 
 ### Fixed
 

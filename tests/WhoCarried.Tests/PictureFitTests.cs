@@ -47,6 +47,48 @@ public static class PictureFitTests
     }
 
     [Test]
+    public static void SpreadFillsTheStripsByStretchingTheEdges()
+    {
+        Placement part = Place(BoxW, BoxH, PicW, PicH, zoom: 0.8f)!.Value;
+        IReadOnlyList<Placement> pieces = Spread(part, BoxW);
+        Check.True(pieces.Count > 3, "edge slices either side of a middle piece");
+        Check.True(Math.Abs(pieces[0].Dest.X) < 0.01f, "starts at the window's left edge");
+        Rect last = pieces[^1].Dest;
+        Check.True(Math.Abs(last.X + last.W - BoxW) < 0.01f, "ends at its right edge");
+        for (int i = 1; i < pieces.Count; i++)
+        {
+            Rect a = pieces[i - 1].Dest, b = pieces[i].Dest, sa = pieces[i - 1].Source, sb = pieces[i].Source;
+            Check.True(Math.Abs(a.X + a.W - b.X) < 0.01f, $"no gap in the window before piece {i}");
+            Check.True(Math.Abs(sa.X + sa.W - sb.X) < 0.01f, $"no gap in the picture before piece {i}");
+        }
+        Check.True(Math.Abs(pieces[0].Source.X - part.Source.X) < 0.01f, "shows the same part of the picture: left");
+        Rect lastSource = pieces[^1].Source;
+        Check.True(Math.Abs(lastSource.X + lastSource.W - (part.Source.X + part.Source.W)) < 0.01f, "and right");
+
+        // The middle piece is drawn exactly where the plain placement had it, at the same scale.
+        Placement middle = pieces[pieces.Count / 2];
+        float scale = part.Dest.W / part.Source.W;
+        Check.True(Math.Abs(middle.Dest.W / middle.Source.W - scale) < 0.001f, "middle isn't stretched");
+        Check.True(Math.Abs((middle.Dest.X - part.Dest.X) / scale - (middle.Source.X - part.Source.X)) < 0.01f, "middle hasn't moved");
+
+        // Stretch grows towards the edge, so there's no visible step.
+        float Stretch(Placement p) => p.Dest.W / p.Source.W;
+        Check.True(Stretch(pieces[0]) > Stretch(pieces[1]) && Stretch(pieces[1]) > scale, "outermost slice is stretched most");
+        Check.True(Stretch(pieces[0]) < scale * 2, "but never doubled");
+        Check.True(pieces.All(p => p.Dest.Y == part.Dest.Y && p.Dest.H == part.Dest.H && p.Source.Y == part.Source.Y && p.Source.H == part.Source.H),
+            "top and bottom untouched");
+    }
+
+    [Test]
+    public static void SpreadLeavesAFilledWindowAlone()
+    {
+        Placement cover = Place(BoxW, BoxH, PicW, PicH, zoom: 1)!.Value;
+        IReadOnlyList<Placement> pieces = Spread(cover, BoxW);
+        Check.Equal(1, pieces.Count, "one piece");
+        Check.Equal(cover, pieces[0], "unchanged");
+    }
+
+    [Test]
     public static void NothingToPlaceGivesNull()
     {
         Check.True(Place(0, 180, PicW, PicH) == null, "no box");

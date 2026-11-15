@@ -111,6 +111,7 @@ internal static class ScoreboardTab
         private readonly LiveNumber _number;
         private readonly Label _share, _block, _bonusValue, _bonusText;
         private readonly Control _shareChip, _bonusLine;
+        private readonly TextureRect _blockIcon;
         private readonly bool _solo;
 
         /// <param name="foilAt">Holds the leader's foil still (the saved image); -1 animates it.</param>
@@ -137,9 +138,9 @@ internal static class ScoreboardTab
 
             HBoxContainer chips = k.Row(em * 0.45f);
             chips.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
-            (_shareChip, _share) = Chip(GameArt.Get(GameArt.Swords), RecapTheme.Gold, "");
+            (_shareChip, _share, _) = Chip(GameArt.Get(GameArt.Swords), RecapTheme.Gold, "");
             chips.AddChild(_shareChip);
-            (Control blockChip, _block) = Chip(GameArt.Get(GameArt.Block), RecapTheme.Green, "");
+            (Control blockChip, _block, _blockIcon) = Chip(GameArt.Get(GameArt.Block), RecapTheme.Green, "");
             chips.AddChild(blockChip);
             body.AddChild(Pad(chips, em * 0.7f));
 
@@ -180,6 +181,10 @@ internal static class ScoreboardTab
             _share.Text = row.Share is double s ? $"{Math.Round(s * 100):0}%" : "";
             _shareChip.Visible = n > 1;
             _block.Text = Loc.Text("WHO_CARRIED.stat.block_amount", Kit.Num(row.BlockRemoved), GameText.Block);
+            // No block knocked off: greyed, so the eye goes to the numbers that happened. It keeps its place.
+            bool none = row.BlockRemoved == 0;
+            _block.AddThemeColorOverride("font_color", none ? RecapTheme.Faint : RecapTheme.Green);
+            _blockIcon.Modulate = none ? new Color(0.6f, 0.6f, 0.6f, 0.55f) : Colors.White;
             if (_solo)
             {
                 Award? hitter = view.Awards.FirstOrDefault(a => a.Title == AwardBuilder.HeavyHitter);
@@ -230,7 +235,7 @@ internal static class ScoreboardTab
             tween.TweenProperty(root, "modulate", Colors.White, 0.25).SetDelay(delay).SetTrans(Tween.TransitionType.Linear);
         }
 
-        private (Control Chip, Label Value) Chip(Texture2D? icon, Color tone, string suffix)
+        private (Control Chip, Label Value, TextureRect Icon) Chip(Texture2D? icon, Color tone, string suffix)
         {
             float em = Face.Em;
             var chip = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -241,12 +246,13 @@ internal static class ScoreboardTab
             box.ContentMarginBottom = _k.U(em * 0.1f);
             chip.AddThemeStyleboxOverride("panel", box);
             HBoxContainer row = _k.Row(em * 0.3f);
-            row.AddChild(Kit.Center(_k.Pic(icon, em * 1.25f, em * 1.25f)));
+            TextureRect picture = _k.Pic(icon, em * 1.25f, em * 1.25f);
+            row.AddChild(Kit.Center(picture));
             Label value = _k.Text("", em * 0.9f, tone, true);
             row.AddChild(Kit.Center(value));
             if (suffix.Length > 0) row.AddChild(Kit.Center(_k.Text(suffix, em * 0.9f, RecapTheme.Text, true)));
             chip.AddChild(row);
-            return (chip, value);
+            return (chip, value, picture);
         }
 
         private Control Pad(Control child, float top)

@@ -25,7 +25,13 @@ internal sealed class CardFace
     public const float Aspect = HandLayout.Aspect;
 
     /// <summary>How far the portrait is zoomed: 1 fills the picture window (cropping), 0 shows all of it.</summary>
-    public const float PortraitZoom = 0.8f;
+    public const float PortraitZoom = 0.575f;
+
+    /// <summary>The picture window, as shares of the card's width (X, W) and height (Y, H): below the banner, above the text box.</summary>
+    private const float PicX = 0.09f, PicY = 0.109f, PicW = 0.81f, PicH = 0.414f;
+
+    /// <summary>Where the plaque and the corner count hang from: just above the picture's lower edge.</summary>
+    private const float PicHook = PicY + PicH - 0.025f;
 
     /// <summary>The corner count's padding, in ems (its border is drawn inside it).</summary>
     private const float TallyPadX = 0.32f, TallyPadY = 0.18f;
@@ -59,20 +65,18 @@ internal sealed class CardFace
         Root.AddChild(Shadow(spec.Glow));
         _glow = spec.Glow ? _glowPanel : null;
 
-        // The picture window.
-        float px = _w * 0.09f, py = _h * 0.06f, pw = _w * 0.82f, ph = _h * 0.43f;
+        // The picture window: a whole rounded box under the banner, as wide as the frame's text box below it.
+        float px = _w * PicX, py = _h * PicY, pw = _w * PicW, ph = _h * PicH, round = _em * 0.6f;
         if (spec.Art != null)
         {
-            Root.AddChild(k.At(k.Glow(c.Lerp(Colors.White, 0.1f), c.Lerp(new Color("0b0f16"), 0.65f), pw, ph), px, py));
+            Root.AddChild(k.At(k.Rounded(k.Glow(c.Lerp(Colors.White, 0.1f), c.Lerp(new Color("0b0f16"), 0.65f), pw, ph), round), px, py));
             float icon = pw * 0.46f;
             Root.AddChild(k.At(k.Pic(spec.Art, icon, icon), px + (pw - icon) / 2, py + (ph - icon) / 2 + ph * 0.04f));
         }
         else
         {
-            // Zoomed out partway, so more of the portrait shows; the strips beside it take the portrait's own edge colours.
-            Color strip = c.Darkened(0.6f);
-            Root.AddChild(k.At(k.Cover(spec.Portrait, pw, ph, 0.18f, PortraitZoom,
-                picture => GameArt.EdgeColours(picture) ?? (strip, strip)), px, py));
+            // Zoomed out partway, so more of the portrait shows; its outer parts stretch to fill the window's width.
+            Root.AddChild(k.At(k.Rounded(k.Cover(spec.Portrait, pw, ph, 0.18f, PortraitZoom), round), px, py));
         }
 
         Texture2D? frame = GameArt.Get(GameArt.Frame);
@@ -92,12 +96,20 @@ internal sealed class CardFace
             Root.AddChild(plain);
         }
 
+        // The picture's outline, in the card's colour like the text box's.
+        var outline = new Panel { MouseFilter = Control.MouseFilterEnum.Ignore };
+        StyleBoxFlat line = RecapTheme.Box(RecapTheme.Clear, k.U(round), c, k.U(Math.Max(1.2f, _em * 0.08f)));
+        line.ShadowColor = new Color(c, 0.3f);
+        line.ShadowSize = k.F(_em * 0.2f);
+        outline.AddThemeStyleboxOverride("panel", line);
+        Root.AddChild(k.At(outline, px, py, pw, ph));
+
         // The banner overhangs both sides, like the game's ancient cards.
         float bx = -_w * 0.07f, by = _h * 0.02f, bw = _w * 1.14f, bh = _em * 3.25f;
         Root.AddChild(k.At(k.Dyed(GameArt.Get(GameArt.Banner), bw, bh, c), bx, by));
         _banner = k.Strong(spec.Banner, _em * 1.55f);
         _banner.HorizontalAlignment = HorizontalAlignment.Center;
-        Root.AddChild(k.At(_banner, bx, by + _em * 0.45f, bw, -1));
+        Root.AddChild(k.At(_banner, bx, by + _em * 0.2f, bw, -1));
         FitBanner();
 
         // The type plaque sits on the picture's lower edge.
@@ -233,7 +245,7 @@ internal sealed class CardFace
         // Centred by hand: a container only learns its size after layout, too late for the first frame.
         float width = Kit.Measure(_plaqueText) + 2 * _k.U(_em * 0.9f) + 2 * _k.U(Math.Max(1.2f, _em * 0.12f));
         _plaque.Size = Vector2.Zero;
-        _plaque.Position = new Vector2((_k.U(_w) - width) / 2, _k.U(_h * 0.465f) - _k.U(_em * 0.2f));
+        _plaque.Position = new Vector2((_k.U(_w) - width) / 2, _k.U(_h * PicHook) - _k.U(_em * 0.2f));
     }
 
     /// <summary>The count in the picture's lower-left corner, with its icon; "" hides it.</summary>
@@ -245,9 +257,9 @@ internal sealed class CardFace
         _tally.Visible = text.Length > 0;
         // Placed by hand, like the plaque. The icon is its tallest part, so its height is known before layout.
         float height = _k.U(_em) + 2 * _k.U(_em * TallyPadY);
-        float bottom = _k.U(_h * 0.465f) - _k.U(_em * 0.45f);
+        float bottom = _k.U(_h * PicHook) - _k.U(_em * 0.45f);
         _tally.Size = Vector2.Zero;
-        _tally.Position = new Vector2(_k.U(_w * 0.09f + _em * 0.45f), bottom - height);
+        _tally.Position = new Vector2(_k.U(_w * PicX + _em * 0.45f), bottom - height);
     }
 
     public void SetBadges(IReadOnlyList<BadgeInfo> badges)

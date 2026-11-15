@@ -233,10 +233,9 @@ internal sealed class Kit
     /// <summary>
     /// A texture cropped to cover a box, like CSS object-fit: cover; <paramref name="focusY"/> picks the band kept.
     /// <paramref name="zoom"/> below 1 shows more of the picture (0: all of it, like contain); the strips that leaves
-    /// either side are filled with the colours <paramref name="sides"/> gives for the picture.
+    /// either side are filled by stretching the picture's outer parts (<see cref="PictureFit.Spread"/>).
     /// </summary>
-    public Control Cover(Texture2D? texture, float width, float height, float focusY = 0.5f, float zoom = 1,
-                         Func<Texture2D, (Color Left, Color Right)>? sides = null)
+    public Control Cover(Texture2D? texture, float width, float height, float focusY = 0.5f, float zoom = 1)
     {
         Control box = Box(width, height);
         texture = Alive(texture);
@@ -250,19 +249,43 @@ internal sealed class Kit
             if (Alive(keep.Texture) is not Texture2D picture) return;
             Vector2 size = box.Size, source = picture.GetSize();
             if (PictureFit.Place(size.X, size.Y, source.X, source.Y, zoom, focusY) is not PictureFit.Placement place) return;
-            if (sides != null && place.Dest.W < size.X - 0.5f)
-            {
-                (Color left, Color right) = sides(picture);
-                box.DrawRect(new Rect2(0, 0, size.X / 2, size.Y), left);
-                box.DrawRect(new Rect2(size.X / 2, 0, size.X - size.X / 2, size.Y), right);
-            }
-            box.DrawTextureRectRegion(picture, ToRect(place.Dest), ToRect(place.Source));
+            foreach (PictureFit.Placement piece in PictureFit.Spread(place, size.X))
+                box.DrawTextureRectRegion(picture, ToRect(piece.Dest), ToRect(piece.Source));
         };
         box.Resized += box.QueueRedraw;
         return box;
     }
 
     private static Rect2 ToRect(PictureFit.Rect r) => new(r.X, r.Y, r.W, r.H);
+
+    private static Shader? _roundShader;
+
+    /// <summary>Rounds off the corners of whatever a control draws itself (not its children); returns the control.</summary>
+    /// <param name="radius">Design pixels.</param>
+    public T Rounded<T>(T control, float radius) where T : Control
+    {
+        _roundShader ??= new Shader
+        {
+            Code = """
+                shader_type canvas_item;
+                uniform vec2 size = vec2(1.0);
+                uniform float radius = 0.0;
+                varying vec2 at;
+                void vertex() { at = VERTEX; }
+                void fragment() {
+                    vec2 d = abs(at - size * 0.5) - (size * 0.5 - vec2(radius));
+                    float outside = length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0) - radius;
+                    COLOR.a *= clamp(0.5 - outside, 0.0, 1.0);
+                }
+                """,
+        };
+        var material = new ShaderMaterial { Shader = _roundShader };
+        material.SetShaderParameter("radius", U(radius));
+        material.SetShaderParameter("size", control.Size);
+        control.Resized += () => material.SetShaderParameter("size", control.Size);
+        control.Material = material;
+        return control;
+    }
 
     /// <summary>A soft radial glow of a colour: behind award icons, the table's spotlight.</summary>
     public TextureRect Glow(Color inner, Color outer, float width, float height, Vector2? center = null)
