@@ -15,7 +15,8 @@ internal sealed record CardSpec(float Width, Color Color, string Banner, Texture
                                 bool Foil = false, bool Glow = false, IReadOnlyList<BadgeInfo>? Badges = null, float FoilAt = -1);
 
 /// <summary>
-/// A player (or an award) as one of the game's cards: portrait, the ancient frame and banner tinted in their colour,
+/// A player (or an award) as one of the game's cards, drawn in neon lines of their colour with the game card's cut
+/// corners: portrait under the game's card ribbon,
 /// the energy gem with their rank, a type plaque, a text box the caller fills, and their game badges along the bottom
 /// edge. The leader's card is foil. Parts that change live (rank, plaque, badges) have setters.
 /// </summary>
@@ -27,8 +28,26 @@ internal sealed class CardFace
     /// <summary>How far the portrait is zoomed: 1 fills the picture window (cropping), 0 shows all of it.</summary>
     public const float PortraitZoom = 0.575f;
 
-    /// <summary>The picture window, as shares of the card's width (X, W) and height (Y, H): below the banner, above the text box.</summary>
-    private const float PicX = 0.09f, PicY = 0.109f, PicW = 0.81f, PicH = 0.414f;
+    /// <summary>
+    /// The picture window, as shares of the card's width (X, W) and height (Y, H): from behind the banner's band down to
+    /// just above the text box. The same width as the text box.
+    /// </summary>
+    private const float PicX = 0.09f, PicY = 0.0546f, PicW = 0.81f, PicH = 0.4684f;
+
+    /// <summary>The text box, as shares of the card's height (where the game's ancient frame had its own).</summary>
+    private const float TextY = 0.5525f, TextH = 0.3707f;
+
+    /// <summary>The card's rounded edge, as shares of its width (both sides) and height (top, bottom).</summary>
+    private const float EdgeX = 0.0632f, EdgeY = 0.0208f, EdgeBottom = 0.0162f;
+
+    /// <summary>The banner's band, top and bottom, as shares of the card's height: the name sits in it.</summary>
+    private const float BandTop = 0.0178f, BandBottom = 0.102f;
+
+    /// <summary>How far the name sits above the middle of the band, in ems.</summary>
+    private const float NameLift = 0.25f;
+
+    /// <summary>How far the cut corners reach along each edge, in ems, like the game's card parts.</summary>
+    private const float CutEms = 0.8f;
 
     /// <summary>Where the plaque and the corner count hang from: just above the picture's lower edge.</summary>
     private const float PicHook = PicY + PicH - 0.025f;
@@ -46,6 +65,7 @@ internal sealed class CardFace
     private readonly Label _tallyText;
     private readonly Control _tallyHolder;
     private readonly Label _banner;
+    private readonly float _bannerWidth;
     private readonly HBoxContainer _badges;
     private readonly Control? _foil, _glow;
     private Control? _glowPanel;
@@ -65,57 +85,54 @@ internal sealed class CardFace
         Root.AddChild(Shadow(spec.Glow));
         _glow = spec.Glow ? _glowPanel : null;
 
-        // The picture window: a whole rounded box under the banner, as wide as the frame's text box below it.
-        float px = _w * PicX, py = _h * PicY, pw = _w * PicW, ph = _h * PicH, round = _em * 0.6f;
+        // The picture window, as on the game's cards: it runs up behind the banner, which is its top edge, and its
+        // outline is only the sides and the bottom, with the bottom corners cut off.
+        float px = _w * PicX, py = _h * PicY, pw = _w * PicW, ph = _h * PicH, cut = _em * CutEms;
         if (spec.Art != null)
         {
-            Root.AddChild(k.At(k.Rounded(k.Glow(c.Lerp(Colors.White, 0.1f), c.Lerp(new Color("0b0f16"), 0.65f), pw, ph), round), px, py));
-            float icon = pw * 0.46f;
-            Root.AddChild(k.At(k.Pic(spec.Art, icon, icon), px + (pw - icon) / 2, py + (ph - icon) / 2 + ph * 0.04f));
+            Root.AddChild(k.At(k.Cut(k.Glow(c.Lerp(Colors.White, 0.1f), c.Lerp(new Color("0b0f16"), 0.65f), pw, ph), 0, cut), px, py));
+            // Centred in the part of the window the banner leaves showing.
+            float icon = pw * 0.46f, shown = _h * BandBottom;
+            Root.AddChild(k.At(k.Pic(spec.Art, icon, icon), px + (pw - icon) / 2, shown + (py + ph - shown - icon) / 2 + ph * 0.02f));
         }
         else
         {
             // Zoomed out partway, so more of the portrait shows; its outer parts stretch to fill the window's width.
-            Root.AddChild(k.At(k.Rounded(k.Cover(spec.Portrait, pw, ph, 0.18f, PortraitZoom), round), px, py));
+            Root.AddChild(k.At(k.Cut(k.Cover(spec.Portrait, pw, ph, 0.18f, PortraitZoom), 0, cut), px, py));
         }
 
-        Texture2D? frame = GameArt.Get(GameArt.Frame);
-        if (frame != null)
+        // The neon lines in the card's colour: the card's rounded edge, the picture's sides and bottom, and the text
+        // box with cut corners and a dark wash of the colour.
+        float line = Math.Max(1.2f, _em * 0.08f);
+        Vector2[] edge = Kit.RoundBox(_w * EdgeX, _h * EdgeY, _w * (1 - 2 * EdgeX), _h * (1 - EdgeY - EdgeBottom), _em * 0.8f);
+        Vector2[] picture = Kit.CutBox(px, py, pw, ph, 0, cut);
+        picture = picture.Skip(1).Concat(picture.Take(1)).ToArray(); // open at the top: from the top right, round the bottom, to the top left
+        Vector2[] text = Kit.CutBox(px, _h * TextY, pw, _h * TextH, cut, cut);
+        Root.AddChild(k.Neon(edge, closed: true, c, line));
+        Root.AddChild(k.Neon(text, closed: true, c, line, fill: new Color(c.R * 0.29f, c.G * 0.29f, c.B * 0.29f, 0.84f)));
+        Root.AddChild(k.Neon(picture, closed: false, c, line));
+        if (spec.Foil)
         {
-            Root.AddChild(k.Dyed(frame, _w, _h, c));
-            if (spec.Foil)
-            {
-                _foil = Foil(frame, spec.FoilAt);
-                Root.AddChild(_foil);
-            }
-        }
-        else
-        {
-            var plain = new Panel { Size = k.V(_w, _h), MouseFilter = Control.MouseFilterEnum.Ignore };
-            plain.AddThemeStyleboxOverride("panel", RecapTheme.Box(c.Darkened(0.55f), k.U(_em), c, k.U(_em * 0.6f)));
-            Root.AddChild(plain);
+            _foil = Foil(new[] { (edge, true), (text, true), (picture, false) }, line, spec.FoilAt);
+            Root.AddChild(_foil);
         }
 
-        // The picture's outline, in the card's colour like the text box's.
-        var outline = new Panel { MouseFilter = Control.MouseFilterEnum.Ignore };
-        StyleBoxFlat line = RecapTheme.Box(RecapTheme.Clear, k.U(round), c, k.U(Math.Max(1.2f, _em * 0.08f)));
-        line.ShadowColor = new Color(c, 0.3f);
-        line.ShadowSize = k.F(_em * 0.2f);
-        outline.AddThemeStyleboxOverride("panel", line);
-        Root.AddChild(k.At(outline, px, py, pw, ph));
-
-        // The banner overhangs both sides, like the game's ancient cards.
-        float bx = -_w * 0.07f, by = _h * 0.02f, bw = _w * 1.14f, bh = _em * 3.25f;
-        Root.AddChild(k.At(k.Dyed(GameArt.Get(GameArt.Banner), bw, bh, c), bx, by));
+        // The game's card ribbon in a deep shade of the card's colour; its band closes the picture's top.
+        float bx = -_w * 0.0487f, by = -_h * 0.0107f, bw = _w * 1.0953f, bh = _h * 0.2017f;
+        Root.AddChild(k.At(k.Tinted(GameArt.Get(GameArt.CardBanner), bw, bh, c, 0.72f), bx, by));
         _banner = k.Strong(spec.Banner, _em * 1.55f);
         _banner.HorizontalAlignment = HorizontalAlignment.Center;
-        Root.AddChild(k.At(_banner, bx, by + _em * 0.2f, bw, -1));
+        _banner.VerticalAlignment = VerticalAlignment.Center;
+        _bannerWidth = bw;
+        // Centred in the band, then lifted a little: the outlined capitals read low in the middle of it.
+        Root.AddChild(k.At(_banner, bx, _h * BandTop - _em * NameLift, bw, _h * (BandBottom - BandTop)));
         FitBanner();
 
         // The type plaque sits on the picture's lower edge.
         _plaque = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         StyleBoxFlat plaqueBox = RecapTheme.Box(RecapTheme.Plaque, k.U(_em * 0.8f), RecapTheme.Gold, k.U(Math.Max(1.2f, _em * 0.12f)),
             k.U(_em * 0.9f), k.U(_em * 0.12f));
+        plaqueBox.CornerDetail = 1; // pointed ends: the corners cut at an angle, like the card's boxes
         _plaque.AddThemeStyleboxOverride("panel", plaqueBox);
         float plaqueSize = Math.Max(_em * 0.75f, 11);
         _plaqueText = k.Caps(spec.Plaque, plaqueSize, RecapTheme.Gold, plaqueSize * 0.1f, bold: true);
@@ -286,7 +303,7 @@ internal sealed class CardFace
     {
         _banner.AddThemeFontSizeOverride("font_size", _k.F(_em * 1.55f));
         Kit.FitScaled(_banner, _k.U(_w * 0.86f), _k.F(_em * 0.9f));
-        _banner.CustomMinimumSize = new Vector2(_k.U(_w * 1.14f), 0);
+        _banner.CustomMinimumSize = new Vector2(_k.U(_bannerWidth), 0);
     }
 
     /// <summary>The card's drop shadow, plus a gold glow for the leader.</summary>
@@ -312,8 +329,8 @@ internal sealed class CardFace
 
     private static Shader? _foilShader;
 
-    /// <summary>A gold sheen that sweeps across the frame every few seconds, like a rare foil card.</summary>
-    private TextureRect Foil(Texture2D frame, float still)
+    /// <summary>A gold sheen that sweeps along the card's neon lines every few seconds, like a rare foil card.</summary>
+    private Control Foil((Vector2[] Points, bool Closed)[] lines, float width, float still)
     {
         _foilShader ??= new Shader
         {
@@ -337,8 +354,13 @@ internal sealed class CardFace
         var material = new ShaderMaterial { Shader = _foilShader };
         material.SetShaderParameter("size", _k.V(_w, _h));
         material.SetShaderParameter("still", still);
-        TextureRect sheen = _k.Stretch(frame, _w, _h);
-        sheen.Material = material;
+        Control sheen = _k.Box(0, 0);
+        foreach ((Vector2[] points, bool closed) in lines)
+        {
+            Line2D stroke = Kit.Stroke(points.Select(p => _k.V(p.X, p.Y)).ToArray(), closed, Colors.White, _k.U(width * 1.6f));
+            stroke.Material = material;
+            sheen.AddChild(stroke);
+        }
         return sheen;
     }
 }

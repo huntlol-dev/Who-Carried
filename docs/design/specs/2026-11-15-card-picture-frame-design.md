@@ -53,3 +53,25 @@ Claude's call, to be judged on the preview capture.
 ## At release
 
 The Workshop gallery's scoreboard pictures show the old cards; retake them.
+
+## Second pass: the game card's shapes, in neon (same day)
+
+The owner showed the game's own cards (Attack, Skill, Power) and asked whether the scoreboard card could look like
+them. Mockups from the game's real card parts (pulled out with a temporary preview option, tinted) showed a dark
+and a bright version of the game frame; the owner kept the neon look but wanted the game card's shapes. Chosen
+from a further mockup:
+
+- **Neon lines, the game card's shapes.** The card keeps its dark body and glowing lines in the player's colour, now
+  drawn by the mod (`Kit.Neon`, Line2D strokes with two fainter, wider ones for the glow) instead of the ancient
+  frame texture. The outer edge stays rounded; the stats box and the award tab have their corners cut at 45°
+  (`Kit.CutBox`, StyleBoxFlat `CornerDetail = 1` for the tab), 0.8 em along each edge.
+- **The banner is the picture's top.** As on the game's cards, the picture runs up behind the ribbon and its outline
+  is only the sides and the cut bottom corners (`Kit.Cut` clips the picture). This reverses the first pass's "whole
+  box under the ribbon": that complaint was about a ribbon lying across a closed box's top line, which no longer exists.
+- **The game's card ribbon** (`card_banner`) replaces the ancient one, recoloured by brightness times the player's
+  colour at 0.72 (`Kit.Tinted`); the ancient one stays on the Decks and Sources tabs. The name is centred in its band
+  and lifted 0.25 em.
+- The leader's foil sheen runs along the neon lines. The stats box keeps the old frame's dark wash of the colour.
+
+Rejected: the game's textured frames dyed dark or bright (too far from the neon look), and a second bevel line
+round the edge (busy at small card sizes).

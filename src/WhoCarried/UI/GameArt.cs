@@ -14,7 +14,7 @@ internal static class GameArt
     private const string Stats = "res://images/packed/statistics_screen/";
     private const string Powers = "res://images/powers/";
 
-    public const string Frame = "frame", Banner = "banner", Energy = "energy", TopBar = "top_bar", Floor = "floor",
+    public const string Frame = "frame", Banner = "banner", CardBanner = "card_banner", Energy = "energy", TopBar = "top_bar", Floor = "floor",
         Timer = "timer", Ascension = "ascension", Heart = "heart", Deck = "deck", Swords = "swords", Trophy = "trophy",
         Cards = "cards", Achievements = "achievements",
         Block = "block", Skull = "skull", Brush = "brush",
@@ -30,6 +30,7 @@ internal static class GameArt
     {
         [Frame] = Ui + "card/card_frame_ancient_s.tres",
         [Banner] = Ui + "card/ancient_banner.tres",
+        [CardBanner] = Ui + "card/card_banner.tres",
         [Energy] = Ui + "card/energy_colorless.tres",
         [TopBar] = Ui + "top_bar/top_bar.tres",
         [Floor] = Ui + "top_bar/top_bar_floor.tres",

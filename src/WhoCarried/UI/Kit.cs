@@ -258,33 +258,129 @@ internal sealed class Kit
 
     private static Rect2 ToRect(PictureFit.Rect r) => new(r.X, r.Y, r.W, r.H);
 
-    private static Shader? _roundShader;
+    private static Shader? _cutShader;
 
-    /// <summary>Rounds off the corners of whatever a control draws itself (not its children); returns the control.</summary>
-    /// <param name="radius">Design pixels.</param>
-    public T Rounded<T>(T control, float radius) where T : Control
+    /// <summary>
+    /// Cuts the corners off whatever a control draws itself (not its children) at 45°, like the game's card parts;
+    /// returns the control. <paramref name="top"/> and <paramref name="bottom"/> are how far each cut reaches along
+    /// an edge, in design pixels; 0 keeps those corners square.
+    /// </summary>
+    public T Cut<T>(T control, float top, float bottom) where T : Control
     {
-        _roundShader ??= new Shader
+        _cutShader ??= new Shader
         {
             Code = """
                 shader_type canvas_item;
                 uniform vec2 size = vec2(1.0);
-                uniform float radius = 0.0;
+                uniform float top = 0.0;
+                uniform float bottom = 0.0;
                 varying vec2 at;
                 void vertex() { at = VERTEX; }
                 void fragment() {
-                    vec2 d = abs(at - size * 0.5) - (size * 0.5 - vec2(radius));
-                    float outside = length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0) - radius;
+                    float x = at.x, y = at.y, r = size.x - at.x, b = size.y - at.y;
+                    float outside = max(max(top - (x + y), top - (r + y)), max(bottom - (x + b), bottom - (r + b))) * 0.7071;
                     COLOR.a *= clamp(0.5 - outside, 0.0, 1.0);
                 }
                 """,
         };
-        var material = new ShaderMaterial { Shader = _roundShader };
-        material.SetShaderParameter("radius", U(radius));
+        var material = new ShaderMaterial { Shader = _cutShader };
+        material.SetShaderParameter("top", U(top));
+        material.SetShaderParameter("bottom", U(bottom));
         material.SetShaderParameter("size", control.Size);
         control.Resized += () => material.SetShaderParameter("size", control.Size);
         control.Material = material;
         return control;
+    }
+
+    /// <summary>
+    /// Glowing lines along a path, the cards' neon outlines: a thin line of <paramref name="line"/> over two wider,
+    /// fainter ones. Points are design pixels in the returned control's space, which is the size of the box they span.
+    /// <paramref name="fill"/> fills the shape first (closed paths only).
+    /// </summary>
+    public Control Neon(IReadOnlyList<Vector2> points, bool closed, Color line, float width, Color? fill = null, bool glow = true)
+    {
+        Control holder = Box(0, 0);
+        Vector2[] at = points.Select(p => V(p.X, p.Y)).ToArray();
+        if (fill is Color f && closed)
+            holder.Draw += () => holder.DrawColoredPolygon(at, f);
+        if (glow)
+        {
+            holder.AddChild(Stroke(at, closed, new Color(line, 0.10f), U(width * 5)));
+            holder.AddChild(Stroke(at, closed, new Color(line, 0.24f), U(width * 2.4f)));
+        }
+        holder.AddChild(Stroke(at, closed, line, U(width)));
+        return holder;
+    }
+
+    /// <summary>One antialiased line along points already in screen units.</summary>
+    public static Line2D Stroke(Vector2[] points, bool closed, Color color, float width) => new()
+    {
+        Points = points, Closed = closed, DefaultColor = color, Width = width, Antialiased = true,
+        JointMode = Line2D.LineJointMode.Round, BeginCapMode = Line2D.LineCapMode.Round, EndCapMode = Line2D.LineCapMode.Round,
+    };
+
+    /// <summary>A box's outline with its corners cut at 45° by <paramref name="cut"/> (0 for a square corner), clockwise from the top left.</summary>
+    public static Vector2[] CutBox(float x, float y, float w, float h, float top, float bottom)
+    {
+        var p = new List<Vector2>();
+        void Corner(Vector2 corner, Vector2 from, Vector2 to, float c)
+        {
+            if (c <= 0) p.Add(corner);
+            else { p.Add(corner + from * c); p.Add(corner + to * c); }
+        }
+        Corner(new Vector2(x, y), Vector2.Down, Vector2.Right, top);
+        Corner(new Vector2(x + w, y), Vector2.Left, Vector2.Down, top);
+        Corner(new Vector2(x + w, y + h), Vector2.Up, Vector2.Left, bottom);
+        Corner(new Vector2(x, y + h), Vector2.Right, Vector2.Up, bottom);
+        return p.ToArray();
+    }
+
+    /// <summary>A rounded box's outline, clockwise from the top left, each corner an arc of a few points.</summary>
+    public static Vector2[] RoundBox(float x, float y, float w, float h, float radius, int steps = 6)
+    {
+        var p = new List<Vector2>();
+        void Arc(float cx, float cy, float from)
+        {
+            for (int i = 0; i <= steps; i++)
+            {
+                float a = Mathf.DegToRad(from + 90f * i / steps);
+                p.Add(new Vector2(cx + Mathf.Cos(a) * radius, cy + Mathf.Sin(a) * radius));
+            }
+        }
+        Arc(x + radius, y + radius, 180);
+        Arc(x + w - radius, y + radius, 270);
+        Arc(x + w - radius, y + h - radius, 0);
+        Arc(x + radius, y + h - radius, 90);
+        return p.ToArray();
+    }
+
+    private static Shader? _lumaShader;
+
+    /// <summary>
+    /// A texture stretched to a box and recoloured: its brightness times <paramref name="color"/> times
+    /// <paramref name="gain"/>. For the game's coloured card parts (the cyan card ribbon), which a multiply would turn black.
+    /// </summary>
+    public TextureRect Tinted(Texture2D? texture, float width, float height, Color color, float gain = 1)
+    {
+        _lumaShader ??= new Shader
+        {
+            Code = """
+                shader_type canvas_item;
+                uniform vec4 tint : source_color = vec4(1.0);
+                uniform float gain = 1.0;
+                void fragment() {
+                    vec4 f = texture(TEXTURE, UV);
+                    float l = dot(f.rgb, vec3(0.299, 0.587, 0.114));
+                    COLOR = vec4(clamp(tint.rgb * l * gain, 0.0, 1.0), f.a * COLOR.a);
+                }
+                """,
+        };
+        TextureRect rect = Stretch(texture, width, height);
+        var material = new ShaderMaterial { Shader = _lumaShader };
+        material.SetShaderParameter("tint", color);
+        material.SetShaderParameter("gain", gain);
+        rect.Material = material;
+        return rect;
     }
 
     /// <summary>A soft radial glow of a colour: behind award icons, the table's spotlight.</summary>
