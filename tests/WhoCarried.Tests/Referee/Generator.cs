@@ -3,45 +3,26 @@ namespace WhoCarried.Tests.Referee;
 /// <summary>Seeded random fights and a shrinker. Only <c>new Random(seed)</c> is random, so a seed means the same fight everywhere.</summary>
 public static class Generator
 {
-    private static readonly Without[] Plays = { Without.Nothing, Without.Weak, Without.StrengthLoss, Without.Protection, Without.All };
+    /// <summary>The whole space: mixed enemies, block kept between rounds, block gained mid-turn, what-if deaths.</summary>
+    public static Scenario Open(int seed) => Build(seed);
 
-    /// <summary>The whole space: mixed enemies, block kept between rounds, what-if deaths.</summary>
-    public static Scenario Open(int seed) => Build(seed, mustHold: false);
+    /// <summary>Where the mod must be right: since the per-turn rule, the whole space (<see cref="Open"/>).</summary>
+    public static Scenario MustHold(int seed) => Open(seed);
 
-    /// <summary>Only where the mod is believed right (see <see cref="IsMustHold"/>).</summary>
-    public static Scenario MustHold(int seed) => Build(seed, mustHold: true);
+    /// <summary>The conditions <see cref="MustHold"/> guarantees, as a test on any scenario: none any more.</summary>
+    public static bool IsMustHold(Scenario scenario) => true;
 
-    /// <summary>The conditions <see cref="MustHold"/> guarantees, as a test on any scenario.</summary>
-    public static bool IsMustHold(Scenario scenario)
-    {
-        if (scenario.Players.Any(p => p.KeepsBlock)) return false;
-        if (scenario.Enemies.Select(e => e.Weak).Distinct().Count() > 1) return false;
-        if (scenario.Enemies.Select(e => e.StrengthRemoved > 0).Distinct().Count() > 1) return false;
-        return !AnyoneReachesZero(scenario);
-    }
-
-    private static bool AnyoneReachesZero(Scenario scenario)
-    {
-        foreach (Without play in Plays)
-        {
-            int[] lost = Simulator.Play(scenario, play);
-            for (int p = 0; p < lost.Length; p++)
-                if (lost[p] >= scenario.Players[p].Hp) return true;
-        }
-        return false;
-    }
-
-    private static Scenario Build(int seed, bool mustHold)
+    private static Scenario Build(int seed)
     {
         var rng = new Random(seed);
         int playerCount = rng.Next(1, 4);
         int enemyCount = rng.Next(1, 4);
         int roundCount = rng.Next(1, 4);
 
-        bool keepsBlock = !mustHold && rng.Next(4) == 0;
-        bool mixed = !mustHold && rng.Next(3) == 0;
+        bool keepsBlock = rng.Next(4) == 0;
+        bool mixed = rng.Next(3) == 0;
 
-        // Enemies: either alike in kind or (on open ground, sometimes) mixed.
+        // Enemies: either alike in kind or (sometimes) mixed.
         bool allWeak = rng.Next(2) == 0;
         bool allRemoved = rng.Next(2) == 0;
         var enemies = new SimEnemy[enemyCount];
@@ -66,7 +47,10 @@ public static class Generator
             var gained = new int[playerCount];
             for (int p = 0; p < playerCount; p++)
                 if (rng.Next(3) == 0) gained[p] = rng.Next(1, 41);
-            rounds[r] = new SimRound(attacks, gained);
+            SimMidGain[]? midTurn = rng.Next(4) == 0
+                ? new[] { new SimMidGain(rng.Next(attacks.Length), rng.Next(playerCount), rng.Next(1, 21)) }
+                : null;
+            rounds[r] = new SimRound(attacks, gained, midTurn);
         }
 
         var players = new SimPlayer[playerCount];
@@ -79,25 +63,10 @@ public static class Generator
             players[p] = new SimPlayer($"{(char)('A' + p)}", hp, block, protection, rng.Next(4) == 0, keepsBlock && rng.Next(2) == 0);
         }
 
-        var scenario = new Scenario(players, enemies, rounds);
-        return mustHold ? WithHpToSurvive(scenario) : scenario;
+        return new Scenario(players, enemies, rounds);
     }
 
     private static int OneAttackTotal(Random rng) => rng.Next(1, 31) * rng.Next(1, 8);
-
-    /// <summary>Raises HP, not retrying, until nobody reaches 0 in any of the five plays.</summary>
-    private static Scenario WithHpToSurvive(Scenario scenario)
-    {
-        // Play with HP no fight could use up to see what each player would really lose, then give them one more.
-        Scenario probe = scenario with { Players = scenario.Players.Select(p => p with { Hp = int.MaxValue }).ToArray() };
-        var need = new int[scenario.Players.Count];
-        foreach (Without play in Plays)
-        {
-            int[] lost = Simulator.Play(probe, play);
-            for (int p = 0; p < lost.Length; p++) need[p] = Math.Max(need[p], lost[p] + 1);
-        }
-        return scenario with { Players = scenario.Players.Select((p, i) => p with { Hp = Math.Max(p.Hp, need[i]) }).ToArray() };
-    }
 
     /// <summary>The smallest scenario still failing <paramref name="fails"/>: greedy, one change at a time.</summary>
     public static Scenario Shrink(Scenario scenario, Func<Scenario, bool> fails)
@@ -128,7 +97,20 @@ public static class Generator
         for (int r = 0; r < s.Rounds.Count; r++)
             if (s.Rounds[r].Attacks.Count > 1)
                 for (int a = 0; a < s.Rounds[r].Attacks.Count; a++)
-                    yield return s with { Rounds = Replace(s.Rounds, r, s.Rounds[r] with { Attacks = Minus(s.Rounds[r].Attacks, a) }) };
+                {
+                    int dropped = a;
+                    var kept = Enumerable.Range(0, s.Rounds[r].Attacks.Count).Where(i => i != dropped).ToList();
+                    yield return s with { Rounds = Replace(s.Rounds, r, KeepAttacks(s.Rounds[r], kept)) };
+                }
+
+        // Drop a mid-turn gain.
+        for (int r = 0; r < s.Rounds.Count; r++)
+            if (s.Rounds[r].MidTurn is { Count: > 0 } mid)
+                for (int g = 0; g < mid.Count; g++)
+                {
+                    List<SimMidGain> rest = Minus(mid, g);
+                    yield return s with { Rounds = Replace(s.Rounds, r, s.Rounds[r] with { MidTurn = rest.Count > 0 ? rest : null }) };
+                }
 
         // Drop a player, and the attacks on them.
         if (s.Players.Count > 1)
@@ -191,7 +173,23 @@ public static class Generator
                 SimEnemy enemy = s.Enemies[e];
                 if (enemy.StrengthRemoved > 1 && step(enemy.StrengthRemoved) >= 1) yield return s with { Enemies = Replace(s.Enemies, e, enemy with { StrengthRemoved = step(enemy.StrengthRemoved) }) };
             }
+            for (int r = 0; r < s.Rounds.Count; r++)
+                if (s.Rounds[r].MidTurn is { Count: > 0 } mid)
+                    for (int g = 0; g < mid.Count; g++)
+                        if (mid[g].Amount > 1 && step(mid[g].Amount) >= 1)
+                            yield return s with { Rounds = Replace(s.Rounds, r, s.Rounds[r] with { MidTurn = Replace(mid, g, mid[g] with { Amount = step(mid[g].Amount) }) }) };
         }
+    }
+
+    /// <summary>The round with only the attacks at <paramref name="kept"/> (old indexes, in order); a mid-turn gain after a dropped attack goes too.</summary>
+    private static SimRound KeepAttacks(SimRound round, IReadOnlyList<int> kept)
+    {
+        var attacks = kept.Select(i => round.Attacks[i]).ToList();
+        var mid = (round.MidTurn ?? Array.Empty<SimMidGain>())
+            .Where(g => kept.Contains(g.AfterAttack))
+            .Select(g => g with { AfterAttack = kept.ToList().IndexOf(g.AfterAttack) })
+            .ToList();
+        return round with { Attacks = attacks, MidTurn = mid.Count > 0 ? mid : null };
     }
 
     private static IEnumerable<Scenario> EachAttack(Scenario s, Func<SimAttack, SimAttack[]> change)
@@ -211,10 +209,13 @@ public static class Generator
         var rounds = new List<SimRound>();
         foreach (SimRound round in s.Rounds)
         {
-            var attacks = round.Attacks.Where(a => a.Victim != dropped)
-                .Select(a => a with { Victim = a.Victim > dropped ? a.Victim - 1 : a.Victim }).ToList();
-            if (attacks.Count == 0) continue;
-            rounds.Add(new SimRound(attacks, Minus(round.BlockGained, dropped)));
+            var kept = Enumerable.Range(0, round.Attacks.Count).Where(a => round.Attacks[a].Victim != dropped).ToList();
+            if (kept.Count == 0) continue;
+            SimRound left = KeepAttacks(round, kept);
+            var attacks = left.Attacks.Select(a => a with { Victim = a.Victim > dropped ? a.Victim - 1 : a.Victim }).ToList();
+            var mid = (left.MidTurn ?? Array.Empty<SimMidGain>()).Where(g => g.Player != dropped)
+                .Select(g => g with { Player = g.Player > dropped ? g.Player - 1 : g.Player }).ToList();
+            rounds.Add(new SimRound(attacks, Minus(round.BlockGained, dropped), mid.Count > 0 ? mid : null));
         }
         return rounds.Count == 0 ? null : s with { Players = Minus(s.Players, dropped), Rounds = rounds };
     }
@@ -224,10 +225,10 @@ public static class Generator
         var rounds = new List<SimRound>();
         foreach (SimRound round in s.Rounds)
         {
-            var attacks = round.Attacks.Where(a => a.Enemy != dropped)
-                .Select(a => a with { Enemy = a.Enemy > dropped ? a.Enemy - 1 : a.Enemy }).ToList();
-            if (attacks.Count == 0) continue;
-            rounds.Add(round with { Attacks = attacks });
+            var kept = Enumerable.Range(0, round.Attacks.Count).Where(a => round.Attacks[a].Enemy != dropped).ToList();
+            if (kept.Count == 0) continue;
+            SimRound left = KeepAttacks(round, kept);
+            rounds.Add(left with { Attacks = left.Attacks.Select(a => a with { Enemy = a.Enemy > dropped ? a.Enemy - 1 : a.Enemy }).ToList() });
         }
         return rounds.Count == 0 ? null : s with { Enemies = Minus(s.Enemies, dropped), Rounds = rounds };
     }

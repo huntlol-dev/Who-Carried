@@ -12,7 +12,7 @@ public static class Report
 
     private static readonly (Heading Heading, string Title, string Meaning)[] Headings =
     {
-        (Heading.WhatIfDeath, "A what-if death", "a player reaches 0 HP in the fight as it happened, or with Weak, Strength loss, the buff or all three removed"),
+        (Heading.WhatIfDeath, "A what-if death", "a player reaches 0 HP in some turn, as it happened or with any of Weak, Strength loss and the buff removed"),
         (Heading.KeptBlock, "Block kept between rounds", "a player keeps block between rounds"),
         (Heading.SomeAttackersOnly, "A debuff on some attackers only", "enemies differ in being Weak, or in having Strength taken off"),
         (Heading.AnythingElse, "Anything else", "none of the above"),
@@ -20,7 +20,7 @@ public static class Report
 
     private static readonly Kind[] Kinds = { Kind.Weak, Kind.StrengthLoss, Kind.Protection };
 
-    private static readonly Without[] Plays = { Without.Nothing, Without.Weak, Without.StrengthLoss, Without.Protection, Without.All };
+    private static readonly Without[] Plays = Enumerable.Range(0, 8).Select(w => (Without)w).ToArray();
 
     /// <summary>How many of the smallest fights in a group are shrunk; the smallest result is printed.</summary>
     private const int ShrinkCandidates = 3;
@@ -39,7 +39,7 @@ public static class Report
         "bonus damage on players' own hits (Vulnerable, Strength given) and extra HP a Vulnerable player lost: other stats, outside this referee",
     };
 
-    private sealed record Found(int Seed, Scenario Fight, int Gap);
+    private sealed record Found(int Seed, Scenario Fight, decimal Gap);
 
     public static void Run(TextWriter output, int fights = 20000)
     {
@@ -103,13 +103,14 @@ public static class Report
             foreach (var group in joints.GroupBy(j => j.Mod > j.Truth))
             {
                 jointDirection[group.Key] = jointDirection.GetValueOrDefault(group.Key) + 1;
-                Add(joint, (group.Key, kinds), new Found(seed, fight, group.Max(j => Math.Abs(j.Mod - j.Truth))));
+                Add(joint, (group.Key, kinds), new Found(seed, fight, group.Max(j => (decimal)Math.Abs(j.Mod - j.Truth))));
             }
         }
 
         output.WriteLine(Inv($"Open ground: {fights} fights (seeds 0 to {fights - 1})."));
         output.WriteLine(Inv($"{withMismatch} had a player whose credit for one kind differs from the truth."));
-        output.WriteLine(Inv($"{jointFights} of the {mustHold} fights inside \"must hold\" had a player whose three credits together differ from the fight with all three removed."));
+        output.WriteLine(Inv($"{jointFights} of the {mustHold} fights inside \"must hold\" had a player whose three credits together differ from each turn with all three removed."));
+        output.WriteLine("Turn windows: a what-if reaches one turn.");
         output.WriteLine();
 
         output.WriteLine("What the fights with a mismatch for one kind contain (a fight can be in more than one line):");
@@ -141,14 +142,14 @@ public static class Report
                     WriteGroup(output, $"{KindName(kind)}, {Direction(tooMuch)}", list, s =>
                     {
                         Mismatch? m = pick(s);
-                        return m == null ? null : Inv($"player {s.Players[m.Player].Name}: mod {m.Mod}, truth {m.Truth}");
+                        return m == null ? null : Inv($"player {s.Players[m.Player].Name}: mod {m.Mod}, truth {Number(m.Truth)}");
                     });
                 }
             if (!any) output.WriteLine("  (none)");
             output.WriteLine();
         }
 
-        output.WriteLine(Inv($"All three together: {Fights(jointFights)} (inside \"must hold\"; the three credits added up, against the fight with all three removed)."));
+        output.WriteLine(Inv($"All three together: {Fights(jointFights)} (inside \"must hold\"; the three credits added up, against each turn with all three removed)."));
         foreach (bool tooMuch in new[] { true, false })
         {
             string label = tooMuch ? "claimed twice (mod more than the truth)" : "went to nobody (mod less than the truth)";
@@ -177,7 +178,7 @@ public static class Report
     private static void WriteGroup(TextWriter output, string label, List<Found> list, Func<Scenario, string?> show)
     {
         Found largest = list.OrderByDescending(f => f.Gap).ThenBy(f => f.Seed).First();
-        output.WriteLine(Inv($"  {label}: {Fights(list.Count)}, largest gap {largest.Gap} (seed {largest.Seed})."));
+        output.WriteLine(Inv($"  {label}: {Fights(list.Count)}, largest gap {Number(largest.Gap)} (seed {largest.Seed})."));
 
         (int Seed, Scenario Fight) smallest = list
             .OrderBy(f => Size(f.Fight)).ThenBy(f => f.Seed)
@@ -203,13 +204,22 @@ public static class Report
     private static bool EnemiesDiffer(Scenario s) =>
         s.Enemies.Select(e => e.Weak).Distinct().Count() > 1 || s.Enemies.Select(e => e.StrengthRemoved > 0).Distinct().Count() > 1;
 
+    /// <summary>A player reaches 0 HP in some turn, as it happened or with any set of the three removed, each turn from its real start.</summary>
     private static bool AnyoneReachesZero(Scenario s)
     {
+        int[][] real = Simulator.TurnLosses(s, Without.Nothing);
         foreach (Without play in Plays)
         {
-            int[] lost = Simulator.Play(s, play);
-            for (int p = 0; p < lost.Length; p++)
-                if (lost[p] >= s.Players[p].Hp) return true;
+            int[][] lost = Simulator.TurnLosses(s, play);
+            for (int p = 0; p < s.Players.Count; p++)
+            {
+                int hp = s.Players[p].Hp;
+                for (int r = 0; r < lost.Length; r++)
+                {
+                    if (hp > 0 && lost[r][p] >= hp) return true;
+                    hp -= real[r][p];
+                }
+            }
         }
         return false;
     }
@@ -236,7 +246,8 @@ public static class Report
         int things = s.Players.Count + s.Enemies.Count + s.Rounds.Count + attacks.Count;
         int hits = attacks.Sum(a => a.Hits);
         int numbers = attacks.Sum(a => a.Base) + s.Players.Sum(p => p.Hp + p.Block)
-                      + s.Enemies.Sum(e => e.StrengthRemoved + Math.Abs(e.Strength)) + s.Rounds.Sum(r => r.BlockGained.Sum());
+                      + s.Enemies.Sum(e => e.StrengthRemoved + Math.Abs(e.Strength)) + s.Rounds.Sum(r => r.BlockGained.Sum())
+                      + s.Rounds.Sum(r => r.MidTurn?.Sum(g => g.Amount) ?? 0);
         return (things, hits, numbers);
     }
 
@@ -252,6 +263,9 @@ public static class Report
         Kind.StrengthLoss => "Strength loss",
         _ => "A teammate's buff",
     };
+
+    /// <summary>A truth or gap in sixths, to two places: 23/6 is 3.83.</summary>
+    private static string Number(decimal value) => Math.Round(value, 2).ToString("0.##", CultureInfo.InvariantCulture);
 
     private static string Fights(int count) => count == 1 ? "1 fight" : Inv($"{count} fights");
 

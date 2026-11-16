@@ -66,34 +66,77 @@ public static class RefereeTests
     }
 
     [Test]
+    public static void SimulatorPlaysEachTurnFromItsRealStart()
+    {
+        // Round 1: 5 twice (10); without the Strength loss, 10 twice from 15 HP dies (15). Round 2 starts from the
+        // real 5 HP, so both versions lose all 5.
+        var rounds = new[]
+        {
+            new SimRound(new[] { new SimAttack(0, 0, 10, 2) }, new[] { 0 }),
+            new SimRound(new[] { new SimAttack(0, 0, 10, 2) }, new[] { 0 }),
+        };
+        var fight = new Scenario(new[] { new SimPlayer("A", 15, 0) }, new[] { new SimEnemy("Enemy 1", StrengthRemoved: 5) }, rounds);
+        int[][] real = Simulator.TurnLosses(fight, Without.Nothing);
+        int[][] without = Simulator.TurnLosses(fight, Without.StrengthLoss);
+        Check.Equal("10,5", string.Join(",", real.Select(r => r[0])), "as it happened");
+        Check.Equal("15,5", string.Join(",", without.Select(r => r[0])), "each round from its real start");
+    }
+
+    [Test]
+    public static void SimulatorAppliesMidTurnBlockToEveryPlay()
+    {
+        // 7.5, then 5 block gained, then 7.5 into 5: 7 + 2. Without Weak: 10, then 10 into 5: 15.
+        var round = new SimRound(new[] { new SimAttack(0, 0, 10, 1), new SimAttack(0, 0, 10, 1) }, new[] { 0 },
+            new[] { new SimMidGain(0, 0, 5) });
+        var fight = new Scenario(new[] { new SimPlayer("A", 50, 0) }, new[] { new SimEnemy("Enemy 1", Weak: true) }, new[] { round });
+        for (int w = 0; w < 8; w++)
+        {
+            var without = (Without)w;
+            Check.Equal(without.HasFlag(Without.Weak) ? 15 : 9, Simulator.Play(fight, without)[0], $"without {without}");
+        }
+        var gains = new List<SimBlockGain>();
+        Simulator.Play(fight, seen: e => { if (e is SimBlockGain g) gains.Add(g); });
+        Check.Equal(new SimBlockGain(0, 5), gains.Single(), "the gain is seen");
+        Check.True(fight.Describe().Contains("After Enemy 1's attack: A gains 5 block."), fight.Describe());
+    }
+
+    [Test]
     public static void TodaysBugTwoHitsIntoPartialBlockAgrees()
     {
         var fight = Fight(new[] { new SimPlayer("A", 50, 10) }, new[] { new SimEnemy("Enemy 1", StrengthRemoved: 11) }, new SimAttack(0, 0, 7, 2));
-        Check.Equal(4, Feed.Truth(fight)[(int)Kind.StrengthLoss][0], "truth");
+        Check.Equal(4m, Feed.Truth(fight)[(int)Kind.StrengthLoss][0], "truth");
         Check.Equal(4, Feed.Credit(fight)[(int)Kind.StrengthLoss][0], "mod");
         Check.Equal(0, Feed.Mismatches(fight).Count, "no mismatch");
     }
 
     [Test]
-    public static void EachKindIsMeasuredWithTheOthersStillOn()
+    public static void EachKindGetsItsEvenShare()
     {
+        // HP lost: 6 as it happened; 8 without Weak, 7 without the Strength loss, 12 without the buff; 10, 16, 15
+        // with two removed; 21 with all three. Each kind's extra, averaged over the six orders of removing them.
         var enemy = new SimEnemy("Enemy 1", Weak: true, StrengthRemoved: 5);
         var fight = Fight(new[] { new SimPlayer("A", 100, 0, Protection: 0.5m) }, new[] { enemy }, new SimAttack(0, 0, 21, 1));
-        int[][] truth = Feed.Truth(fight);
-        Check.Equal(2, truth[(int)Kind.Weak][0], "8 - 6");
-        Check.Equal(1, truth[(int)Kind.StrengthLoss][0], "7 - 6");
-        Check.Equal(6, truth[(int)Kind.Protection][0], "12 - 6");
-        Check.Equal(0, Feed.Mismatches(fight).Count, "the mod agrees on each");
+        decimal[][] truth = Feed.Truth(fight);
+        Check.Equal(23m / 6m, truth[(int)Kind.Weak][0], "Weak");
+        Check.Equal(17m / 6m, truth[(int)Kind.StrengthLoss][0], "Strength loss");
+        Check.Equal(50m / 6m, truth[(int)Kind.Protection][0], "the buff");
     }
 
     [Test]
-    public static void TheThreeTogetherAreComparedWithTheBareAttack()
+    public static void TheThreeTogetherAddUpExactly()
     {
         var enemy = new SimEnemy("Enemy 1", Weak: true, StrengthRemoved: 5);
         var fight = Fight(new[] { new SimPlayer("A", 100, 0, Protection: 0.5m) }, new[] { enemy }, new SimAttack(0, 0, 21, 1));
-        Joint joint = Feed.JointMismatches(fight).Single();
-        Check.Equal(9, joint.Mod, "2 + 1 + 6");
-        Check.Equal(15, joint.Truth, "21 - 6: 6 HP went to nobody");
+        decimal[][] truth = Feed.Truth(fight);
+        int[][] mod = Feed.Credit(fight);
+        Check.Equal(23m / 6m, truth[(int)Kind.Weak][0], "truth Weak");
+        Check.Equal(17m / 6m, truth[(int)Kind.StrengthLoss][0], "truth Strength loss");
+        Check.Equal(50m / 6m, truth[(int)Kind.Protection][0], "truth buff");
+        Check.Equal(4, mod[(int)Kind.Weak][0], "mod Weak");
+        Check.Equal(3, mod[(int)Kind.StrengthLoss][0], "mod Strength loss");
+        Check.Equal(8, mod[(int)Kind.Protection][0], "mod buff");
+        Check.Equal(0, Feed.Mismatches(fight).Count, "each within a whole HP");
+        Check.Equal(0, Feed.JointMismatches(fight).Count, "4 + 3 + 8 = 21 - 6");
     }
 
     [Test]
@@ -105,14 +148,13 @@ public static class RefereeTests
     }
 
     [Test]
-    public static void AWhatIfDeathIsAKnownMismatch()
+    public static void AWhatIfDeathNowAgrees()
     {
-        // Three hits of 10 taken to 0 on a 15 HP player: only 15 could be saved; each hit is capped at 15 on its own.
+        // Three hits of 10 taken to 0 on a 15 HP player: only 15 could be saved (10, then 5, then that version is dead).
         var fight = Fight(new[] { new SimPlayer("A", 15, 0) }, new[] { new SimEnemy("Enemy 1", StrengthRemoved: 10) }, new SimAttack(0, 0, 10, 3));
-        Mismatch found = Feed.Mismatches(fight).Single();
-        Check.Equal(15, found.Truth, "their HP");
-        Check.Equal(30, found.Mod, "claimed three times");
-        Check.True(found.TooMuch, "too much");
+        Check.Equal(15, Feed.Credit(fight)[(int)Kind.StrengthLoss][0], "mod: their HP");
+        Check.Equal(15m, Feed.Truth(fight)[(int)Kind.StrengthLoss][0], "truth: their HP");
+        Check.Equal(0, Feed.Mismatches(fight).Count, "no mismatch");
     }
 
     [Test]
@@ -143,16 +185,16 @@ public static class RefereeTests
     public static void OpenGroundReachesTheAwkwardCases()
     {
         var open = Enumerable.Range(0, 500).Select(Generator.Open).ToList();
-        Check.True(open.Any(s => !Generator.IsMustHold(s)), "something outside must-hold");
         Check.True(open.Any(s => s.Players.Any(p => p.KeepsBlock)), "block kept between rounds");
         Check.True(open.Any(s => s.Enemies.Select(e => e.Weak).Distinct().Count() > 1), "mixed Weak");
         Check.True(open.Any(s => s.Rounds.SelectMany(r => r.Attacks).Any(a => a.Hits > 1)), "multi-hit");
+        Check.True(open.Any(s => s.Rounds.Any(r => r.MidTurn is { Count: > 0 })), "block gained mid-turn");
     }
 
     [Test]
     public static void ShrinkerKeepsTheSameFailure()
     {
-        // A what-if death buried in a bigger fight.
+        // A multi-hit attack by an enemy that lost Strength, buried in a bigger fight.
         var fight = new Scenario(
             new[] { new SimPlayer("A", 15, 0), new SimPlayer("B", 60, 20) },
             new[] { new SimEnemy("Enemy 1", StrengthRemoved: 10), new SimEnemy("Enemy 2", Weak: true) },
@@ -161,7 +203,7 @@ public static class RefereeTests
                 new SimRound(new[] { new SimAttack(1, 1, 12, 2), new SimAttack(0, 0, 10, 3) }, new[] { 0, 5 }),
                 new SimRound(new[] { new SimAttack(1, 1, 9, 1) }, new[] { 0, 0 }),
             });
-        bool Fails(Scenario s) => Feed.Mismatches(s).Any(m => m.Kind == Kind.StrengthLoss && m.TooMuch);
+        bool Fails(Scenario s) => s.Rounds.SelectMany(r => r.Attacks).Any(a => a.Hits >= 2 && s.Enemies[a.Enemy].StrengthRemoved > 0);
         Scenario small = Generator.Shrink(fight, Fails);
         Check.True(Fails(small), "still the same failure");
         Check.Equal(1, small.Players.Count, "one player");
@@ -175,6 +217,14 @@ public static class RefereeTests
         for (int seed = 0; seed < 5000; seed++)
         {
             Scenario fight = Generator.MustHold(seed);
+            IReadOnlyList<Joint> joints = Feed.JointMismatches(fight);
+            if (joints.Count > 0)
+            {
+                Scenario shrunk = Generator.Shrink(fight, s => Generator.IsMustHold(s) && Feed.JointMismatches(s).Count > 0);
+                Joint j = Feed.JointMismatches(shrunk).First();
+                throw new CheckFailed($"seed {seed}: all three together, player {shrunk.Players[j.Player].Name}: mod {j.Mod}, truth {j.Truth}\n{shrunk.Describe()}");
+            }
+
             IReadOnlyList<Mismatch> found = Feed.Mismatches(fight);
             if (found.Count == 0) continue;
             Mismatch first = found[0];
@@ -184,17 +234,26 @@ public static class RefereeTests
         }
     }
 
-    // Measured 2026-11-15 over the same 5,000 must-hold seeds: Weak 2,181, Strength loss 2,280, a teammate's buff 2,600 fights with a non-zero truth; 2,767 fights with a block-breaking multi-hit attack. Floors are 1,000 each.
+    // Measured 2026-11-16 over the same 5,000 must-hold seeds (now the whole space): Weak 1,543, Strength loss 1,899,
+    // a teammate's buff 1,932 fights with a non-zero truth; 2,752 fights with a block-breaking multi-hit attack (floors
+    // 1,000 each); 4,609 with a player at 0 HP in some version of a turn (floor 2,000); 923 with block kept between
+    // rounds (floor 400); 937 with enemies that differ in Weak or Strength loss (floor 400); 2,100 with block gained
+    // mid-turn (floor 1,000).
     // The floors sit well under those counts, so editing the generator can shift them but not empty a kind.
     [Test]
     public static void TheMustHoldFightsStillExerciseEveryKindAndBlockBreakingHits()
     {
         var withTruth = new int[3];
-        int blockBreaking = 0;
+        int blockBreaking = 0, death = 0, keepsBlock = 0, mixed = 0, midTurn = 0;
         for (int seed = 0; seed < 5000; seed++)
         {
             Scenario fight = Generator.MustHold(seed);
-            int[][] truth = Feed.Truth(fight);
+            if (AVersionDies(fight)) death++;
+            if (fight.Players.Any(p => p.KeepsBlock)) keepsBlock++;
+            if (fight.Enemies.Select(e => e.Weak).Distinct().Count() > 1
+                || fight.Enemies.Select(e => e.StrengthRemoved > 0).Distinct().Count() > 1) mixed++;
+            if (fight.Rounds.Any(r => r.MidTurn is { Count: > 0 })) midTurn++;
+            decimal[][] truth = Feed.Truth(fight);
             for (int kind = 0; kind < withTruth.Length; kind++)
                 if (truth[kind].Any(t => t > 0)) withTruth[kind]++;
             // A multi-hit attack into starting block above one hit and below the attack's total.
@@ -207,6 +266,30 @@ public static class RefereeTests
         Check.True(withTruth[(int)Kind.StrengthLoss] >= 1000, $"Strength loss had a non-zero truth in only {withTruth[(int)Kind.StrengthLoss]} fights");
         Check.True(withTruth[(int)Kind.Protection] >= 1000, $"A teammate's buff had a non-zero truth in only {withTruth[(int)Kind.Protection]} fights");
         Check.True(blockBreaking >= 1000, $"Only {blockBreaking} fights had a multi-hit attack breaking through block");
+        Check.True(death >= 2000, $"Only {death} fights had a player reach 0 HP in some version of a turn");
+        Check.True(keepsBlock >= 400, $"Only {keepsBlock} fights had a player keep block between rounds");
+        Check.True(mixed >= 400, $"Only {mixed} fights had enemies that differ in Weak or Strength loss");
+        Check.True(midTurn >= 1000, $"Only {midTurn} fights had block gained mid-turn");
+    }
+
+    /// <summary>A player reaches 0 HP in some version of some turn (the real one included), each turn from its real start.</summary>
+    private static bool AVersionDies(Scenario fight)
+    {
+        int[][] real = Simulator.TurnLosses(fight, Without.Nothing);
+        for (int w = 0; w < 8; w++)
+        {
+            int[][] lost = Simulator.TurnLosses(fight, (Without)w);
+            for (int p = 0; p < fight.Players.Count; p++)
+            {
+                int hp = fight.Players[p].Hp;
+                for (int r = 0; r < lost.Length; r++)
+                {
+                    if (hp > 0 && lost[r][p] >= hp) return true;
+                    hp -= real[r][p];
+                }
+            }
+        }
+        return false;
     }
 
     [Test]
@@ -217,7 +300,7 @@ public static class RefereeTests
         string report = text.ToString();
         Check.True(report.Contains("A what-if death"), "the HP cap heading");
         Check.True(report.Contains("All three together"), "the joint heading");
-        Check.True(report.Contains("Smallest example, shrunk from seed "), "a seed for each example");
+        Check.True(report.Contains("Turn windows: a what-if reaches one turn."), "the rule it judges by");
         Check.True(report.Contains("Not covered:"), "what the referee can't see");
     }
 }

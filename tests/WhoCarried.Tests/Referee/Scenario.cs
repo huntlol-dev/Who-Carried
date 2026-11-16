@@ -14,7 +14,11 @@ public sealed record SimEnemy(string Name, bool Weak = false, int StrengthRemove
 public sealed record SimAttack(int Enemy, int Victim, int Base, int Hits);
 
 /// <param name="BlockGained">Per player, gained after this round's attacks (after block is cleared).</param>
-public sealed record SimRound(IReadOnlyList<SimAttack> Attacks, IReadOnlyList<int> BlockGained);
+/// <param name="MidTurn">Block gained during the round, each after one attack's hits.</param>
+public sealed record SimRound(IReadOnlyList<SimAttack> Attacks, IReadOnlyList<int> BlockGained, IReadOnlyList<SimMidGain>? MidTurn = null);
+
+/// <summary>Block a player gains during an enemy turn, after the round's attack number <paramref name="AfterAttack"/> (zero-based).</summary>
+public sealed record SimMidGain(int AfterAttack, int Player, int Amount);
 
 public sealed record Scenario(IReadOnlyList<SimPlayer> Players, IReadOnlyList<SimEnemy> Enemies, IReadOnlyList<SimRound> Rounds)
 {
@@ -37,10 +41,14 @@ public sealed record Scenario(IReadOnlyList<SimPlayer> Players, IReadOnlyList<Si
         }
         for (int r = 0; r < Rounds.Count; r++)
         {
-            foreach (SimAttack attack in Rounds[r].Attacks)
+            for (int a = 0; a < Rounds[r].Attacks.Count; a++)
             {
+                SimAttack attack = Rounds[r].Attacks[a];
                 string times = attack.Hits switch { 1 => "once", 2 => "twice", _ => $"{attack.Hits} times" };
                 text.AppendLine($"Round {r + 1}: {Enemies[attack.Enemy].Name} hits {Players[attack.Victim].Name} for {attack.Base}, {times}.");
+                foreach (SimMidGain gain in Rounds[r].MidTurn ?? Array.Empty<SimMidGain>())
+                    if (gain.AfterAttack == a)
+                        text.AppendLine($"After {Enemies[attack.Enemy].Name}'s attack: {Players[gain.Player].Name} gains {gain.Amount} block.");
             }
             for (int p = 0; p < Rounds[r].BlockGained.Count; p++)
                 if (Rounds[r].BlockGained[p] > 0)
