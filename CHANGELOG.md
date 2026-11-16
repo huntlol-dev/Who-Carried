@@ -2,7 +2,7 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, [semver](https://semver.org/spec/v2.0.0.html) numbers.
 
-## [Unreleased] — planned as 2.1.0
+## [2.1.0] — 2026-11-16
 
 ### Changed
 
