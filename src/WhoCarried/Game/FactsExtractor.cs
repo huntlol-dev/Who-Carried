@@ -44,7 +44,7 @@ internal static class FactsExtractor
         return model switch
         {
             CardModel card => new(new SourceRef(SourceKind.Card, id, GameText.Title(card.TitleLocString, id)),
-                Safe(() => card.Owner?.NetId)),
+                Safe(() => GameCompat.CardOwner(card)?.NetId)),
             PowerModel power => new(new SourceRef(SourceKind.Power, id, GameText.Title(power.Title, id)),
                 Safe(() => PlayerIdOf(power.Applier) ?? PlayerIdOf(power.Owner))),
             RelicModel relic => new(new SourceRef(SourceKind.Relic, id, GameText.Title(relic.Title, id)),

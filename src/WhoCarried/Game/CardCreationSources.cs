@@ -86,7 +86,7 @@ internal static class CardCreationSources
             {
                 // A recipient is not proof of who supplied a buff.
                 PowerModel power => FactsExtractor.PlayerIdOf(power.Applier),
-                CardModel card => card.Owner?.NetId,
+                CardModel card => GameCompat.CardOwner(card)?.NetId,
                 RelicModel relic => relic.Owner?.NetId,
                 PotionModel potion => potion.Owner?.NetId,
                 OrbModel orb => orb.Owner?.NetId,

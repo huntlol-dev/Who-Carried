@@ -15,6 +15,7 @@ using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.ValueProps;
+using WhoCarried.Core;
 
 namespace WhoCarried.Game;
 
@@ -30,6 +31,8 @@ namespace WhoCarried.Game;
 ///   is LastInvolvedModel.
 /// - Card effects in progress: CombatManager.IsExecutingCardOrPotionEffect, looked up by name; without it the running
 ///   action's owner is used.
+/// - Card owner: read from CardModel's private _owner field (see <see cref="CardOwner"/>); the Owner property if a
+///   version renames it.
 /// </summary>
 internal static class GameCompat
 {
@@ -50,6 +53,8 @@ internal static class GameCompat
     private static readonly Lazy<Func<NControllerManager, bool>?> ControllerModeImpl = new(FindControllerMode);
     private static readonly Lazy<Func<NInputManager, StringName, Key>?> HotkeyImpl = new(FindHotkey);
     private static readonly Lazy<Func<Player, bool>?> ExecutingImpl = new(FindExecuting);
+    private const string CardOwnerField = "_owner";
+    private static readonly Func<CardModel, Player?> CardOwnerRead = FindCardOwner();
     private static readonly FieldInfo? ModelStackField = AccessTools.Field(typeof(PlayerChoiceContext), "_modelStack");
     private static readonly Dictionary<string, string> Forms = new();
 
@@ -87,6 +92,21 @@ internal static class GameCompat
     /// <summary>The models on the context's stack, top first (for the log). Empty if there are none.</summary>
     public static IEnumerable<AbstractModel> ModelStack(PlayerChoiceContext? context) =>
         context != null && ModelStackField?.GetValue(context) is IEnumerable<AbstractModel> stack ? stack : Array.Empty<AbstractModel>();
+
+    /// <summary>
+    /// The player who owns a card, read from the game's own field so another mod's patch on the Owner getter can't
+    /// change it (Guard Allies names the teammate a card is aimed at while it plays; the field keeps who played and
+    /// paid). Identical to <see cref="CardModel.Owner"/> in the game itself. Credit for what a card did reads this;
+    /// who received something (the card drawn, the card made) still reads Owner.
+    /// </summary>
+    public static Player? CardOwner(CardModel card) => CardOwnerRead(card);
+
+    // Building the reader must never stop GameCompat loading: the plain getter is always a safe answer.
+    private static Func<CardModel, Player?> FindCardOwner()
+    {
+        try { return FieldBehind.Reader<CardModel, Player>(nameof(CardModel.Owner), CardOwnerField); }
+        catch (Exception) { return card => card.Owner; }
+    }
 
     /// <summary>Whether a player's card or potion is taking effect right now; null if this game can't say.</summary>
     public static Func<Player, bool>? ExecutingCardOrPotion => ExecutingImpl.Value;
@@ -147,6 +167,7 @@ internal static class GameCompat
             Probe("hotkeys", () => HotkeyImpl.Value),
             ModelStackField == null ? "model stack: MISSING" : "model stack: ok",
             Probe("card effects", () => ExecutingImpl.Value),
+            FieldBehind.HasField<CardModel, Player>(CardOwnerField) ? "card owner: field" : "card owner: MISSING (property)",
             $"inputs: confirm {Confirm ?? "MISSING"}, stick {StickUp ?? "MISSING"}, scroll {ScrollUp ?? "none"}",
         };
         return string.Join("; ", parts);

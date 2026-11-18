@@ -460,11 +460,15 @@ internal static class Tracker
         Support(giver, recipient, SupportKind.Healing, restored, PotionUse.Id ?? SupportGiver.Running());
     }
 
-    /// <summary>Block a player or their pet gained, after modifiers: a teammate's card that gave it names the giver.</summary>
+    /// <summary>
+    /// Block a player or their pet gained, after modifiers: a teammate's card that gave it names the giver (the card's
+    /// real owner, so a card aimed at a teammate through a mod like Guard Allies still credits who played it).
+    /// </summary>
     public static void OnBlockGained(Creature creature, decimal amount, CardModel? cardSource)
     {
         if (FactsExtractor.PlayerIdOf(creature) is not ulong recipient) return;
-        Support(SupportGiver.Find(_run, cardSource?.Owner?.NetId), recipient, SupportKind.Block, (int)amount,
+        ulong? owner = cardSource == null ? null : GameCompat.CardOwner(cardSource)?.NetId;
+        Support(SupportGiver.Find(_run, owner), recipient, SupportKind.Block, (int)amount,
             cardSource?.Id.Entry ?? SupportGiver.Running());
     }
 
