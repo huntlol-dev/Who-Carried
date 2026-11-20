@@ -6,7 +6,7 @@
 
 ### Fixed
 
-- **Block and draws given through Guard Allies now count.** That mod lets you aim a Skill at a teammate, and for that play the game treats the card as theirs, so Who Carried saw them giving the block or draw to themselves and left it out. Credit now goes to the player who played and paid for the card. This works for any mod that lends a card to a teammate the same way; without such a mod nothing changes.
+- **Block and draws given through Guard Allies now count.** That mod lets you aim a Skill at a teammate, and for that play the game treats the card as theirs, so Who Carried saw them giving the block or draw to themselves and left it out. Credit now goes to the player who played and paid for the card. This works for any mod that lends a card to a teammate the same way; without such a mod nothing changes. Checked against the game's own cards on the current version and the beta; not yet tried in a real co-op game with Guard Allies.
 
 ## [2.1.0] — 2026-11-16
 
