@@ -51,6 +51,10 @@ public static class Feed
             {
                 if (sizes[m] != null) continue;
                 var removed = (KeptKinds)m;
+                bool zeroedWithStrength = h.Amount <= 0m && removed.HasFlag(KeptKinds.StrengthLoss) && h.StrengthRemoved > 0;
+                bool coveredRemoved = h.Protection == 0m && removed.HasFlag(KeptKinds.Protection);
+                if (!zeroedWithStrength && !coveredRemoved)
+                    throw new InvalidOperationException($"HitSizes left version {removed} unknown on {h}");
                 // Tracker: DebuffBonusTracker.DamageWithout
                 sizes[m] = Math.Max(0m,
                     (h.Base + h.Strength - (removed.HasFlag(KeptKinds.StrengthLoss) ? 0 : h.StrengthRemoved))

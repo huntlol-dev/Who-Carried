@@ -35,6 +35,7 @@ public static class LogReplay
     private static readonly Regex Bonus = new(Where + @"(.+?) \+(\d+) bonus via (\S+) \((.*)\) on ", RegexOptions.Compiled);
     private static readonly Regex BuffBonus = new(Where + @"(.+?) \+(\d+) buff bonus via (\S+) \((.*)\) on ", RegexOptions.Compiled);
     private static readonly Regex Prevented = new(Where + @"(.+?) prevented (\d+) via (\S+) \((.*)\) \|", RegexOptions.Compiled);
+    private static readonly Regex TookBackPrevented = new(Where + @"(.+?) took back (\d+) via (\S+) \((.*)\) \|", RegexOptions.Compiled);
     private static readonly Regex PetTook = new(Where + @"(.+?) pet (\S+) took (\d+) hp \|", RegexOptions.Compiled);
     private static readonly Regex RunEnded = new(Where + @"run ended: (victory|defeat)", RegexOptions.Compiled);
     private static readonly Regex HpLow = new(Where + @"(.+?) hp low (\d+)/(\d+)$", RegexOptions.Compiled);
@@ -49,6 +50,7 @@ public static class LogReplay
     public const string Died = "died";
     private static readonly Regex Death = new(Where + @"(.+?) " + Died + "$", RegexOptions.Compiled);
     private static readonly Regex Gave = new(Where + @"(.+?) gave (\d+) (energy|cards|block|buffs|draws|protection|healing) to (.+?) \| (.*)$", RegexOptions.Compiled);
+    private static readonly Regex TookBack = new(Where + @"(.+?) took back (\d+) (energy|cards|block|buffs|draws|protection|healing) from (.+?) \| (.*)$", RegexOptions.Compiled);
 
     /// <summary>The first line of a run's events.log, which <see cref="Parse"/> reads the run key back from.</summary>
     public static string HeaderLine(string version, string runKey, DateTime started) =>
@@ -82,6 +84,13 @@ public static class LogReplay
     /// </summary>
     public static string SupportLine(string giver, string recipient, SupportKind kind, int amount, string source) =>
         $"{giver} gave {amount} {SupportWord(kind)} to {recipient} | {source}";
+
+    /// <summary>
+    /// Support given earlier that a later hit took back (see <see cref="RunStats.TakeBackSupport"/>), after its
+    /// "[F.. A..] " prefix, which <see cref="Parse"/> reads back.
+    /// </summary>
+    public static string TakeBackLine(string giver, string recipient, SupportKind kind, int amount, string source) =>
+        $"{giver} took back {amount} {SupportWord(kind)} from {recipient} | {source}";
 
     /// <summary>
     /// Extra damage a teammate's hit did because of a buff this player gave them (Strength), which <see cref="Parse"/>
@@ -181,6 +190,11 @@ public static class LogReplay
                 if (Who(m.Groups[3].Value) is ulong id)
                     stats.RecordDebuffPrevented(id, Power(m.Groups[5].Value, m.Groups[6].Value), Int(m.Groups[4]));
             }
+            else if ((m = TookBackPrevented.Match(line)).Success)
+            {
+                if (Who(m.Groups[3].Value) is ulong id)
+                    stats.TakeBackDebuffPrevented(id, Power(m.Groups[5].Value, m.Groups[6].Value), Int(m.Groups[4]));
+            }
             else if ((m = PetTook.Match(line)).Success)
             {
                 if (Who(m.Groups[3].Value) is ulong id) stats.RecordPetTanked(id, Int(m.Groups[5]));
@@ -189,6 +203,11 @@ public static class LogReplay
             {
                 if (Who(m.Groups[3].Value) is ulong from && Who(m.Groups[6].Value) is ulong to)
                     stats.RecordSupport(from, to, Enum.Parse<SupportKind>(m.Groups[5].Value, ignoreCase: true), Int(m.Groups[4]));
+            }
+            else if ((m = TookBack.Match(line)).Success)
+            {
+                if (Who(m.Groups[3].Value) is ulong from && Who(m.Groups[6].Value) is ulong to)
+                    stats.TakeBackSupport(from, to, Enum.Parse<SupportKind>(m.Groups[5].Value, ignoreCase: true), Int(m.Groups[4]));
             }
             else if ((m = RunEnded.Match(line)).Success)
             {

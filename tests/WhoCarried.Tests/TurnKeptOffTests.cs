@@ -138,6 +138,32 @@ public static class TurnKeptOffTests
     }
 
     [Test]
+    public static void AnUnknownSizeOnAPetsHitMovesItsOwnersBlockByTheRealHit()
+    {
+        var kept = new TurnKeptOff<string>();
+        TurnKept pets = kept.Hit("A", "pet", 10, 20, S(6m, null, 6m, null, 6m, null, 6m, null));
+        Credits(0, 0, 0, pets, "not counted");
+        Check.True(!pets.Counted, "the Weak versions' size was unknown");
+        // Every version took the real 6 off the owner's block, so the owner's hit meets 4 everywhere.
+        TurnKept owners = kept.Hit("A", "A", 4, 50, All(8m));
+        Credits(0, 0, 0, owners, "the owner's hit");
+        Check.Equal(4, owners.WeakBlock, "the Weak version's block moved by the real hit");
+        Check.True(owners.Counted, "every size known");
+    }
+
+    [Test]
+    public static void ADeadVersionStaysDeadWhenTheRealHpRises()
+    {
+        var kept = new TurnKeptOff<string>();
+        // 5 HP: really 3 off; without Weak, 6 kills.
+        Credits(2, 0, 0, kept.Hit("A", "A", 0, 5, WeakOn(3m, 6m)), "dead without Weak");
+        // Healed to 20 before the next hit: the version without Weak is still dead and loses nothing.
+        Credits(-4, 0, 0, kept.Hit("A", "A", 0, 20, All(4m)), "the dead version takes nothing");
+        kept.TurnStarted();
+        Credits(3, 0, 0, kept.Hit("A", "A", 0, 16, WeakOn(3m, 6m)), "alive again next turn");
+    }
+
+    [Test]
     public static void RoundingNeverDriftsMoreThanOneFromTheExactShare()
     {
         var kept = new TurnKeptOff<string>();

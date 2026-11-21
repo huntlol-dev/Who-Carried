@@ -107,13 +107,12 @@ internal static class DebuffBonusTracker
     /// <summary>A real hit's damage before modifiers, and what the game's calculation made of it.</summary>
     internal sealed record Calc(Creature? Dealer, ValueProp Props, decimal Damage, decimal Result);
 
-    private static bool _recalculating;
-
-    /// <summary>The game just worked out a real hit's final damage (see <see cref="ModifyDamagePatch"/>).</summary>
-    public static void OnDamageCalculated(Creature target, Creature? dealer, decimal damage, ValueProp props, decimal result)
-    {
-        if (!_recalculating) Fight.Now.Calcs[target] = new Calc(dealer, props, damage, result);
-    }
+    /// <summary>
+    /// The game just worked out a real hit's final damage (see <see cref="ModifyDamagePatch"/>). The mod's own
+    /// recalculations (<see cref="DamageWithout"/>) never ask for every modifier at once, so they don't land here.
+    /// </summary>
+    public static void OnDamageCalculated(Creature target, Creature? dealer, decimal damage, ValueProp props, decimal result) =>
+        Fight.Now.Calcs[target] = new Calc(dealer, props, damage, result);
 
     /// <summary>
     /// This hit's damage before modifiers, if the game's calculation of it was seen and it matches (same attacker, same
@@ -123,28 +122,6 @@ internal static class DebuffBonusTracker
         Fight.Now.Calcs.Remove(target, out Calc? calc) && ReferenceEquals(calc.Dealer, dealer) && calc.Props == props && calc.Result == amount
             ? calc.Damage
             : null;
-
-    /// <summary>
-    /// The game's own final damage for a hit that starts at <paramref name="damage"/>: every modifier and cap, floored
-    /// at zero, as it works out a real hit. Isn't remembered as a hit. Null if it can't be worked out.
-    /// </summary>
-    public static decimal? Recalculate(IRunState run, Creature target, Creature dealer, decimal damage, ValueProp props, CardModel? cardSource)
-    {
-        _recalculating = true;
-        try
-        {
-            return GameCompat.ModifyDamage(run, target.CombatState, target, dealer, damage, props, cardSource,
-                ModifyDamageHookType.All, CardPreviewMode.None);
-        }
-        catch (Exception)
-        {
-            return null;
-        }
-        finally
-        {
-            _recalculating = false;
-        }
-    }
 
     /// <summary>
     /// Buffs on a player (or pet) that another player applied and that shrink this hit (Covered ×0, Guarded ×0.5),

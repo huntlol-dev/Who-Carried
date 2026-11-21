@@ -307,6 +307,16 @@ public sealed class RunStats
         Entry(GetOrAdd(KeyFor(playerId)).DebuffPrevented, debuff).Amount += hp;
     }
 
+    /// <summary>
+    /// HP credited as prevented earlier in an enemy turn that a later hit showed wasn't (the player would have died a
+    /// hit later anyway). Never takes the entry below 0.
+    /// </summary>
+    public void TakeBackDebuffPrevented(ulong playerId, SourceRef debuff, int hp)
+    {
+        if (hp <= 0 || Get(playerId)?.DebuffPrevented.GetValueOrDefault(debuff.Key) is not SourceTotal total) return;
+        total.Amount = Math.Max(0, total.Amount - hp);
+    }
+
     /// <summary>HP a player's effect took off an enemy without a hit (see <see cref="PlayerTotals.HpCut"/>).</summary>
     public void RecordHpCut(ulong playerId, SourceRef source, int hp)
     {
@@ -336,7 +346,21 @@ public sealed class RunStats
     public void RecordSupport(ulong giver, ulong recipient, SupportKind kind, int amount)
     {
         if (giver == recipient || amount <= 0) return;
-        PlayerTotals totals = GetOrAdd(KeyFor(giver));
+        ChangeSupport(GetOrAdd(KeyFor(giver)), kind, amount);
+    }
+
+    /// <summary>
+    /// Support credited earlier that a later hit showed wasn't given (protection, when the player would have died a
+    /// hit later anyway): off the same total <see cref="RecordSupport"/> adds to, never below 0.
+    /// </summary>
+    public void TakeBackSupport(ulong giver, ulong recipient, SupportKind kind, int amount)
+    {
+        if (giver == recipient || amount <= 0 || Get(giver) is not PlayerTotals totals) return;
+        ChangeSupport(totals, kind, -Math.Min(amount, totals.Given(kind)));
+    }
+
+    private static void ChangeSupport(PlayerTotals totals, SupportKind kind, int amount)
+    {
         switch (kind)
         {
             case SupportKind.Energy: totals.EnergyGiven += amount; break;

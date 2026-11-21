@@ -239,16 +239,21 @@ public static class RefereeTests
     // 1,000 each); 4,609 with a player at 0 HP in some version of a turn (floor 2,000); 923 with block kept between
     // rounds (floor 400); 937 with enemies that differ in Weak or Strength loss (floor 400); 2,100 with block gained
     // mid-turn (floor 1,000).
+    // Measured 2026-11-21 over the same seeds: 1,027 fights where a player reaches 0 HP only in a what-if version, never
+    // as it happened (floor 400); 391 where nobody reaches 0 HP in any version (floor 150).
     // The floors sit well under those counts, so editing the generator can shift them but not empty a kind.
     [Test]
     public static void TheMustHoldFightsStillExerciseEveryKindAndBlockBreakingHits()
     {
         var withTruth = new int[3];
-        int blockBreaking = 0, death = 0, keepsBlock = 0, mixed = 0, midTurn = 0;
+        int blockBreaking = 0, death = 0, whatIfOnly = 0, noDeath = 0, keepsBlock = 0, mixed = 0, midTurn = 0;
         for (int seed = 0; seed < 5000; seed++)
         {
             Scenario fight = Generator.MustHold(seed);
-            if (AVersionDies(fight)) death++;
+            (bool really, bool whatIf) = Deaths(fight);
+            if (really || whatIf) death++;
+            else noDeath++;
+            if (whatIf && !really) whatIfOnly++;
             if (fight.Players.Any(p => p.KeepsBlock)) keepsBlock++;
             if (fight.Enemies.Select(e => e.Weak).Distinct().Count() > 1
                 || fight.Enemies.Select(e => e.StrengthRemoved > 0).Distinct().Count() > 1) mixed++;
@@ -267,15 +272,21 @@ public static class RefereeTests
         Check.True(withTruth[(int)Kind.Protection] >= 1000, $"A teammate's buff had a non-zero truth in only {withTruth[(int)Kind.Protection]} fights");
         Check.True(blockBreaking >= 1000, $"Only {blockBreaking} fights had a multi-hit attack breaking through block");
         Check.True(death >= 2000, $"Only {death} fights had a player reach 0 HP in some version of a turn");
+        Check.True(whatIfOnly >= 400, $"Only {whatIfOnly} fights had a player reach 0 HP only in a what-if version");
+        Check.True(noDeath >= 150, $"Only {noDeath} fights had no player reach 0 HP in any version");
         Check.True(keepsBlock >= 400, $"Only {keepsBlock} fights had a player keep block between rounds");
         Check.True(mixed >= 400, $"Only {mixed} fights had enemies that differ in Weak or Strength loss");
         Check.True(midTurn >= 1000, $"Only {midTurn} fights had block gained mid-turn");
     }
 
-    /// <summary>A player reaches 0 HP in some version of some turn (the real one included), each turn from its real start.</summary>
-    private static bool AVersionDies(Scenario fight)
+    /// <summary>
+    /// Whether a player reaches 0 HP as it happened, and whether one does in a what-if version of some turn (some kind
+    /// removed), each turn from its real start.
+    /// </summary>
+    private static (bool Really, bool WhatIf) Deaths(Scenario fight)
     {
         int[][] real = Simulator.TurnLosses(fight, Without.Nothing);
+        bool really = false, whatIf = false;
         for (int w = 0; w < 8; w++)
         {
             int[][] lost = Simulator.TurnLosses(fight, (Without)w);
@@ -284,12 +295,16 @@ public static class RefereeTests
                 int hp = fight.Players[p].Hp;
                 for (int r = 0; r < lost.Length; r++)
                 {
-                    if (hp > 0 && lost[r][p] >= hp) return true;
+                    if (hp > 0 && lost[r][p] >= hp)
+                    {
+                        if (w == 0) really = true;
+                        else whatIf = true;
+                    }
                     hp -= real[r][p];
                 }
             }
         }
-        return false;
+        return (really, whatIf);
     }
 
     [Test]

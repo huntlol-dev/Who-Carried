@@ -193,6 +193,17 @@ internal static class AfterDeathPatch
     }
 }
 
+/// <summary>Either side's turn is about to start: where the turn that damage kept off is worked out over begins.</summary>
+[HarmonyPatch(typeof(Hook), nameof(Hook.BeforeSideTurnStart))]
+internal static class BeforeSideTurnStartPatch
+{
+    private static void Prefix()
+    {
+        try { Tracker.OnSideTurnStart(); }
+        catch (Exception e) { Tracker.LogError("BeforeSideTurnStart", e); }
+    }
+}
+
 [HarmonyPatch(typeof(Hook), nameof(Hook.BeforeCombatStart))]
 internal static class BeforeCombatStartPatch
 {

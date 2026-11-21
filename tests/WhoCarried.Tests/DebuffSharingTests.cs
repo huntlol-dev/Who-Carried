@@ -33,17 +33,6 @@ public static class DebuffSharingTests
     }
 
     [Test]
-    public static void TwoReducersShareWhatTheyKeptOffTogether()
-    {
-        // A 20-damage attack from an enemy with Weak x0.75 and Shrink x0.75 lands as 11.25: 9 HP kept off in all.
-        int[] shares = DebuffBonus.PreventedShares(11.25m, new[] { 0.75m, 0.75m }, block: 0, hpCap: 50);
-        Check.Equal(9, shares.Sum(), "total kept off");
-        Check.Equal(5, shares[0], "first");
-        Check.Equal(4, shares[1], "second");
-        Check.Equal(DebuffBonus.Prevented(15m, 0.75m, 4, 50), DebuffBonus.PreventedShares(15m, new[] { 0.75m }, 4, 50)[0], "one reducer");
-    }
-
-    [Test]
     public static void OldestStacksWearOffFirst()
     {
         // Wren applies 3; it wears down to 1; Juniper adds 2 (3 on the enemy).

@@ -95,18 +95,6 @@ public static class DebuffBonusTests
     }
 
     [Test]
-    public static void WeakPreventsTheHpItKeepsOffTheTarget()
-    {
-        Check.Equal(3, DebuffBonus.Prevented(7.5m, 0.75m, block: 0, hpCap: 50), "10 -> 7.5: 3 HP saved");
-        Check.Equal(2, DebuffBonus.Prevented(7.5m, 0.75m, block: 8, hpCap: 50), "8 block: 2 -> 0");
-        Check.Equal(0, DebuffBonus.Prevented(7.5m, 0.75m, block: 12, hpCap: 50), "blocked either way");
-        Check.Equal(0, DebuffBonus.Prevented(7.5m, 0.75m, block: 0, hpCap: 6), "6 HP: lethal either way");
-        Check.Equal(4, DebuffBonus.Prevented(6m, 0.6m, block: 0, hpCap: 50), "Paper Krane: 10 -> 6");
-        Check.Equal(0, DebuffBonus.Prevented(10m, 1m, block: 0, hpCap: 50), "no reduction");
-        Check.Equal(0, DebuffBonus.Prevented(10m, 0m, block: 0, hpCap: 50), "zero multiplier is ignored");
-    }
-
-    [Test]
     public static void PreventedShowsOnDefenseAndTheWeakGroup()
     {
         var alice = new PlayerInfo(1, "Alice", "Ironclad", "d85a30");
@@ -141,45 +129,5 @@ public static class DebuffBonusTests
 
         Check.Equal(0, DebuffBonus.Split(5, Array.Empty<(ulong, int)>()).Count, "no weights");
         Check.Equal(7, DebuffBonus.Split(7, new[] { (4UL, 3) })[4], "single applier gets it all");
-    }
-
-    [Test]
-    public static void StrengthLossOnAHitThatStillLandsIsTheStrengthTimesTheMultipliers()
-    {
-        // A 12 attack with 8 Strength taken off: 4 lands.
-        Check.Equal(8, DebuffBonus.StrengthPrevented(4m, 8m, 1m, restored: null, block: 0, hpCap: 50), "12 -> 4");
-        // The same under Vulnerable: 18 -> 6.
-        Check.Equal(12, DebuffBonus.StrengthPrevented(6m, 8m, 1.5m, restored: null, block: 0, hpCap: 50), "x1.5");
-        Check.Equal(0, DebuffBonus.StrengthPrevented(4m, 8m, 1m, restored: null, block: 12, hpCap: 50), "blocked either way");
-    }
-
-    [Test]
-    public static void StrengthLossThatZeroesAHitCreditsTheWholeAttack()
-    {
-        // An 8 attack with 8 Strength taken off lands as exactly 0.
-        Check.Equal(8, DebuffBonus.StrengthPrevented(0m, 8m, 1m, restored: 8m, block: 0, hpCap: 50), "8 -> 0");
-    }
-
-    [Test]
-    public static void StrengthLossBelowZeroCreditsOnlyTheAttackNotTheExcessStrength()
-    {
-        // A 6 attack with 8 Strength taken off: the game floors -2 at 0. 6 was kept off, not 8.
-        Check.Equal(6, DebuffBonus.StrengthPrevented(0m, 8m, 1m, restored: 6m, block: 0, hpCap: 50), "6 -> 0");
-    }
-
-    [Test]
-    public static void AZeroedHitStillGoesThroughBlockAndHp()
-    {
-        Check.Equal(0, DebuffBonus.StrengthPrevented(0m, 8m, 1m, restored: 6m, block: 10, hpCap: 50), "block would have taken it all");
-        Check.Equal(2, DebuffBonus.StrengthPrevented(0m, 8m, 1m, restored: 6m, block: 4, hpCap: 50), "2 past block");
-        Check.Equal(9, DebuffBonus.StrengthPrevented(0m, 8m, 1.5m, restored: 9m, block: 0, hpCap: 50), "6 x1.5 Vulnerable");
-        Check.Equal(3, DebuffBonus.StrengthPrevented(0m, 8m, 1m, restored: 6m, block: 0, hpCap: 3), "capped at HP");
-    }
-
-    [Test]
-    public static void AZeroedHitWhoseFullSizeIsUnknownGetsNoCredit()
-    {
-        // Adding the Strength back to 0 would claim 8 whether the attack was 1 or 100.
-        Check.Equal(0, DebuffBonus.StrengthPrevented(0m, 8m, 1m, restored: null, block: 0, hpCap: 50), "no restored value");
     }
 }

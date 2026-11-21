@@ -79,4 +79,30 @@ public static class RunStatsTests
         Check.Equal(0, s.Get(1)!.DamageDealt, "not damage");
         Check.True(s.Get(2) == null, "nobody else");
     }
+
+    [Test]
+    public static void TakeBackFloorsAtZero()
+    {
+        var weak = new SourceRef(SourceKind.Power, "WEAK_POWER", "Weak");
+        var s = new RunStats();
+        s.RecordDebuffPrevented(1, weak, 3);
+        s.TakeBackDebuffPrevented(1, weak, 5);
+        Check.Equal(0, s.Get(1)!.DebuffPrevented[weak.Key].Amount, "never below 0");
+        s.TakeBackDebuffPrevented(2, weak, 4);
+        Check.Equal(0, s.Get(2)?.DebuffPrevented.GetValueOrDefault(weak.Key)?.Amount ?? 0, "nothing to take back from");
+    }
+
+    [Test]
+    public static void TakeBackSupportSubtracts()
+    {
+        var s = new RunStats();
+        s.RecordSupport(1, 2, SupportKind.Protection, 5);
+        s.TakeBackSupport(1, 2, SupportKind.Protection, 2);
+        Check.Equal(3, s.Get(1)!.DamagePreventedForTeam, "taken back");
+        s.TakeBackSupport(1, 2, SupportKind.Protection, 9);
+        Check.Equal(0, s.Get(1)!.DamagePreventedForTeam, "never below 0");
+        s.RecordSupport(1, 2, SupportKind.Block, 4);
+        s.TakeBackSupport(1, 1, SupportKind.Block, 4);
+        Check.Equal(4, s.Get(1)!.BlockGiven, "help to yourself was never counted, so nothing comes off");
+    }
 }

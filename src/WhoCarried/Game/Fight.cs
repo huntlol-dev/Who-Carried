@@ -35,8 +35,8 @@ internal sealed class Fight
     /// <summary>Each target's next hit as the game's damage calculation worked it out (<see cref="DebuffBonusTracker"/>).</summary>
     public Dictionary<Creature, DebuffBonusTracker.Calc> Calcs { get; } = new(ReferenceEqualityComparer.Instance);
 
-    /// <summary>HP that Weak, Strength loss and teammates' protection kept off enemy hits, and each one's what-if block (<see cref="KeptOff{TKey}"/>).</summary>
-    public KeptOff<Creature> KeptOff { get; } = new(ReferenceEqualityComparer.Instance);
+    /// <summary>HP that Weak, Strength loss and teammates' protection kept off enemy hits, worked out per turn (<see cref="TurnKeptOff{TKey}"/>).</summary>
+    public TurnKeptOff<Creature> KeptOff { get; } = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>What mods' armour layers ate on each creature's current hit (<see cref="AbsorbLayers"/>).</summary>
     public AbsorbLedger Absorbed { get; } = new();

@@ -245,4 +245,33 @@ public static class ReplayTests
         Check.True(!json.Contains("BonusDamage"), "a computed sum isn't written into stats.dat");
         Check.True(json.Contains("BuffBonus"), "the buff bonus itself is");
     }
+
+    [Test]
+    public static void ReplayReadsTakeBacks()
+    {
+        var weak = new SourceRef(SourceKind.Power, "WEAK_POWER", "Weak");
+        string[] log =
+        {
+            "player 1 = Ash (The Regent) #d85a30",
+            "player 2 = Moth (The Silent) #7fff00",
+            "[F3 A1] fight start: Cultist",
+            "[F3 A1] Ash prevented 4 via WEAK_POWER (Weak) | CULTIST hit Moth for 6 (x0.75, block 0)",
+            "[F3 A1] Ash took back 1 via WEAK_POWER (Weak) | CULTIST hit Moth for 6, credited earlier this turn",
+            "[F3 A1] " + LogReplay.SupportLine("Ash", "Moth", SupportKind.Protection, 5, "GUARDED_POWER"),
+            "[F3 A1] " + LogReplay.TakeBackLine("Ash", "Moth", SupportKind.Protection, 2, "GUARDED_POWER"),
+        };
+        Check.Equal("Ash took back 2 protection from Moth | GUARDED_POWER",
+            LogReplay.TakeBackLine("Ash", "Moth", SupportKind.Protection, 2, "GUARDED_POWER"), "line");
+        PlayerTotals replayed = LogReplay.Parse(log).Stats.Get(1)!;
+        Check.Equal(3, replayed.DebuffPrevented[weak.Key].Amount, "prevented, less what was taken back");
+        Check.Equal(3, replayed.DamagePreventedForTeam, "protection, less what was taken back");
+
+        var live = new RunStats();
+        live.RecordDebuffPrevented(1, weak, 4);
+        live.TakeBackDebuffPrevented(1, weak, 1);
+        live.RecordSupport(1, 2, SupportKind.Protection, 5);
+        live.TakeBackSupport(1, 2, SupportKind.Protection, 2);
+        Check.Equal(live.Get(1)!.DebuffPrevented[weak.Key].Amount, replayed.DebuffPrevented[weak.Key].Amount, "same as live");
+        Check.Equal(live.Get(1)!.DamagePreventedForTeam, replayed.DamagePreventedForTeam, "same as live");
+    }
 }

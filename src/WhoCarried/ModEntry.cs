@@ -33,6 +33,7 @@ public static class ModEntry
         typeof(PotionUsePatch),
         typeof(AfterCardDrawnPatch),
         typeof(CardGeneratedPatch),
+        typeof(BeforeSideTurnStartPatch),
         typeof(BeforeCombatStartPatch),
         typeof(AfterCombatEndPatch),
         typeof(RunEndedPatch),
