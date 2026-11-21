@@ -41,6 +41,7 @@ internal static class Climb
         Tween? tween = null;
         Color[] colors = Array.Empty<Color>();
         int[] order = Array.Empty<int>();
+        // Fonts and pictures are looked up at each draw: the game can dispose ones kept from earlier.
         Font? Caps() => RecapTheme.Tracked(true, k.F(1));
 
         float X(int i) => fights <= 1 ? width / 2 : 20 + i * (width - 40) / (fights - 1);
@@ -50,6 +51,7 @@ internal static class Climb
         chart.Draw += () =>
         {
             if (fights == 0) return;
+            // Pictures are looked up at each draw: the game can dispose a handle kept from earlier.
             if (GameArt.Get(GameArt.Dot) is Texture2D dot)
             {
                 Vector2 size = dot.GetSize();

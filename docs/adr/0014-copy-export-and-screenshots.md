@@ -27,7 +27,7 @@ Moved here from code comments on 2026-11-21 (see [ADR 1](0001-no-code-comments.m
 
   The Windows clipboard: the PNG, which Chromium apps (Discord, Slack, Chrome) read first, and a DIB for everything else. Under Proton, Wine hands both to the Linux desktop (image/png, image/bmp).
 
-- **`var owner = new IntPtr(DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.WindowHandle));`** (`src/WhoCarried/UI/ImageClipboard.cs`)
+- **`var owner = new IntPtr(DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.WindowHandle));`** (`src/WhoCarried/UI/ImageClipboard.cs`) · also a comment in the code
 
   The clipboard belongs to a window: SetClipboardData can fail without one.
 

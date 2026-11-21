@@ -30,7 +30,7 @@ Moved here from code comments on 2026-11-21 (see [ADR 1](0001-no-code-comments.m
 
 - **`public static bool CountsOn(bool enemy, bool gameContentActed) => !(enemy && gameContentActed);`** (`src/WhoCarried/Core/AbsorbLedger.cs`)
 
-  Whether what a layer took off counts as armour. The game's own content only caps HP loss on enemies (Slippery, Hardened Shell): that isn't block anyone knocked off. On players every layer counts, as the absorb spec decided.
+  Whether what a layer took off counts as armour. The comment said "The game's own content only caps HP loss on enemies (Slippery, Hardened Shell): that isn't block anyone knocked off. On players every layer counts, as the absorb spec decided." Checked against v0.113 on 2026-11-21, that is not true: Buffer, Intangible, Tungsten Rod and Beating Remnant also cut HP loss, on players, and The Boot changes it too. So on a player those count as damage the player blocked (and towards Wall), which the absorb spec, written about mods' armour, never considered. Not yet seen in a real game.
 
 - **`public static class AmplifierParts`** (`src/WhoCarried/Core/AmplifierParts.cs`)
 
@@ -112,7 +112,7 @@ The even share: what the three kinds kept off together (HP lost with all removed
 
   The game just worked out a real hit's final damage (see `ModifyDamagePatch`). The mod's own recalculations (`DamageWithout`) never ask for every modifier at once, so they don't land here.
 
-- **`public static void AdjustStrengthLoss(Creature enemy, ulong player, int delta)`** (`src/WhoCarried/Game/DebuffBonusTracker.cs`)
+- **`public static void AdjustStrengthLoss(Creature enemy, ulong player, int delta)`** (`src/WhoCarried/Game/DebuffBonusTracker.cs`) · also a comment in the code
 
   Lasting Strength a player took off an enemy (Malaise). Negative Strength from a player adds to it; a temporary Strength-down debuff from that player takes its own amount back out, because it lowered Strength the same way and is counted on its own.
 
@@ -124,7 +124,7 @@ The even share: what the three kinds kept off together (HP lost with all removed
 
   The game's damage calculation, run for previews as well as real hits. For a real hit (every modifier, no preview) this remembers the damage it started from, which BeforeDamageReceived doesn't pass: the result is floored at zero, so it's the only way to tell how big a hit was that Strength loss took to nothing.
 
-- **`[HarmonyPatch(typeof(Hook), nameof(Hook.ModifyHpLost))]`** (`src/WhoCarried/Game/Patches.cs`)
+- **`[HarmonyPatch(typeof(Hook), nameof(Hook.ModifyHpLost))]`** (`src/WhoCarried/Game/Patches.cs`) · also a comment in the code
 
   The game's HP-loss calculation: the one place every layer between block and HP settles, whoever added it. What a layer ate is the difference between what went in and what came out (see `AbsorbLayers`). Runs last of all the patches on this method, so it sees what other mods' layers left behind.
 
@@ -136,7 +136,7 @@ The even share: what the three kinds kept off together (HP lost with all removed
 
   One buff holds every stack, and it names only whoever applied it first, so each stack's giver is kept here.
 
-- **`if (from != recipient) Adjust(owner, from, -change);`** (`src/WhoCarried/Game/StrengthGifts.cs`)
+- **`if (from != recipient) Adjust(owner, from, -change);`** (`src/WhoCarried/Game/StrengthGifts.cs`) · also a comment in the code
 
   Its Strength arrives as a StrengthPower change too; the buff itself is read live, so take it back out here.
 
@@ -160,7 +160,7 @@ The even share: what the three kinds kept off together (HP lost with all removed
 
   The HP that Weak-style debuffs and Strength loss on the attacker, and teammates' protection on the victim, kept off an enemy hit, each kind its even share worked out over the turn (`TurnKeptOff{TKey}`). Every enemy hit goes in, whatever it carries, since it uses up block and HP in every version. A kind's share is split between whoever applied it on this hit; a negative share takes back what was credited earlier this turn.
 
-- **`if (sizes[m] != null || baseDamage is not decimal start) continue;`** (`src/WhoCarried/Game/Tracker.cs`)
+- **`if (sizes[m] != null || baseDamage is not decimal start) continue;`** (`src/WhoCarried/Game/Tracker.cs`) · also a comment in the code
 
   Arithmetic can't undo a hit taken to 0 or a ×0 buff: the game works it out again from where it started.
 
@@ -192,7 +192,7 @@ The even share: what the three kinds kept off together (HP lost with all removed
 
   A player's attack on an enemy about to land: if teammates gave them Strength, it waits for its result in `Fight.GiftedHits`. Any earlier one for the same enemy is dropped, so a hit that never landed can't lend its gifts to the next.
 
-- **`decimal multiplier = DebuffBonusTracker.DamageMultiplier(_run, target, dealer, props, cardSource);`** (`src/WhoCarried/Game/Tracker.cs`)
+- **`decimal multiplier = DebuffBonusTracker.DamageMultiplier(_run, target, dealer, props, cardSource);`** (`src/WhoCarried/Game/Tracker.cs`) · also a comment in the code
 
   The card's enchantment (Instinct x2) multiplies the damage before Strength is added, so it isn't Strength's.
 

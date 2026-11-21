@@ -21,7 +21,7 @@ Moved here from code comments on 2026-11-21 (see [ADR 1](0001-no-code-comments.m
 
 - **`internal sealed class PadInput`** (`src/WhoCarried/UI/PadInput.cs`)
 
-  Controller (and keyboard) input for the open recap. The panel takes key focus, so every non-mouse press reaches its GuiInput before the game's input manager, hotkeys and focus navigation. Each is translated through the game's own bindings into a `PadCommand`, acted on, and swallowed whether it meant anything or not. Mouse input and F8 (polled) are untouched. docs/design/specs/2026-09-13-controller-support-design.md.
+  Controller (and keyboard) input for the open recap. The panel takes key focus, so every non-mouse press reaches its GuiInput before the game's input manager, hotkeys and focus navigation. Each is translated through the game's own bindings into a `PadCommand`, acted on, and swallowed whether it meant anything or not. Mouse input and the recap's hotkey (polled; F8 by default) are untouched. docs/design/specs/2026-09-13-controller-support-design.md.
 
 - **`private static readonly (StringName Action, PadCommand Command)[] Stick = Present(`** (`src/WhoCarried/UI/PadInput.cs`)
 
@@ -31,7 +31,7 @@ Moved here from code comments on 2026-11-21 (see [ADR 1](0001-no-code-comments.m
 
   Listens on `root`: takes key focus, translates every non-mouse press into a `PadCommand` and hands it to `onCommand`. `onMouseMode` runs when the game switches back to the mouse. If the game's controller bindings can't be read, controller support is off for the session (one log line), the page works as before with the mouse, and this returns null.
 
-- **`var signals = new[]`** (`src/WhoCarried/UI/PadInput.cs`)
+- **`var signals = new[]`** (`src/WhoCarried/UI/PadInput.cs`) · also a comment in the code
 
   Switching to controller mode moves focus to the game's default control: take it back at once, so a press in the same frame can't reach the game.
 

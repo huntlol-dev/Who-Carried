@@ -89,6 +89,7 @@ internal static class ImageClipboard
             }
             try
             {
+                // The clipboard belongs to a window: SetClipboardData can fail without one.
                 var owner = new IntPtr(DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.WindowHandle));
                 if (owner == IntPtr.Zero) return "no game window to own the clipboard";
                 if (!Open(owner)) return "clipboard busy";

@@ -50,6 +50,7 @@ internal static class HistoryFilters
         HistoryFilter filter = view.Filter;
         int Count(HistoryFilter f) => HistoryList.Count(view.Runs, f);
 
+        // Rebuilding the row happens after the click is over, never inside the button's own signal.
         void Choose(HistoryFilter next, string? on)
         {
             if (next == filter) return;
@@ -374,6 +375,7 @@ internal static class HistoryFilters
 
         shade.AddChild(panel);
         host.AddChild(shade);
+        // Sized once it's in the tree (the fonts only measure there): the whole list, scrolling past 440 px.
         void Fit()
         {
             if (!GodotObject.IsInstanceValid(panel)) return;

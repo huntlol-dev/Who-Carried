@@ -52,6 +52,9 @@ internal static class RecapPanel
         void Copy() => onCopy(handle!);
         void ShowCopied(bool copied)
         {
+            // Hold the width the slab has now before its word changes: a substitute font (Chinese) can widen the label
+            // after HoldWidth's first measure, and the shorter "Copied" would drop the slab back to that narrower hold,
+            // moving Export as image left while it shows.
             copy.CustomMinimumSize = new Vector2(Math.Max(copy.CustomMinimumSize.X, copy.Size.X), copy.CustomMinimumSize.Y);
             copy.Text = Loc.Text(copied ? "WHO_CARRIED.action.copied" : "WHO_CARRIED.action.copy_image");
             copy.AddThemeColorOverride("font_color", copied ? RecapTheme.Green : copyIdle);
@@ -117,6 +120,9 @@ internal static class RecapPanel
         row.Position = new Vector2(stageLeft + k.U(30), 0);
         row.Size = new Vector2(screenWidth - 2 * (stageLeft + k.U(30)), k.U(68));
         bar.AddChild(row);
+        // Sized properly once Close is placed: see the end of this method. The row's last child is the status label,
+        // which takes the room left and right-aligns to the row's edge — left at full width it runs under Close, and
+        // every export message loses its tail.
 
         HBoxContainer title = k.Row(0);
         title.AddChild(Kit.Center(k.Strong(RecapTexts.ModName + " · ", 30)));
@@ -146,12 +152,21 @@ internal static class RecapPanel
         hotkey = new HotkeyLine(cap, keyText, keyHint, look => HewnStone.Dress(cap, k, look));
         if (HotkeyBinding.Name == null) hotkey.Look(HewnStone.CapLook.Unbound);
 
+        // The status fills the room the readouts leave, its words against the row's right edge, and wraps onto a second
+        // line when a message is longer than that room. On one line it had to be as wide as its message, so a long one
+        // (a failed copy's) widened the row past its edge and ran under Close. Wrapped, it needs no width of its own,
+        // and nothing to its left moves.
         status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         status.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         status.HorizontalAlignment = HorizontalAlignment.Right;
         row.AddChild(Kit.Center(status));
 
         HBoxContainer closing = Closing(k, hints, Loc.Text("WHO_CARRIED.action.close"), onClose);
+        // Close is placed by hand rather than by the row, so it has to centre itself on the row's band the way
+        // Kit.Center does for everything in it — otherwise the key line and Close sit at different heights.
+        // It's placed again whenever its size changes: a substitute font (Chinese) can widen the word after this first
+        // measure, and a right edge fixed from the old width pushed Close off the screen.
+        // The room the row was given: Godot grows a row to its content, so its Size can't say it overflowed.
         float rowRoom = 0;
         void PlaceClosing()
         {
@@ -161,6 +176,8 @@ internal static class RecapPanel
             row.Size = new Vector2(rowRoom, k.U(68));
             FitKeys();
         }
+        // The hotkey line gives way when the row can't hold it (an older run's dated title, in Chinese): otherwise it
+        // runs on under Close.
         void FitKeys()
         {
             if (!GodotObject.IsInstanceValid(keys)) return;
@@ -361,6 +378,9 @@ internal static class RecapPanel
         HewnStone.Lift(copy, k);
         hints.MouseOnly(copy);
         hints.MouseOnly(copyShadow);
+        // Export as image follows Copy, and each stone after it follows the one before. They all move along if a word
+        // comes out wider once it's drawn: a substitute font (Chinese) can widen a word after the first measure, as it
+        // did Close's. An older run's recap adds "Back to latest run" (bronze); the recap adds "Run history" (plain).
         var followers = new List<Button> { save };
         if (chrome?.OnLatest is Action onLatest)
         {

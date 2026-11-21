@@ -290,10 +290,13 @@ internal static class ScoreboardTab
             panel.AddThemeStyleboxOverride("panel", style);
             VBoxContainer group = k.Column(7);
             HBoxContainer who = k.Who(RecapTexts.Name(item.Source.PlayerLabel), item.Source.IconKey, color);
+            // Built only when gold is on: a never-parented row and label would leak two nodes per player otherwise.
             HBoxContainer? coin = null;
             Label? earned = null;
             if (gold)
             {
+                // The name gives way to the gold: it trims with "…" before the two can touch. It's found as Who's label,
+                // not by its place in the row, so something added to Who can't break every copy.
                 Label name = who.GetChildren().OfType<Label>().Last();
                 name.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;

@@ -19,6 +19,8 @@ using WhoCarried.UI;
 
 namespace WhoCarried.Game;
 
+// Parameter names must match the game's method parameters exactly (Harmony binds by name).
+
 [HarmonyPatch(typeof(Hook), nameof(Hook.AfterDamageGiven))]
 internal static class AfterDamageGivenPatch
 {
@@ -52,6 +54,11 @@ internal static class ModifyDamagePatch
     }
 }
 
+/// <summary>
+/// The game's HP-loss calculation: the one place every layer between block and HP settles, whoever added it. What a
+/// layer ate is the difference between what went in and what came out (see <see cref="AbsorbLayers"/>).
+/// Runs last of all the patches on this method, so it sees what other mods' layers left behind.
+/// </summary>
 [HarmonyPatch(typeof(Hook), nameof(Hook.ModifyHpLost))]
 internal static class ModifyHpLostPatch
 {
@@ -59,6 +66,8 @@ internal static class ModifyHpLostPatch
     private static void Postfix(Creature target, decimal amount, HpLossHookPhase phases, decimal __result,
                                 ref IEnumerable<AbstractModel> modifiers)
     {
+        // Real damage settles one phase at a time; a call naming several is a preview and never removes HP. Checked by
+        // shape, not by name: the phase numbers differ between game versions (see HpLossPhases).
         if (!HpLossPhases.IsSingle((int)phases)) return;
         try { AbsorbLayers.Measured(target, amount, __result, modifiers); }
         catch (Exception e) { Tracker.LogError("ModifyHpLost", e); }
@@ -189,6 +198,10 @@ internal static class AfterCombatEndPatch
     }
 }
 
+/// <summary>
+/// The run is over. OnEnded returns the saved run up to v0.111 and a result wrapping it from v0.113; Harmony refuses a
+/// __result typed as either on the other game, so take it as object (see <see cref="GameCompat.RunFrom"/>).
+/// </summary>
 [HarmonyPatch(typeof(RunManager), nameof(RunManager.OnEnded))]
 internal static class RunEndedPatch
 {
@@ -215,6 +228,10 @@ internal static class NewRunSetUpPatch
     }
 }
 
+/// <summary>
+/// The game setting up a run loaded from a save: Continue, or joining a co-op run the host reloaded. A co-op guest
+/// takes this path too, even when its reload count is still 0 (v0.107 bumped it only for the host).
+/// </summary>
 [HarmonyPatch]
 internal static class SavedRunSetUpPatch
 {
@@ -261,6 +278,7 @@ internal static class TopBarNavigationPatch
     }
 }
 
+/// <summary>Block removed without a hit: v0.111 and later pass context and remover; v0.107 passed only two arguments.</summary>
 [HarmonyPatch(typeof(CreatureCmd), nameof(CreatureCmd.LoseBlock))]
 internal static class LoseBlockPatch
 {

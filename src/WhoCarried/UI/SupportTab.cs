@@ -138,6 +138,8 @@ internal static class SupportTab
         title.AddChild(Kit.Center(total));
         column.AddChild(title);
 
+        // Whoever gave the most won this kind's award, if they gave enough for it. Built only when it's shown: a
+        // never-parented row and its two labels would leak three nodes per card otherwise.
         HBoxContainer? awardLine = null;
         Label? awardName = null, awardWinner = null;
         if (!compact && showAwards)

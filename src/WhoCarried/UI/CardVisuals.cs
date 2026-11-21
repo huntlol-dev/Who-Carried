@@ -9,6 +9,10 @@ using WhoCarried.Game;
 
 namespace WhoCarried.UI;
 
+/// <summary>
+/// Draws deck cards with the game's own pooled card node. Every card taken from the pool is tracked and handed back,
+/// with its mouse filter restored, by <see cref="ReleaseAll"/>, so the game's own screens never see a modified card.
+/// </summary>
 internal sealed class CardVisuals
 {
     private readonly Func<ulong, string, CardModel?> _cardFor;
@@ -69,6 +73,8 @@ internal sealed class CardVisuals
             holder.AddChild(card);
             card.UpdateVisuals(PileType.Deck, CardPreviewMode.Normal);
             card.Scale = new Vector2(scale, scale);
+            // The game's card node draws centred on its own origin (its grids place cards at cell centres), so
+            // put the origin at the slot's centre.
             card.Position = CardSize * scale / 2;
         }
         catch (Exception e)

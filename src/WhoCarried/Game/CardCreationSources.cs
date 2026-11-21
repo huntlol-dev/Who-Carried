@@ -43,6 +43,7 @@ internal static class CardCreationSources
                 if (hook == null || hook.IsAbstract || !hook.IsVirtual || hook.ContainsGenericParameters ||
                     hook.ReturnType != typeof(Task) || hook.DeclaringType == typeof(AbstractModel) ||
                     hook.GetBaseDefinition() != baseHook) continue;
+                // Harmony must receive the declaring class's MethodInfo, not an inherited reflection wrapper.
                 MethodInfo declared = hook.DeclaringType!.GetMethods(Instance | BindingFlags.DeclaredOnly)
                     .Single(m => m.MetadataToken == hook.MetadataToken);
                 (HookPatching.CanWatch(declared) ? methods : generic).Add(declared);

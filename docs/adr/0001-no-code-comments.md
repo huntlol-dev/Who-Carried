@@ -18,11 +18,12 @@ Three blocks were both an excuse and a decision, so the rows add up to 1,642 for
 
 ## Decision
 
-The code has no comments: no `//`, `/* */`, `///` doc comments, XML `<!-- -->` in project files, or `#` comments in scripts.
+The code has no comments (no `//`, `/* */`, `///` doc comments, XML `<!-- -->` in project files, or `#` comments in scripts), with one exception: a **line warning**.
 
 - A **decision** goes in an ADR in `docs/adr/`: a new one, or a new entry in the one for its area.
 - A **hack** gets fixed, or gets an issue. Not a comment.
 - Anything else a comment would say goes into a name: of a method, a variable, a test.
+- A **line warning** stays in the code: a comment that stops someone making a reasonable-looking change at that exact line that would break something, such as a Harmony quirk, a difference between game versions, a Godot layout trap, a texture the game disposes, or a thread or file-lock hazard. Its decision is also in the ADR, marked "also a comment in the code"; change both together. After the first audit, 73 of the 299 decisions came back as line warnings (158 lines in 36 files); the rest stay ADR-only, because they describe rules (who gets credit, what a number means) that tests cover and that no single line breaks.
 
 A ratchet test enforces it. `CommentRatchetTests` counts comment lines in every `.cs`, `.csproj`, `.props`, `.example` and `.ps1` file under `src/`, `tests/` and `tools/` (and the repo root's `.example` files), and fails when any file has more than `tests/WhoCarried.Tests/Comments/comment-baseline.txt` allows. A second test fails when the baseline allows more than a file has, so the baseline only goes down. The lexer behind it (`CommentLexer`) knows strings, verbatim, interpolated and raw strings, and character literals, so a `//` in a URL is not a comment.
 
@@ -30,5 +31,5 @@ A ratchet test enforces it. `CommentRatchetTests` counts comment lines in every 
 
 - To delete comments again, run the `/delete-comment` skill (`.claude/skills/delete-comment/SKILL.md`). It sorts them the same way and lowers the baseline.
 - `dotnet run --project tests/WhoCarried.Tests -- comments list <file>` lists every comment block with the line of code it sits on; `comments strip <ids-file>` deletes blocks; `comments baseline` lowers the baseline (it refuses to raise one); `comments count` gives the total.
-- A new comment fails the tests. There is no allow-list: if something truly can't be said in code, it goes in an ADR.
+- A new comment fails the tests. A new line warning needs `comments baseline --allow-raise`, and the commit says why; everything else goes in an ADR.
 - Decisions now live in one place per area, and they can go stale there too. When code changes a decision, change its ADR in the same commit.

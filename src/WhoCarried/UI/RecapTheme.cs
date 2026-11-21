@@ -123,6 +123,10 @@ internal static class RecapTheme
         return box;
     }
 
+    /// <summary>
+    /// Loads Kreon once, and again if the game has disposed it: the fonts are shared with the game, which disposes
+    /// resources it unloads (after a fight), and a dead font would stop every label from being made.
+    /// </summary>
     private static void Load()
     {
         bool alive = (_regular == null || GodotObject.IsInstanceValid(_regular)) && (_bold == null || GodotObject.IsInstanceValid(_bold));
@@ -141,6 +145,7 @@ internal static class RecapTheme
         {
             Font? font = FontManager.GetSubstituteFont(language, type);
             if (font == null || GodotObject.IsInstanceValid(font)) return font;
+            // The game's cache may still hold a font released between scenes.
             FontManager.ClearCache();
             font = FontManager.GetSubstituteFont(language, type);
             return font != null && GodotObject.IsInstanceValid(font) ? font : null;

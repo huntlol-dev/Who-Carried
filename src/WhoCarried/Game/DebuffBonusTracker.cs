@@ -134,6 +134,11 @@ internal static class DebuffBonusTracker
 
     private static readonly ConditionalWeakTable<Creature, Dictionary<ulong, int>> StrengthLoss = new();
 
+    /// <summary>
+    /// Lasting Strength a player took off an enemy (Malaise). Negative Strength from a player adds to it; a temporary
+    /// Strength-down debuff from that player takes its own amount back out, because it lowered Strength the same way
+    /// and is counted on its own.
+    /// </summary>
     public static void AdjustStrengthLoss(Creature enemy, ulong player, int delta)
     {
         Dictionary<ulong, int> byPlayer = StrengthLoss.GetOrCreateValue(enemy);
@@ -155,6 +160,7 @@ internal static class DebuffBonusTracker
     public static void AddStacks(PowerModel power, ulong? player, int stacks)
     {
         if (stacks <= 0) return;
+        // The game has already added them: Hook.AfterPowerAmountChanged fires after the amount changes.
         if (IsSharedPile(power)) Piles.GetOrCreateValue(power).Add(player, stacks, power.Amount);
         else Stacks.GetOrCreateValue(power).Add(player, stacks);
     }

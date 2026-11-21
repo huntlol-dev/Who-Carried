@@ -63,6 +63,7 @@ internal static class HistoryRows
             CustomMinimumSize = k.V(D(ListWidth), D(RowHeight)),
             Size = k.V(D(ListWidth), D(RowHeight)),
             SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin,
+            // Pass, not Stop: the wheel has to reach the list's ScrollContainer through the row.
             MouseFilter = Control.MouseFilterEnum.Pass,
             MouseDefaultCursorShape = Control.CursorShape.PointingHand,
         };

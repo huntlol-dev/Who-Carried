@@ -21,9 +21,9 @@ Moved here from code comments on 2026-11-21 (see [ADR 1](0001-no-code-comments.m
 
 - **`public static class LogReplay`** (`src/WhoCarried/Core/LogReplay.cs`)
 
-  Rebuilds a run's stats from the events.log the mod wrote while it was played, applying today's rules: block removed is kept apart from damage dealt, and pet attacks are split by what triggered them. Stats an older log never recorded (creation in older logs, what enemy debuffs cost, Strength-loss prevention, in-fight HP lows, support given to teammates, deaths) stay empty.
+  Rebuilds a run's stats from the events.log the mod wrote while it was played, applying today's rules: block removed is kept apart from damage dealt, and pet attacks are split by what triggered them. Stats an older log never recorded (creation in older logs, Strength-loss prevention, in-fight HP lows, support given to teammates, deaths) stay empty. What enemy debuffs cost is never logged at all (checked 2026-11-21), so a replay never has it, whatever the log's age.
 
-- **`private static readonly Regex Header = new(@"^(?:Who Carried|Run Recap) v\S+ - run (\S+) started", RegexOpt...`** (`src/WhoCarried/Core/LogReplay.cs`)
+- **`private static readonly Regex Header = new(@"^(?:Who Carried|Run Recap) v\S+ - run (\S+) started", RegexOpt...`** (`src/WhoCarried/Core/LogReplay.cs`) · also a comment in the code
 
   Logs written before the rename start with "Run Recap".
 
@@ -31,7 +31,7 @@ Moved here from code comments on 2026-11-21 (see [ADR 1](0001-no-code-comments.m
 
   Written when a saved run is picked up again. Its key wins over the header's: see `RunFolders.FindResumable`.
 
-- **`public static string BuffBonusLine(string giver, SourceRef buff, int amount, string hitter, string detail)`** (`src/WhoCarried/Core/LogReplay.cs`)
+- **`public static string BuffBonusLine(string giver, SourceRef buff, int amount, string hitter, string detail)`** (`src/WhoCarried/Core/LogReplay.cs`) · also a comment in the code
 
   Extra damage a teammate's hit did because of a buff this player gave them (Strength), which `Parse` reads back as a buff bonus. Worded so the Vulnerable-style "bonus via" pattern never matches it.
 
@@ -39,7 +39,7 @@ Moved here from code comments on 2026-11-21 (see [ADR 1](0001-no-code-comments.m
 
   listed again after a Save & Quit resume
 
-- **`if (m.Groups[3].Value == "victory") victory = true;`** (`src/WhoCarried/Core/LogReplay.cs`)
+- **`if (m.Groups[3].Value == "victory") victory = true;`** (`src/WhoCarried/Core/LogReplay.cs`) · also a comment in the code
 
   A victory is final: some mods end the run a second time as a defeat.
 
@@ -51,13 +51,13 @@ Moved here from code comments on 2026-11-21 (see [ADR 1](0001-no-code-comments.m
 
   Together when they're the same run: the folder is named from the stats, which carry the latest key.
 
-- **`bool statsInRoot = File.Exists(statsPath), logInRoot = File.Exists(logPath);`** (`src/WhoCarried/Core/OldRunFiles.cs`)
+- **`bool statsInRoot = File.Exists(statsPath), logInRoot = File.Exists(logPath);`** (`src/WhoCarried/Core/OldRunFiles.cs`) · also a comment in the code
 
   Both looked at before either moves: the log mustn't take its stats file's move for the partner being gone.
 
 - **`public sealed class RunFolders(string root)`** (`src/WhoCarried/Core/RunFolders.cs`)
 
-  The runs\ folder: one folder per run, named yyyy-MM-dd_HHmm_SEED (with -2, -3… on a clash), holding the run's stats.dat, events.log and run.json. A run's files never move once written. Folders not named like a run are never read or deleted: they're the player's.
+  The runs\ folder: one folder per run, named yyyy-MM-dd_HHmm_SEED (with -2, -3… on a clash), holding the run's stats.dat, events.log, run.json and summary.json. A run's files never move once written. Folders not named like a run are never read or deleted: they're the player's.
 
 - **`public int Prune(int keep, string? active, Action<string>? onError = null) => Prune(keep, active, onError, ...`** (`src/WhoCarried/Core/RunFolders.cs`)
 
@@ -68,7 +68,7 @@ Moved here from code comments on 2026-11-21 (see [ADR 1](0001-no-code-comments.m
 
   The unfinished run the game is starting again, or null. Only folders named for this run's seed are opened. A folder whose stats have exactly `runKey` wins; when the game is loading a saved run, the seed alone is enough: a co-op guest's new run is stamped with the guest's clock, but the save it loads later carries the host's. Of several, the one played most recently. Never throws.
 
-- **`if (!first) healed[id] = healed.GetValueOrDefault(id) + Int(p, "hp_healed");`** (`src/WhoCarried/Core/RunHistory.cs`)
+- **`if (!first) healed[id] = healed.GetValueOrDefault(id) + Int(p, "hp_healed");`** (`src/WhoCarried/Core/RunHistory.cs`) · also a comment in the code
 
   The run's first point records the starting HP as "healed" (0 -> start HP); that isn't healing.
 
@@ -88,7 +88,7 @@ Moved here from code comments on 2026-11-21 (see [ADR 1](0001-no-code-comments.m
 
   stats.dat wins on disagreement; the game's saved run (which exists only for a finished run) fills a missing result.
 
-- **`healed[stats.PlayerId] = healed.GetValueOrDefault(stats.PlayerId) + (firstPoint ? 0 : stats.HpHealed);`** (`src/WhoCarried/Game/GameReader.cs`)
+- **`healed[stats.PlayerId] = healed.GetValueOrDefault(stats.PlayerId) + (firstPoint ? 0 : stats.HpHealed);`** (`src/WhoCarried/Game/GameReader.cs`) · also a comment in the code
 
   The run's first point records the starting HP as "healed" (0 -> start HP); that isn't healing.
 
@@ -108,9 +108,9 @@ Moved here from code comments on 2026-11-21 (see [ADR 1](0001-no-code-comments.m
 
   a run left before its first fight ends still has a stats.dat to resume from
 
-- **`if (_stats.Finished && _stats.Victory == true && !isVictory)`** (`src/WhoCarried/Game/Tracker.cs`)
+- **`if (_stats.Finished && _stats.Victory == true && !isVictory)`** (`src/WhoCarried/Game/Tracker.cs`) · also a comment in the code
 
-  Heart of the Spire ends a won run a second time as a defeat; the game's own history keeps the win.
+  The Heart of the Spire mod ends a won run a second time as a defeat; the game's own history keeps the win.
 
 - **`RunStats? saved = RunStatsStore.Load(Path.Combine(folder, RunFolders.StatsFile));`** (`src/WhoCarried/UI/Replay.cs`)
 

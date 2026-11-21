@@ -39,11 +39,11 @@ Moved here from code comments on 2026-11-21 (see [ADR 1](0001-no-code-comments.m
 
   A malformed or newer event must not discard the rest of the run.
 
-- **`private static Func<CardModel, Player?> FindCardOwner()`** (`src/WhoCarried/Game/GameCompat.cs`)
+- **`private static Func<CardModel, Player?> FindCardOwner()`** (`src/WhoCarried/Game/GameCompat.cs`) · also a comment in the code
 
   Building the reader must never stop GameCompat loading: the plain getter is always a safe answer.
 
-- **`Func<CombatManager, Player, bool> call;`** (`src/WhoCarried/Game/GameCompat.cs`)
+- **`Func<CombatManager, Player, bool> call;`** (`src/WhoCarried/Game/GameCompat.cs`) · also a comment in the code
 
   A changed signature leaves this game without the check (the running action's owner stands in), not throwing.
 
@@ -51,7 +51,7 @@ Moved here from code comments on 2026-11-21 (see [ADR 1](0001-no-code-comments.m
 
   What this run is being played with, for run.json. Every field is read on its own: whatever the game won't give (a branch without the call, a mod without a version) is "unknown", and this never throws.
 
-- **`if (midEffect == null)`** (`src/WhoCarried/Game/SupportGiver.cs`)
+- **`if (midEffect == null)`** (`src/WhoCarried/Game/SupportGiver.cs`) · also a comment in the code
 
   Only asked on a game without the card-effect check; a missing member there shouldn't lose the gift.
 
@@ -69,7 +69,7 @@ Moved here from code comments on 2026-11-21 (see [ADR 1](0001-no-code-comments.m
 
 - **`internal static class GameArt`** (`src/WhoCarried/UI/GameArt.cs`)
 
-  The game's own UI art the recap is dressed in: the ancient card frame and banner, energy gems, the top bar, map room icons, stats-screen icons, and power, intent and reward icons that give each award and heading a picture of its own. Loaded on first use and cached; a missing texture comes back as null and the recap draws without it.
+  The game's own UI art the recap is dressed in: banners, energy gems, the top bar, map room icons, stats-screen icons, and power, intent and reward icons that give each award and heading a picture of its own. Loaded on first use and cached; a missing texture comes back as null and the recap draws without it. (Checked 2026-11-21: the ancient card frame entry, GameArt.Frame, is no longer used since the neon cards.)
 
 - **`internal static class HotkeyRebind`** (`src/WhoCarried/UI/HotkeyRebind.cs`)
 

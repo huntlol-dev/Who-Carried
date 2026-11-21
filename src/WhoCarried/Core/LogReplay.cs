@@ -16,6 +16,7 @@ public static class LogReplay
 
     public static string CardGenerationLine(CardGenerationEvent value) =>
         "card-generation " + JsonSerializer.Serialize(value, CardEventJson);
+    // Logs written before the rename start with "Run Recap".
     private static readonly Regex Header = new(@"^(?:Who Carried|Run Recap) v\S+ - run (\S+) started", RegexOptions.Compiled);
     private static readonly Regex Resumed = new(@"^--- resumed run (\S+): \d+ fights restored", RegexOptions.Compiled);
     private static readonly Regex Player = new(@"^player (\d+) = (.+) \((.*)\) #([0-9a-fA-F]{6})$", RegexOptions.Compiled);
@@ -70,6 +71,10 @@ public static class LogReplay
     public static string TakeBackLine(string giver, string recipient, SupportKind kind, int amount, string source) =>
         $"{giver} took back {amount} {SupportWord(kind)} from {recipient} | {source}";
 
+    /// <summary>
+    /// Extra damage a teammate's hit did because of a buff this player gave them (Strength), which <see cref="Parse"/>
+    /// reads back as a buff bonus. Worded so the Vulnerable-style "bonus via" pattern never matches it.
+    /// </summary>
     public static string BuffBonusLine(string giver, SourceRef buff, int amount, string hitter, string detail) =>
         $"{giver} +{amount} buff bonus via {buff.Id} ({buff.Label}) on {hitter}'s hit ({detail})";
 
@@ -183,6 +188,7 @@ public static class LogReplay
             }
             else if ((m = RunEnded.Match(line)).Success)
             {
+                // A victory is final: some mods end the run a second time as a defeat.
                 if (m.Groups[3].Value == "victory") victory = true;
                 else victory ??= false;
             }

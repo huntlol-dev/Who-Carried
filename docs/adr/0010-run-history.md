@@ -47,7 +47,7 @@ Moved here from code comments on 2026-11-21 (see [ADR 1](0001-no-code-comments.m
 
   Everyone in an equal slot: you first ("You", or "Solo" alone), then teammates, then "+N" past four players. All portraits are one size, so they share a centre line and the labels a baseline. Whoever dealt the most wears the crown; `HistoryList.Slots` makes sure they have a slot.
 
-- **`WhoCarried.Core.RunHistory? gameRun = run.HasSummary ? null : GameSavedRuns.Find(RunKeyOf(run.Folder));`** (`src/WhoCarried/UI/RecapUi.cs`)
+- **`WhoCarried.Core.RunHistory? gameRun = run.HasSummary ? null : GameSavedRuns.Find(RunKeyOf(run.Folder));`** (`src/WhoCarried/UI/RecapUi.cs`) · also a comment in the code
 
   The game's saved run is looked up here, on the main thread: its file list is cached without a lock.
 
@@ -59,7 +59,7 @@ Moved here from code comments on 2026-11-21 (see [ADR 1](0001-no-code-comments.m
 
   Reads runs\ on a background thread and hands the list to the page on the main thread. Only the newest read's answer is used. A read that fails is logged and the kept list stays.
 
-- **`string? live = LiveName();`** (`src/WhoCarried/UI/RecapUi.cs`)
+- **`string? live = LiveName();`** (`src/WhoCarried/UI/RecapUi.cs`) · also a comment in the code
 
   The run being played isn't read from its files: an open read can make its next save fail on Windows, and WithLiveRun adds it from memory.
 

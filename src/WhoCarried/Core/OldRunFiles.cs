@@ -22,6 +22,7 @@ public static class OldRunFiles
             string logKey = File.Exists(logPath) ? LogKey(logPath) : "";
             if (statsKey.Length > 0 && logKey.Length > 0 && RunFolders.Seed(statsKey) == RunFolders.Seed(logKey))
                 logKey = statsKey;
+            // Both looked at before either moves: the log mustn't take its stats file's move for the partner being gone.
             bool statsInRoot = File.Exists(statsPath), logInRoot = File.Exists(logPath);
             if (statsKey.Length > 0) MoveOne(statsPath, statsKey, RunFolders.StatsFile, RunFolders.LogFile, logInRoot);
             if (logKey.Length > 0) MoveOne(logPath, logKey, RunFolders.LogFile, RunFolders.StatsFile, statsInRoot);

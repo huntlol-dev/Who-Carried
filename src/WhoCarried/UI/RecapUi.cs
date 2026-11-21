@@ -167,6 +167,11 @@ internal static class RecapUi
         }
     }
 
+    /// <summary>
+    /// Frees the recap and the history page. Cards go back to the game's pool first, before their slots are freed. Each
+    /// root is hidden as it's freed: hidden, it lets go of key focus, and its key reader can't take focus back from what
+    /// opens next in the same frame.
+    /// </summary>
     private static void Clear()
     {
         _generation++;
@@ -222,6 +227,10 @@ internal static class RecapUi
         }).CallDeferred();
     }
 
+    /// <summary>
+    /// The game rescales its canvas whenever the window changes (resizing, fullscreen, and with the Auto aspect ratio
+    /// on its own as screens load), and the recap is laid out for one size. Rebuild the open recap once it settles.
+    /// </summary>
     private static void OnScreenResized()
     {
         if (_resizePending || (Open == null && Page == null)) return;
@@ -336,6 +345,7 @@ internal static class RecapUi
                 Gone(run);
                 return;
             }
+            // The game's saved run is looked up here, on the main thread: its file list is cached without a lock.
             WhoCarried.Core.RunHistory? gameRun = run.HasSummary ? null : GameSavedRuns.Find(RunKeyOf(run.Folder));
             if (SavedRun.Load(run.Folder, gameRun, GameSavedRuns.Today, GameReader.BadgeText) is not SavedRun saved)
             {
@@ -402,6 +412,8 @@ internal static class RecapUi
             ReadBack(version, Array.Empty<RunEntry>(), null, null);
             return;
         }
+        // The run being played isn't read from its files: an open read can make its next save fail on Windows, and
+        // WithLiveRun adds it from memory.
         string? live = LiveName();
         Task.Run(() => (Runs: RunLibrary.Read(runs, live), Newest: runs.Newest())).ContinueWith(done =>
         {

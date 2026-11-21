@@ -258,6 +258,7 @@ internal static class HistoryPage
             _arrow.AddThemeStyleboxOverride("panel", arrowBox);
             _arrow.PivotOffset = _arrow.Size / 2;
             _arrow.RotationDegrees = 45;
+            // It stays on the stage for the page's life (so it's freed with it) and is moved above each new panel.
             _stage.AddChild(_arrow);
 
             _tipBox = k.Tip(D(12), D(6));
@@ -420,6 +421,7 @@ internal static class HistoryPage
         {
             Kit k = _k;
             bool shut = _view.Collapsed.Contains(group);
+            // Pass, not Stop, so the mouse wheel still reaches the list.
             var heading = new Panel { MouseFilter = Control.MouseFilterEnum.Pass, SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin };
             Vector2 size = k.V(D(HistoryRows.ListWidth), D(40));
             heading.CustomMinimumSize = size;
@@ -766,6 +768,7 @@ internal static class HistoryPage
             }
         }
 
+        /// <summary>Runs a change after the click that asked for it is over, so no control is freed inside its own signal.</summary>
         private void AfterClick(string what, Action action) => Callable.From(() =>
         {
             if (GodotObject.IsInstanceValid(Root)) Safe(what, action);

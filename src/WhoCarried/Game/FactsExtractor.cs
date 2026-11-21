@@ -66,6 +66,11 @@ internal static class FactsExtractor
         return new SourceCandidate(new SourceRef(SourceKind.Other, id, label), owner);
     }
 
+    /// <summary>
+    /// The model that started this damage: the top of the context's model stack (LastInvolvedModel on every game
+    /// version). Some effects (things that fire when you're hit) run in a hook context that names its model without
+    /// pushing it, so fall back to that.
+    /// </summary>
     public static SourceCandidate? StackTop(PlayerChoiceContext? context)
     {
         AbstractModel? top = Safe(() => context?.LastInvolvedModel)

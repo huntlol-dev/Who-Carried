@@ -12,6 +12,7 @@ internal static class HewnStone
 
     private static ImageTexture? Texture(HewnStoneArt.Palette palette)
     {
+        // The game disposes textures it unloads; a dead handle has to be redrawn like GameArt re-looks-up its own.
         if (Stones.TryGetValue(palette, out ImageTexture? stone) && (stone == null || GodotObject.IsInstanceValid(stone))) return stone;
         try
         {
@@ -28,6 +29,10 @@ internal static class HewnStone
         return stone;
     }
 
+    /// <summary>
+    /// The stone as a style box. TextureMargin is in texture pixels and must not be scaled — that is the whole point
+    /// of a nine-slice, and dropping it is what made the old buttons stretch. ContentMargin is on screen, so it is.
+    /// </summary>
     private static StyleBox Box(Kit k, Color tint, HewnStoneArt.Palette palette)
     {
         if (Texture(palette) is Texture2D stone)
@@ -55,6 +60,10 @@ internal static class HewnStone
         {
             Text = text,
             FocusMode = Control.FocusModeEnum.None,
+            // Nothing is in the icon slot in mouse mode; PadHints puts the controller glyph there. Pinning its width is
+            // what stops it inflating the button's height, the defect the old Save image button had. The IconMaxWidth
+            // property isn't on this Godot binding, but its theme constant is — and ExpandIcon, the other way round,
+            // reserves the space and then draws the glyph into nothing.
             ExpandIcon = false,
             CustomMinimumSize = new Vector2(0, k.U(height)),
         };

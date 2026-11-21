@@ -104,6 +104,7 @@ internal static class TimelineTab
         chart.Draw += () =>
         {
             if (fights == 0) return;
+            // Looked up at each draw: the game can dispose fonts kept from earlier.
             Font? regular = RecapTheme.Regular, bold = RecapTheme.Bold;
             float max = Top();
             for (int g = 0; g <= 4; g++)

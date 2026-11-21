@@ -17,7 +17,7 @@ public static class CommentCommand
             case "strip":
                 return Strip(root, args.Skip(1).ToArray(), output);
             case "baseline":
-                return Baseline(root, output);
+                return Baseline(root, output, args.Contains("--allow-raise"));
             case "count":
                 return Count(root, output);
             default:
@@ -95,14 +95,19 @@ public static class CommentCommand
             .ToDictionary(p => p[0], p => int.Parse(p[1]), StringComparer.Ordinal);
     }
 
-    static int Baseline(string root, TextWriter output)
+    static int Baseline(string root, TextWriter output, bool allowRaise)
     {
         Dictionary<string, int> current = Current(root);
         Dictionary<string, int> allowed = Allowed(root);
         List<string> raised = current.Where(c => c.Value > allowed.GetValueOrDefault(c.Key)).Select(c => $"{c.Key}: {allowed.GetValueOrDefault(c.Key)} -> {c.Value}").ToList();
-        if (raised.Count > 0)
+        if (raised.Count > 0 && allowRaise)
         {
-            output.WriteLine("The baseline only goes down. Delete these new comments instead:");
+            output.WriteLine("Raised on purpose (--allow-raise); say why in the commit:");
+            foreach (string line in raised) output.WriteLine("  " + line);
+        }
+        else if (raised.Count > 0)
+        {
+            output.WriteLine("The baseline only goes down. Delete these new comments, or pass --allow-raise for a deliberate exception:");
             foreach (string line in raised) output.WriteLine("  " + line);
             return 1;
         }

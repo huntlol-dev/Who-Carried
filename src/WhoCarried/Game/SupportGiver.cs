@@ -11,6 +11,7 @@ internal static class SupportGiver
         ulong? turnEffect = EffectSources.Running is AbstractModel effect ? FactsExtractor.Candidate(effect).OwnerId : null;
         IReadOnlyCollection<ulong>? midEffect = MidEffect(run);
         ulong? actionOwner = null;
+        // Only asked on a game without the card-effect check; a missing member there shouldn't lose the gift.
         if (midEffect == null)
         {
             try { actionOwner = GameCompat.RunningActionOwner(); }

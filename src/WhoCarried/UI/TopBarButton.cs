@@ -170,6 +170,7 @@ internal static class TopBarButton
         {
             try
             {
+                // Null means the game is holding tips back right now; that's not a failure.
                 if (NHoverTipSet.CreateAndShow(owner, GameTip()) is NHoverTipSet set)
                     set.GlobalPosition = owner.GlobalPosition + new Vector2(owner.Size.X - set.Size.X, owner.Size.Y + 20f);
                 return;
@@ -190,6 +191,10 @@ internal static class TopBarButton
         owner.GetNodeOrNull(OwnTipName)?.QueueFree();
     }
 
+    /// <summary>
+    /// The game's tips take their title from its own text tables, which don't have ours: start from one of its plain
+    /// lines and put our words in. Id became get-only in game v0.113, so MemberWrite falls back to its backing field.
+    /// </summary>
     private static IHoverTip GameTip()
     {
         object tip = new HoverTip(new LocString("static_hover_tips", "DECK.description"));

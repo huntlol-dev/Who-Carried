@@ -39,6 +39,7 @@ public sealed record RunHistory(bool Win, int Floors, long StartTime, IReadOnlyL
                         ulong id = p.GetProperty("player_id").GetUInt64();
                         taken[id] = taken.GetValueOrDefault(id) + Int(p, "damage_taken");
                         gold[id] = gold.GetValueOrDefault(id) + Int(p, "gold_gained");
+                        // The run's first point records the starting HP as "healed" (0 -> start HP); that isn't healing.
                         if (!first) healed[id] = healed.GetValueOrDefault(id) + Int(p, "hp_healed");
                         lows.Add(id, Int(p, "current_hp"), Int(p, "max_hp"), Int(p, "damage_taken"));
                     }

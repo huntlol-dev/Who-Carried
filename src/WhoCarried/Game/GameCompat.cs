@@ -73,6 +73,7 @@ internal static class GameCompat
 
     public static Player? CardOwner(CardModel card) => CardOwnerRead(card);
 
+    // Building the reader must never stop GameCompat loading: the plain getter is always a safe answer.
     private static Func<CardModel, Player?> FindCardOwner()
     {
         try { return FieldBehind.Reader<CardModel, Player>(nameof(CardModel.Owner), CardOwnerField); }
@@ -208,6 +209,7 @@ internal static class GameCompat
         if (AccessTools.Method(typeof(CombatManager), "IsExecutingCardOrPotionEffect", new[] { typeof(Player) }) is not MethodInfo method ||
             method.ReturnType != typeof(bool))
             return null;
+        // A changed signature leaves this game without the check (the running action's owner stands in), not throwing.
         Func<CombatManager, Player, bool> call;
         try { call = (Func<CombatManager, Player, bool>)Delegate.CreateDelegate(typeof(Func<CombatManager, Player, bool>), method); }
         catch (Exception) { return null; }

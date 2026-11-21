@@ -20,6 +20,7 @@ internal static class StrengthGifts
             ulong from = Giver(applier, recipient, owner, change) ?? recipient;
             Dictionary<ulong, int> parts = Parts(power);
             parts[from] = parts.GetValueOrDefault(from) + change;
+            // Its Strength arrives as a StrengthPower change too; the buff itself is read live, so take it back out here.
             if (from != recipient) Adjust(owner, from, -change);
         }
         else if (power is StrengthPower && Giver(applier, recipient, owner, change) is ulong giver)

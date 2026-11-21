@@ -77,6 +77,7 @@ internal static class GameArt
 
     public static Texture2D? Get(string name)
     {
+        // The game disposes pictures it unloads, which kills our handle too: look a dead one up again.
         if (Cache.TryGetValue(name, out Texture2D? cached) && (cached == null || GodotObject.IsInstanceValid(cached))) return cached;
         Texture2D? texture = null;
         try

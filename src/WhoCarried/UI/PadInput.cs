@@ -95,6 +95,8 @@ internal sealed class PadInput
         root.FocusExited += OnFocusLost;
         tree.ProcessFrame += OnFrame;
 
+        // Switching to controller mode moves focus to the game's default control: take it back at once, so a press in
+        // the same frame can't reach the game.
         var signals = new[]
         {
             (Signal: NControllerManager.SignalName.MouseDetected, Handler: Callable.From(OnMouseMode)),
@@ -111,7 +113,7 @@ internal sealed class PadInput
                     if (controllers.IsConnected(signal, handler)) controllers.Disconnect(signal, handler);
             GiveFocusBack();
         };
-        Callable.From(Grab).CallDeferred();
+        Callable.From(Grab).CallDeferred(); // the panel's layer can still be on its way into the tree
     }
 
     private void Grab()

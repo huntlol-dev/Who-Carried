@@ -211,6 +211,7 @@ internal sealed class CardFace
     {
         _plaqueText.Text = text.ToUpperInvariant();
         _plaque.Visible = text.Length > 0;
+        // Centred by hand: a container only learns its size after layout, too late for the first frame.
         float width = Kit.Measure(_plaqueText) + 2 * _k.U(_em * 0.9f) + 2 * _k.U(Math.Max(1.2f, _em * 0.12f));
         _plaque.Size = Vector2.Zero;
         _plaque.Position = new Vector2((_k.U(_w) - width) / 2, _k.U(_h * PicHook) - _k.U(_em * 0.2f));
@@ -222,6 +223,7 @@ internal sealed class CardFace
         _tallyText.Text = text;
         Kit.Retight(_tallyText, _tallyHolder);
         _tally.Visible = text.Length > 0;
+        // Placed by hand, like the plaque. The icon is its tallest part, so its height is known before layout.
         float height = _k.U(_em) + 2 * _k.U(_em * TallyPadY);
         float bottom = _k.U(_h * PicHook) - _k.U(_em * 0.45f);
         _tally.Size = Vector2.Zero;

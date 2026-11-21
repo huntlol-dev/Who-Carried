@@ -36,6 +36,8 @@ internal static class EffectSources
         var harmony = new Harmony("whocarried.effects");
         List<MethodInfo> hooks = TurnBoundaryHooks(Models.Types(), out int generic);
         int watched = Patch(harmony, hooks, nameof(EnterEffect), nameof(LeaveEffect));
+        // The overload every other one hands its creatures to: v0.113 added a card source, and the old form now just
+        // passes null on, so one-creature and damage kills skip it there.
         MethodInfo? kill = AccessTools.Method(typeof(CreatureCmd), nameof(CreatureCmd.Kill),
                                new[] { typeof(IReadOnlyCollection<Creature>), typeof(CardModel), typeof(bool) })
                            ?? AccessTools.Method(typeof(CreatureCmd), nameof(CreatureCmd.Kill),
@@ -82,6 +84,7 @@ internal static class EffectSources
         return found.ToList();
     }
 
+    /// <summary>Harmony won't patch an inherited method reflected through a subclass: go back to where it's declared.</summary>
     private static MethodInfo Declared(MethodInfo method) =>
         method.DeclaringType!.GetMethods(Instance | BindingFlags.DeclaredOnly).Single(d => d.MetadataToken == method.MetadataToken);
 

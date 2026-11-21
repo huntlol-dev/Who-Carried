@@ -250,6 +250,7 @@ internal static class DevPreview
 
     private static async Task<Vector2> SettleTimer(Control root, Label label, Control team)
     {
+        // ShowView attaches its first CanvasLayer deferred, so the panel may not have a tree until the next frame.
         var tree = (SceneTree)Engine.GetMainLoop();
         Vector2 previous = new(float.NaN, float.NaN);
         int stable = 0;

@@ -276,6 +276,7 @@ internal static class Tracker
             protectors.Select(p => p.Multiplier).ToList());
         for (int m = 0; m < sizes.Length; m++)
         {
+            // Arithmetic can't undo a hit taken to 0 or a ×0 buff: the game works it out again from where it started.
             if (sizes[m] != null || baseDamage is not decimal start) continue;
             var without = (KeptKinds)m;
             var leaveOut = new List<AbstractModel>();
@@ -523,6 +524,7 @@ internal static class Tracker
         Fight.Now.GiftedHits.Remove(target);
         if (!target.IsEnemy || dealer == null || amount <= 0m || !props.IsPoweredAttack() || _run == null) return;
         if (StrengthGifts.At(dealer) is not { Count: > 0 } gifts) return;
+        // The card's enchantment (Instinct x2) multiplies the damage before Strength is added, so it isn't Strength's.
         decimal multiplier = DebuffBonusTracker.DamageMultiplier(_run, target, dealer, props, cardSource);
         decimal enchant = EnchantMultiplier(cardSource, props);
         if (enchant > 0m) multiplier /= enchant;
@@ -746,6 +748,7 @@ internal static class Tracker
     {
         CardCreationSources.NewFight();
         PotionUse.NewFight();
+        // The Heart of the Spire mod ends a won run a second time as a defeat; the game's own history keeps the win.
         if (_stats.Finished && _stats.Victory == true && !isVictory)
         {
             _log?.Write($"{Where} ignored a later \"defeat\" for a run already won");

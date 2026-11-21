@@ -61,6 +61,11 @@ internal static class GameReader
         return null;
     }
 
+    /// <summary>
+    /// A cached picture that can still be used. The game disposes pictures it unloads (after a fight, on the way to
+    /// the menu), which kills our cached handle to the same picture; a dead one is looked up again. A cached "none"
+    /// stays none.
+    /// </summary>
     private static bool Cached(Dictionary<string, Texture2D?> cache, string key, out Texture2D? texture) =>
         cache.TryGetValue(key, out texture) && (texture == null || GodotObject.IsInstanceValid(texture));
 
@@ -180,6 +185,7 @@ internal static class GameReader
             {
                 taken[stats.PlayerId] = taken.GetValueOrDefault(stats.PlayerId) + stats.DamageTaken;
                 gold[stats.PlayerId] = gold.GetValueOrDefault(stats.PlayerId) + stats.GoldGained;
+                // The run's first point records the starting HP as "healed" (0 -> start HP); that isn't healing.
                 healed[stats.PlayerId] = healed.GetValueOrDefault(stats.PlayerId) + (firstPoint ? 0 : stats.HpHealed);
                 lows.Add(stats.PlayerId, stats.CurrentHp, stats.MaxHp, stats.DamageTaken);
             }
@@ -345,6 +351,10 @@ internal static class GameReader
         return encounter == null ? Loc.Text("WHO_CARRIED.fallback.fight") : GameText.Title(encounter.Title, encounter.Id.Entry);
     }
 
+    /// <summary>
+    /// Solo runs use the "None" platform, whose player id is just 1, so ask Steam for the local persona instead.
+    /// Raw (unescaped) names: our labels are plain text, not BBCode.
+    /// </summary>
     private static string PlayerName(Player p, int index, int playerCount)
     {
         try

@@ -18,6 +18,7 @@ internal sealed class PadHints
     public void OnButton(Button button, StringName action)
     {
         _buttons.Add((button, action, button.Icon));
+        // The fonts only measure once the stone is in the tree, so it's fitted again whenever its size need changes.
         button.MinimumSizeChanged += () => Fit(button);
     }
 
@@ -80,6 +81,12 @@ internal sealed class PadHints
 
     private bool _fitting;
 
+    /// <summary>
+    /// Keeps a stone at its own height with a glyph in it: a large glyph (Y, View) stood taller than the words and
+    /// pushed the height up, so its width cap is narrowed until it doesn't. The width is re-fitted (a slab's width is
+    /// pinned to its words, and ExpandIcon would scale a late glyph to nothing); the height goes back to the slab's
+    /// own once a glyph leaves, so switching to the mouse and back never leaves a stone taller.
+    /// </summary>
     private void Fit(Button button)
     {
         if (_fitting || !GodotObject.IsInstanceValid(button)) return;

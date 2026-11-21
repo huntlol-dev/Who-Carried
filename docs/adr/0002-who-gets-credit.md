@@ -167,7 +167,7 @@ Moved here from code comments on 2026-11-21 (see [ADR 1](0001-no-code-comments.m
 
 - **`public static void OnLegacyBlockStripped(Creature target, decimal amount)`** (`src/WhoCarried/Game/Tracker.cs`)
 
-  The public game's command has no remover/context. Match the nearest calling content to a live turn effect or card context; an unrelated enemy effect during a player's action must not borrow that player's credit.
+  v0.107's command has no remover or context (v0.111 and later pass both, so this path only runs on v0.107). Match the nearest calling content to a live turn effect or card context; an unrelated enemy effect during a player's action must not borrow that player's credit.
 
 - **`public static void OnHpSet(Creature creature, decimal amount)`** (`src/WhoCarried/Game/Tracker.cs`)
 

@@ -2,6 +2,11 @@ using System.Buffers.Binary;
 
 namespace WhoCarried.Core;
 
+/// <summary>
+/// A device-independent bitmap, Windows' <c>CF_DIB</c> clipboard format, from RGBA pixels: a 40-byte
+/// BITMAPINFOHEADER, then 32-bit pixels in blue, green, red, alpha order, bottom row first. Alpha is always 255: the
+/// picture is opaque, and apps disagree about what a DIB's fourth byte means.
+/// </summary>
 public static class Dib
 {
     public const int HeaderSize = 40;

@@ -32,6 +32,7 @@ internal sealed class Kit
         catch (Exception) { return null; }
     }
 
+    /// <summary>The picture, or null if the game has disposed it (it frees a fight's pictures when the fight ends).</summary>
     public static Texture2D? Alive(Texture2D? texture) => texture != null && GodotObject.IsInstanceValid(texture) ? texture : null;
 
     public static string Num(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
@@ -151,6 +152,7 @@ internal sealed class Kit
 
     public TextureRect Pic(Texture2D? texture, float width, float height, Color? tint = null)
     {
+        // Ignore the texture's own size before sizing: otherwise the rect can't be made smaller than the texture.
         var rect = new TextureRect
         {
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
@@ -201,6 +203,8 @@ internal sealed class Kit
         Control box = Box(width, height);
         texture = Alive(texture);
         if (texture == null) return box;
+        // Held by a hidden picture node and read back at each draw: the game may dispose our handle to the texture
+        // after a fight, but the node keeps the picture itself alive and hands out a fresh handle.
         var keep = new TextureRect { Texture = texture, Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
         box.AddChild(keep);
         box.Draw += () =>

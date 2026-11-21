@@ -19,7 +19,7 @@ Choices the owner reviewed (a straight podium, Copy as the main action, Close as
 
 Moved here from code comments on 2026-11-21 (see [ADR 1](0001-no-code-comments.md)). Each entry names the declaration the comment sat on, so it can be found with a search; line numbers would go stale.
 
-- **`public static class Dib`** (`src/WhoCarried/Core/Dib.cs`)
+- **`public static class Dib`** (`src/WhoCarried/Core/Dib.cs`) · also a comment in the code
 
   A device-independent bitmap, Windows' `CF_DIB` clipboard format, from RGBA pixels: a 40-byte BITMAPINFOHEADER, then 32-bit pixels in blue, green, red, alpha order, bottom row first. Alpha is always 255: the picture is opaque, and apps disagree about what a DIB's fourth byte means.
 
