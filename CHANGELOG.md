@@ -8,6 +8,8 @@
 
 - **Block and draws given through Guard Allies now count.** That mod lets you aim a Skill at a teammate, and for that play the game treats the card as theirs, so Who Carried saw them giving the block or draw to themselves and left it out. Credit now goes to the player who played and paid for the card. This works for any mod that lends a card to a teammate the same way; without such a mod nothing changes. Checked against the game's own cards on the current version and the beta; not yet tried in a real co-op game with Guard Allies.
 
+- **Damage kept off is now worked out turn by turn, and no longer counts HP a player could not have lost.** Before, each hit was checked on its own, so a hit that would have killed a teammate was credited with all the HP they had, and so was the next one. Now each enemy turn starts from the player's real HP and block, and a debuff is only credited with HP the player really would have lost. When Weak, Strength loss and a teammate's protection cut the same hits, the HP they kept off together is shared evenly between them instead of going to nobody. Block gained on top of block still standing, and an enemy without a debuff that hits after one with it, are counted too. In near-death turns your numbers can go down a little. Runs already saved keep the numbers they had. Checked against thousands of made-up fights; not yet tried in a real game.
+
 ## [2.1.0] — 2026-11-16
 
 ### Changed

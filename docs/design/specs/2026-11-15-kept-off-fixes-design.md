@@ -1,7 +1,8 @@
 # Fixing what the referee found in "damage kept off"
 
 Date: 2026-11-15. Builds on branch `test/credit-referee` (the referee, `docs/design/referee-findings.md`). Changes
-what players see: yes, a little; changelog entry under 2.1.0.
+what players see: yes, a little; changelog entry under the release after 2.1.0 (`[Unreleased]`).
+Implemented on branch `test/credit-referee`.
 
 ## Background
 
