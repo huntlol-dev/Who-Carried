@@ -2,10 +2,6 @@ using System.Globalization;
 
 namespace WhoCarried.Tests.Referee;
 
-/// <summary>
-/// The open-ground run: every fight from <see cref="Generator.Open"/>, each mismatch put under the first heading that
-/// fits its fight, with a count, the largest gap and a shrunk example. Prints; never fails. Same output every run.
-/// </summary>
 public static class Report
 {
     private enum Heading { WhatIfDeath, KeptBlock, SomeAttackersOnly, AnythingElse }
@@ -22,7 +18,6 @@ public static class Report
 
     private static readonly Without[] Plays = Enumerable.Range(0, 8).Select(w => (Without)w).ToArray();
 
-    /// <summary>How many of the smallest fights in a group are shrunk; the smallest result is printed.</summary>
     private const int ShrinkCandidates = 3;
 
     private static readonly string[] NotCovered =
@@ -43,7 +38,6 @@ public static class Report
 
     public static void Run(TextWriter output, int fights = 20000)
     {
-        // Scenario.Describe formats the buff's multiplier with the current culture; pin it so every machine prints the same.
         CultureInfo culture = CultureInfo.CurrentCulture;
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         try
@@ -58,11 +52,9 @@ public static class Report
 
     private static void Write(TextWriter output, int fights)
     {
-        // Per heading, kind and direction (too much first); joint per direction and the kinds in the fight.
         var perKind = new Dictionary<(Heading, Kind, bool), List<Found>>();
         var joint = new Dictionary<(bool, string), List<Found>>();
         var fightsUnder = new Dictionary<Heading, int>();
-        // Distinct fights per heading and direction, and per direction what the fights contain.
         var directionUnder = new Dictionary<(Heading, bool), int>();
         var contents = new Dictionary<bool, int[]> { [true] = new int[6], [false] = new int[6] };
         var jointDirection = new Dictionary<bool, int>();
@@ -171,10 +163,6 @@ public static class Report
         foreach (string line in NotCovered) output.WriteLine($"  - {line}");
     }
 
-    /// <summary>
-    /// One group: fights, largest gap, and the smallest example. <paramref name="show"/> gives the line for a fight
-    /// that still has this mismatch, or null; it is also the shrinker's test, so the example keeps the same failure.
-    /// </summary>
     private static void WriteGroup(TextWriter output, string label, List<Found> list, Func<Scenario, string?> show)
     {
         Found largest = list.OrderByDescending(f => f.Gap).ThenBy(f => f.Seed).First();
@@ -204,7 +192,6 @@ public static class Report
     private static bool EnemiesDiffer(Scenario s) =>
         s.Enemies.Select(e => e.Weak).Distinct().Count() > 1 || s.Enemies.Select(e => e.StrengthRemoved > 0).Distinct().Count() > 1;
 
-    /// <summary>A player reaches 0 HP in some turn, as it happened or with any set of the three removed, each turn from its real start.</summary>
     private static bool AnyoneReachesZero(Scenario s)
     {
         int[][] real = Simulator.TurnLosses(s, Without.Nothing);
@@ -224,7 +211,6 @@ public static class Report
         return false;
     }
 
-    /// <summary>Which of the three kinds the fight has at all, in words.</summary>
     private static string KindsIn(Scenario s)
     {
         var kinds = new List<string>();
@@ -239,7 +225,6 @@ public static class Report
         };
     }
 
-    /// <summary>Smaller is easier to read: fewer things, then fewer hits, then smaller numbers.</summary>
     private static (int, int, int) Size(Scenario s)
     {
         var attacks = s.Rounds.SelectMany(r => r.Attacks).ToList();
@@ -264,7 +249,6 @@ public static class Report
         _ => "A teammate's buff",
     };
 
-    /// <summary>A truth or gap in sixths, to two places: 23/6 is 3.83.</summary>
     private static string Number(decimal value) => Math.Round(value, 2).ToString("0.##", CultureInfo.InvariantCulture);
 
     private static string Fights(int count) => count == 1 ? "1 fight" : Inv($"{count} fights");

@@ -11,11 +11,6 @@ using WhoCarried.Localization;
 
 namespace WhoCarried.UI;
 
-/// <summary>
-/// The podium button in the game's top bar, just left of the Map button: click to open the recap (or reach it with the
-/// controller's top-bar navigation and press A), hover or select it for the game's tooltip. It grows and brightens like
-/// the game's own top-bar buttons, but stays straight.
-/// </summary>
 internal static class TopBarButton
 {
     public const string NodeName = "WhoCarriedTopBarButton";
@@ -25,10 +20,6 @@ internal static class TopBarButton
     private static Texture2D? _icon;
     private static bool _iconFailed, _tipFailed;
 
-    /// <summary>
-    /// Adds the button to this top bar, just before its Map button, once. Returns the button (or the one already there),
-    /// or null if the icon can't be drawn.
-    /// </summary>
     public static Control? AddTo(NTopBar bar)
     {
         Control map = bar.Map;
@@ -45,11 +36,6 @@ internal static class TopBarButton
 
     private static bool _navigationFailed;
 
-    /// <summary>
-    /// Puts the podium at the right-hand end of the top bar's controller navigation, after the game has linked the
-    /// rest (it relinks whenever potion slots, modifiers or the screen change). Left goes back to where the chain
-    /// ended, down to the relics like the other top-bar items.
-    /// </summary>
     public static void JoinNavigation(NTopBar bar)
     {
         if (_navigationFailed) return;
@@ -57,7 +43,7 @@ internal static class TopBarButton
         {
             if (bar.Map.GetParent()?.GetNodeOrNull<Control>(NodeName) is not Control podium) return;
             NodePath below = bar.Hp.FocusNeighborBottom;
-            if (below.IsEmpty) return; // not linked yet (no relics on screen)
+            if (below.IsEmpty) return;
             Control end = ChainEnd(bar);
             end.FocusNeighborRight = podium.GetPath();
             podium.FocusNeighborLeft = end.GetPath();
@@ -72,7 +58,6 @@ internal static class TopBarButton
         }
     }
 
-    /// <summary>The last item in the game's chain: the last modifier, else the boss icon if it can take focus, else the floor.</summary>
     private static Control ChainEnd(NTopBar bar)
     {
         if (Traverse.Create(bar).Field<Control>("_modifiersContainer").Value is Control modifiers && modifiers.Visible
@@ -90,7 +75,6 @@ internal static class TopBarButton
             MouseFilter = Control.MouseFilterEnum.Stop,
             FocusMode = Control.FocusModeEnum.All,
         };
-        // Keep-aspect in the Map icon's box; the texture has no mipmaps, so the game shrinks it like its own icons.
         var art = new TextureRect
         {
             Texture = icon,
@@ -107,13 +91,11 @@ internal static class TopBarButton
         button.MouseExited += behaviour.Leave;
         button.GuiInput += behaviour.Input;
         button.TreeExiting += behaviour.Gone;
-        // Controller: the top bar's d-pad navigation reaches it (JoinNavigation); focused looks like hovered.
         button.FocusEntered += () => { if (PadInput.ControllerMode) behaviour.Enter(); };
         button.FocusExited += behaviour.Leave;
         return button;
     }
 
-    /// <summary>Hover, press and click for one button.</summary>
     private sealed class Behaviour(Control button, TextureRect art)
     {
         private Tween? _tween;
@@ -151,7 +133,6 @@ internal static class TopBarButton
             if (!_pressed) return;
             _pressed = false;
             Leave();
-            // The release comes here even off the button; only a release over it counts as a click.
             if (new Rect2(Vector2.Zero, button.Size).HasPoint(click.Position)) RecapUi.Show();
         }
 
@@ -168,7 +149,6 @@ internal static class TopBarButton
             art.Modulate = new Color(bright, bright, bright);
         }
 
-        /// <summary>Back to rest, easing out over a second like the game's buttons.</summary>
         private void Settle()
         {
             _tween?.Kill();
@@ -181,11 +161,8 @@ internal static class TopBarButton
         }
     }
 
-    // ------------------------------------------------------------------ tooltip
-
     private const string OwnTipName = "WhoCarriedTopBarTip";
 
-    /// <summary>The game's hover tip, under the button with right edges aligned like the Deck's.</summary>
     private static void ShowTip(Control owner)
     {
         HideTip(owner);
@@ -193,7 +170,6 @@ internal static class TopBarButton
         {
             try
             {
-                // Null means the game is holding tips back right now; that's not a failure.
                 if (NHoverTipSet.CreateAndShow(owner, GameTip()) is NHoverTipSet set)
                     set.GlobalPosition = owner.GlobalPosition + new Vector2(owner.Size.X - set.Size.X, owner.Size.Y + 20f);
                 return;
@@ -214,10 +190,6 @@ internal static class TopBarButton
         owner.GetNodeOrNull(OwnTipName)?.QueueFree();
     }
 
-    /// <summary>
-    /// The game's tips take their title from its own text tables, which don't have ours: start from one of its plain
-    /// lines and put our words in. Id became get-only in game v0.113, so MemberWrite falls back to its backing field.
-    /// </summary>
     private static IHoverTip GameTip()
     {
         object tip = new HoverTip(new LocString("static_hover_tips", "DECK.description"));
@@ -227,7 +199,6 @@ internal static class TopBarButton
         return (IHoverTip)tip;
     }
 
-    /// <summary>Fallback when the game's tip can't be made: the same words in a small panel of our own.</summary>
     private static void ShowOwnTip(Control owner)
     {
         var k = new Kit(1f, _ => null);
@@ -248,9 +219,6 @@ internal static class TopBarButton
         panel.GlobalPosition = owner.GlobalPosition + new Vector2(owner.Size.X - panel.Size.X, owner.Size.Y + 20f);
     }
 
-    // ------------------------------------------------------------------ icon
-
-    /// <summary>The podium, built once: drawn big by the game's SVG renderer, then made hard-edged like the game's art.</summary>
     private static Texture2D? Icon()
     {
         if (_icon != null && GodotObject.IsInstanceValid(_icon)) return _icon;

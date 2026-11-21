@@ -6,13 +6,6 @@ using WhoCarried.Localization;
 
 namespace WhoCarried.UI;
 
-/// <summary>
-/// Rebuilds the recap of a recorded run with today's rules, if replay.flag exists in the mod's data folder
-/// (<see cref="Tracker.DataDir"/>): the run played most recently, or the run whose folder name (in runs\) the flag holds.
-/// Decks, damage taken, healing, end-of-floor HP and badges come from the game's own saved run; the player's own block
-/// from the run's stats.dat. Opens it in the full recap, screenshots each view and the exported image into the data
-/// folder, then closes. Inert otherwise.
-/// </summary>
 internal static class Replay
 {
     private static readonly string[] Views = { "scoreboard", "awards", "sources", "debuffs", "support", "timeline", "defense", "decks" };
@@ -36,7 +29,6 @@ internal static class Replay
             string? folder = name.Length > 0 ? runs.Named(name) : runs.Newest();
             if (folder == null)
             {
-                // Never fall back to the newest run when one was named: that would quietly replay the wrong one.
                 Tracker.Note(name.Length > 0 ? $"replay: no run called {name} in {runs.Root}" : $"replay: no runs in {runs.Root}");
                 Tracker.Note("replay done");
                 return;
@@ -46,8 +38,6 @@ internal static class Replay
             RunHistory? history = GameSavedRuns.Find(log.RunKey);
             Tracker.Note($"replay: run {log.RunKey}, {log.Stats.Fights.Count} fights, history {(history == null ? "not found" : "found")}");
 
-            // The player's own block isn't in the log; the run's saved stats have it. Same folder, same run, even
-            // when a guest's log and stats carry different start times.
             RunStats? saved = RunStatsStore.Load(Path.Combine(folder, RunFolders.StatsFile));
             if (saved != null)
                 foreach ((string key, PlayerTotals totals) in saved.Players)
@@ -60,7 +50,6 @@ internal static class Replay
             }).ToList();
             Dictionary<ulong, DefenseTotals> defense = records.Values.ToDictionary(r => r.Id,
                 r => new DefenseTotals(r.Taken, r.Healed, r.LowestHp, r.LowestHpMax, r.Gold));
-            // The game's saved run has everyone's badges (logs from before badges were recorded don't).
             if (history != null)
             {
                 log.Stats.Finished = true;
@@ -70,7 +59,6 @@ internal static class Replay
             Dictionary<ulong, IReadOnlyList<DeckCard>> decks = records.Values.ToDictionary(r => r.Id,
                 r => (IReadOnlyList<DeckCard>)r.Deck.Select(c => GameSavedRuns.Card(c.CardId, c.Upgrades)).ToList());
 
-            // Logs from before fights recorded their room: take it from the saved run's map, by floor.
             foreach (FightBucket fight in log.Stats.Fights.Where(f => f.Room.Length == 0))
                 if (history?.Rooms?.GetValueOrDefault(fight.Floor) is "monster" or "elite" or "boss" or "unknown")
                     fight.Room = history.Rooms[fight.Floor];
@@ -92,7 +80,7 @@ internal static class Replay
 
             void Capture(int index)
             {
-                if (!GodotObject.IsInstanceValid(handle.Tabs)) return; // someone closed the replay: stop quietly
+                if (!GodotObject.IsInstanceValid(handle.Tabs)) return;
                 if (index >= Views.Length)
                 {
                     Export(view, icons, date, victory, dataDir);
@@ -101,7 +89,6 @@ internal static class Replay
                 handle.Tabs.CurrentTab = index;
                 if (Views[index] == "timeline" && view.FightPoints.Count > 0)
                 {
-                    // Show the readout on the run's biggest single-player hit, like the mockup.
                     int peak = Enumerable.Range(0, view.FightPoints.Count).OrderByDescending(i => view.Timeline.Max(s => s.Values[i])).First();
                     Later.Run(0.6, () => TimelineTab.PreviewShowFight?.Invoke(peak));
                 }
@@ -132,7 +119,6 @@ internal static class Replay
         });
     }
 
-    /// <summary>A card's display name from its id, for "Osty via Unleash".</summary>
     private static string? Title(string entry)
     {
         if (Titles.TryGetValue(entry, out string? cached)) return cached;

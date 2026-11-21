@@ -6,7 +6,6 @@ namespace GenericAttribution;
 
 internal static class InspectAssemblies
 {
-    // Metadata only: never executes a game/mod constructor, initializer, or hook.
     public static int Run(string gameData, string[] modPaths)
     {
         string[] paths = Directory.GetFiles(RuntimeEnvironment.GetRuntimeDirectory(), "*.dll")
@@ -26,7 +25,6 @@ internal static class InspectAssemblies
             allTargets.UnionWith(targets);
             Console.WriteLine($"ASSEMBLY {assembly.GetName().Name}: {types.Length} concrete models; {targets.Length} distinct implemented Task hook methods");
             Console.WriteLine($"SHA256 {Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)))}");
-            // List shared inherited methods as well as each distinct declaration: bridge methods matter.
             foreach (var grouping in targets.GroupBy(m => m.DeclaringType!.FullName).OrderBy(g => g.Key))
                 Console.WriteLine($"  {grouping.Key}: {string.Join(", ", grouping.Select(m => m.Name).Distinct().Order())}");
         }

@@ -12,15 +12,10 @@ internal static class HookDiscovery
         .Where(m => !m.IsAbstract && m.IsVirtual && !m.ContainsGenericParameters
             && m.ReturnType.FullName == "System.Threading.Tasks.Task"
             && (metadataOnly ? HasRootSlot(root, m) : m.GetBaseDefinition().DeclaringType == root) && m.DeclaringType != root)
-        // Harmony rejects an inherited MethodInfo reflected through the child type. Resolve
-        // back to its actual declaration; this also deduplicates shared compatibility bridges.
         .Select(m => m.DeclaringType!.GetMethods(InstanceMethods | BindingFlags.DeclaredOnly)
             .Single(declared => declared.MetadataToken == m.MetadataToken))
         .Distinct().ToArray();
 
-    // MetadataLoadContext does not implement GetBaseDefinition. Follow the same-signature
-    // virtual declarations to the root, stopping at a new slot. Limited to this probe's
-    // non-generic Task hooks; runtime installation uses GetBaseDefinition above.
     private static bool HasRootSlot(Type root, MethodInfo method)
     {
         Type[] parameters = method.GetParameters().Select(p => p.ParameterType).ToArray();

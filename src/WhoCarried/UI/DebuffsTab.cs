@@ -4,10 +4,6 @@ using WhoCarried.Localization;
 
 namespace WhoCarried.UI;
 
-/// <summary>
-/// Debuffs as the game's keyword tooltips: each debuff's icon and name in gold, its stacks, what it did for the team,
-/// and who applied how much; then what enemy debuffs cost each player.
-/// </summary>
 internal static class DebuffsTab
 {
     public static Control Create(Kit k, RecapView view, Live live, PadTab? pad = null)
@@ -23,11 +19,9 @@ internal static class DebuffsTab
         VBoxContainer content = k.Column(14);
         content.CustomMinimumSize = k.V(1522, 0);
         scroll.AddChild(content);
-        // The headings' pictures aren't debuffs', which the cards below wear.
         content.AddChild(k.Heading(Loc.Text("WHO_CARRIED.debuffs.applied"), GameArt.Get(GameArt.DebuffIntent),
             Loc.Text("WHO_CARRIED.debuffs.hint")));
         content.AddChild(Applied(k, view, 1522, 3, live));
-        // What enemy debuffs cost you: left out while nobody has paid anything (and for runs logged before it was tracked).
         Control gap = k.Gap(0, 8), heading = k.Heading(Loc.Text("WHO_CARRIED.debuffs.cost"), GameArt.Get(GameArt.Tainted)),
             costs = Costs(k, view, 1522, live);
         foreach (Control part in new[] { gap, heading, costs }) content.AddChild(part);
@@ -41,7 +35,6 @@ internal static class DebuffsTab
         return tab;
     }
 
-    /// <summary>The debuff tooltips, dealt into columns shortest-first so the columns end level.</summary>
     public static Control Applied(Kit k, RecapView view, float width, int columns, Live? live)
     {
         VBoxContainer holder = k.Column(0);
@@ -156,7 +149,6 @@ internal static class DebuffsTab
                 DebuffBar b = g.Bars[i];
                 bars[i].Amount.Set(b.Amount);
                 bars[i].Bar.Set(b.Fraction);
-                // Vulnerable: extra damage teammates dealt (gold). Weak: damage kept off the team (teal).
                 (string text, Color tone) = b.Bonus > 0 ? ($"+{Kit.Num(b.Bonus)}", RecapTheme.Gold)
                     : b.Prevented > 0 ? ($"−{Kit.Num(b.Prevented)}", RecapTheme.Teal) : ("", RecapTheme.Faint);
                 bars[i].Extra.Text = text;
@@ -167,7 +159,6 @@ internal static class DebuffsTab
         return (tip, Update);
     }
 
-    /// <summary>"Teammates dealt +2,670 extra damage because of it.", with the number picked out.</summary>
     private static (Control Line, Label Number) Sentence(Kit k, Color tone)
     {
         HBoxContainer line = k.Row(0);
@@ -176,7 +167,6 @@ internal static class DebuffsTab
         return (line, number);
     }
 
-    /// <summary>Per player: what enemy debuffs cost them (extra damage taken, damage not dealt, block not gained).</summary>
     public static Control Costs(Kit k, RecapView view, float width, Live? live)
     {
         int n = Math.Max(1, view.Debuffs.Costs.Count);

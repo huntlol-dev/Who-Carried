@@ -4,7 +4,6 @@ namespace WhoCarried.UI;
 
 internal enum SortMark { Both, Down, Up }
 
-/// <summary>A sorting heading's mark: one of three arrows, in one colour.</summary>
 internal sealed class SortMarkView
 {
     public Control Root { get; }
@@ -26,22 +25,15 @@ internal sealed class SortMarkView
     }
 }
 
-/// <summary>
-/// The run history page's drawn marks: the sort arrows, a group's chevron and the crown. Shapes, not font glyphs, so
-/// their size and weight are ours. Points are in mockup px on the box named beside each shape.
-/// </summary>
 internal static class HistoryMarks
 {
     private static float D(float mock) => HistoryRows.D(mock);
 
-    // On a 9 x 13 box.
     private static readonly float[] Both = { 4.5f, 0, 9, 4.6f, 5.7f, 4.6f, 5.7f, 8.4f, 9, 8.4f, 4.5f, 13, 0, 8.4f, 3.3f, 8.4f, 3.3f, 4.6f, 0, 4.6f };
     private static readonly float[] Down = { 3.3f, 0, 5.7f, 0, 5.7f, 7.6f, 9, 7.6f, 4.5f, 13, 0, 7.6f, 3.3f, 7.6f };
     private static readonly float[] Up = { 4.5f, 0, 9, 5.4f, 5.7f, 5.4f, 5.7f, 13, 3.3f, 13, 3.3f, 5.4f, 0, 5.4f };
-    // On a 10 x 10 box: pointing down (open) and right (collapsed).
     private static readonly float[] ChevronOpen = { 1.5f, 3, 5, 7, 8.5f, 3 };
     private static readonly float[] ChevronShut = { 3, 1.5f, 7, 5, 3, 8.5f };
-    // On an 18 x 13 box.
     private static readonly float[] CrownShape = { 1.2f, 3.6f, 5.2f, 6.6f, 9, 1.2f, 12.8f, 6.6f, 16.8f, 3.6f, 15.3f, 11.8f, 2.7f, 11.8f };
 
     public const float SortWidth = 9, SortHeight = 13, ChevronSize = 10, CrownWidth = 18, CrownHeight = 13;
@@ -63,7 +55,6 @@ internal static class HistoryMarks
         return root;
     }
 
-    /// <summary>Gold with a dark edge. It means one thing: this player dealt the most damage in the run.</summary>
     public static Control Crown(Kit k)
     {
         Control root = Holder(k, CrownWidth, CrownHeight);

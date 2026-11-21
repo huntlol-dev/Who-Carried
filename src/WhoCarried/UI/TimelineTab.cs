@@ -6,34 +6,20 @@ using WhoCarried.Localization;
 
 namespace WhoCarried.UI;
 
-/// <summary>
-/// Damage per fight as lines over the route itself: a legend, then a framed chart whose x-axis is the map you climbed
-/// (each fight's room icon), gold act labels, and a tooltip-style readout that snaps to the nearest fight.
-/// Live: points glide to their new values and new fights slide in.
-/// </summary>
 internal static class TimelineTab
 {
-    /// <summary>The chart's name in the scene tree, so the dev preview can find it and hover it.</summary>
     public const string HoverLayerName = "ChartHover";
 
-    /// <summary>Opens the readout on a fight directly (dev preview screenshots).</summary>
     public static Action<int>? PreviewShowFight { get; private set; }
 
-    /// <summary>Logs hover events (dev preview only).</summary>
     public static bool PreviewDiagnostics { get; set; }
 
     private const float ChartW = 1488, ChartH = 548;
 
-    /// <summary>
-    /// With two or more players each line ends in its player's name: the room kept for them on the right, their text
-    /// size, and the least space between two of them (design pixels).
-    /// </summary>
     private const float NameRoom = 150, NameSize = 18, NameGap = 20;
 
-    /// <summary>The chart's right margin: room for the names when there's more than one line.</summary>
     private static float RightMargin(int lines) => lines > 1 ? 16 + NameRoom : 16;
 
-    /// <summary>The text cut with "…" until it fits <paramref name="maxWidth"/> (screen pixels), whole letters at a time.</summary>
     private static string Shorten(Font font, string text, int size, float maxWidth)
     {
         if (font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X <= maxWidth) return text;
@@ -58,14 +44,12 @@ internal static class TimelineTab
         return tab;
     }
 
-    /// <summary>Each player's icon, name and line colour.</summary>
     private static Control Legend(Kit k, RecapView view, Live live)
     {
         HBoxContainer legend = k.Row(26);
         string shown = "";
         void Apply(RecapView v)
         {
-            // In scoreboard order, like every other tab.
             List<string> ranked = ScoreboardTab.Players(v).Select(p => p.Label).ToList();
             List<TimelineSeries> series = v.Timeline.OrderBy(s => ranked.IndexOf(s.Label) is int i && i >= 0 ? i : 99).ToList();
             string signature = string.Join("|", series.Select(s => s.Label + s.ColorHex + s.IconKey));
@@ -93,15 +77,10 @@ internal static class TimelineTab
         return legend;
     }
 
-    /// <summary>
-    /// The chart, drawn in one pass: gridlines and values, dashed act lines with gold labels, cased lines with dots,
-    /// and the room icons along the bottom. <paramref name="setVisible"/> hears whether there's anything to draw.
-    /// </summary>
     public static Control Chart(Kit k, RecapView view, float width, float height, bool interactive, Live? live,
                                 Action<bool>? setVisible = null, PadTab? pad = null)
     {
         const float left = 58, top = 30, bottom = 30, icon = 28;
-        // plotW changes with the number of lines (see Set): names at the ends need room.
         float plotW = width - left - RightMargin(view.Timeline.Count), plotH = height - top - bottom, baseline = top + plotH;
         var chart = new Control
         {
@@ -125,7 +104,6 @@ internal static class TimelineTab
         chart.Draw += () =>
         {
             if (fights == 0) return;
-            // Looked up at each draw: the game can dispose fonts kept from earlier.
             Font? regular = RecapTheme.Regular, bold = RecapTheme.Bold;
             float max = Top();
             for (int g = 0; g <= 4; g++)
@@ -162,7 +140,6 @@ internal static class TimelineTab
             }
             if (colors.Length > 1 && bold != null)
             {
-                // Each line ends in its player's name, so lines of close colours can still be told apart.
                 int last = fights - 1;
                 float[] ends = Enumerable.Range(0, colors.Length).Select(s => Y(Value(last, s))).ToArray();
                 float[] placed = EndLabels.Spread(ends, NameGap, top, baseline);
@@ -194,7 +171,7 @@ internal static class TimelineTab
         tip.AddChild(rows);
         if (interactive) chart.AddChild(tip);
 
-        ulong pinnedUntil = 0; // the dev preview pins the readout so the real, idle cursor can't close it before the screenshot
+        ulong pinnedUntil = 0;
 
         void Hide()
         {
@@ -212,7 +189,6 @@ internal static class TimelineTab
             FightTip.Fill(k, rows, current, i);
             Vector2 size = tip.GetCombinedMinimumSize();
             tip.Size = size;
-            // Beside the point, on whichever side has room, like the game's hover tips.
             float px = k.U(X(i));
             float x = px - k.U(28) - size.X >= 0 ? px - k.U(28) - size.X : px + k.U(28);
             tip.Position = new Vector2(x, k.U(40));
@@ -269,12 +245,10 @@ internal static class TimelineTab
                 if (input is not InputEventMouseMotion motion || fights == 0 || Climb.IgnoreHover) return;
                 float mx = motion.Position.X / k.S, my = motion.Position.Y / k.S;
                 int nearest = Enumerable.Range(0, fights).OrderBy(i => Math.Abs(X(i) - mx)).First();
-                // Snap to the nearest fight anywhere between points (they can sit 100+ px apart on short runs).
                 float reach = Math.Max(40, fights > 1 ? plotW / (fights - 1) / 2 + 2 : width);
                 if (Math.Abs(X(nearest) - mx) > reach || my < top - 10 || my > height) Hide();
                 else Show(nearest);
             };
-            // The dev preview and replays ignore the real, idle cursor (the controller and PreviewShowFight still work).
             chart.MouseExited += () => { if (!Climb.IgnoreHover) Hide(); };
             pad?.Rows.Add(new PadRow(() => fights, () => fights - 1, i => Show(i), Hide));
             PreviewShowFight = i =>

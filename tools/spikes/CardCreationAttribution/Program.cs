@@ -15,7 +15,6 @@ Expect(patched == 2, "inherited override patched once; base no-op skipped; real 
 Expect(notes.Single().Contains("2/2"), "installation summary");
 var a = new Reaction();
 var b = new InheritedReaction();
-// These are real AbstractModel overrides, patched through production discovery.
 var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 a.Body = async () =>
 {
@@ -48,7 +47,6 @@ a.Body = () => { Expect(unrelated.Effect != null && ReferenceEquals(CardCreation
 await a.AfterCardGeneratedForCombat(null!, null);
 unrelated.LeaveEffect(unrelatedFrame, Task.CompletedTask);
 
-// Read production ownership using real game objects without constructing a combat or invoking native UI.
 Player owner = Bare<Player>();
 typeof(Player).GetField("<NetId>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(owner, 1UL);
 Creature applier = Bare<Creature>();
@@ -59,7 +57,6 @@ typeof(PowerModel).GetField("_applier", BindingFlags.Instance | BindingFlags.Non
 Expect(CardCreationSources.ContributorOf(power) == 1UL, "real power applier resolved");
 Expect(CardCreationSources.ContributorOf(a) == null, "unsupported model remains unknown");
 
-// Simulate the inspected global hook ordering: record before invoking listeners.
 var seen = new List<ulong?>();
 async Task Generated(ulong creator, ulong owner, Reaction? observer = null)
 {

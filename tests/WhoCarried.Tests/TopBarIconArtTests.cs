@@ -3,7 +3,6 @@ using WhoCarried.Core;
 
 namespace WhoCarried.Tests;
 
-/// <summary>The top-bar icon's numbers, and the SVG they describe.</summary>
 public static class TopBarIconArtTests
 {
     [Test]
@@ -32,7 +31,6 @@ public static class TopBarIconArtTests
     {
         XElement svg = XElement.Load(SvgPath());
         Check.Equal($"0 0 {TopBarIconArt.Width} {TopBarIconArt.Height}", (string?)svg.Attribute("viewBox"), "viewBox");
-        // Text needs fonts the game's SVG renderer doesn't have; images would mean embedded art; filters don't render.
         string[] banned = { "text", "image", "filter", "use" };
         foreach (XElement e in svg.Descendants())
             Check.True(!banned.Contains(e.Name.LocalName), $"<{e.Name.LocalName}> in the icon");

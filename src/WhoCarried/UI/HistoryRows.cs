@@ -6,25 +6,17 @@ using WhoCarried.Localization;
 
 namespace WhoCarried.UI;
 
-/// <summary>
-/// The run history page's pieces: one row of the list, the side panel for the chosen run, and a player's portrait.
-/// Every size here is the mockup's (1440 × 810) and goes through <see cref="D"/> on its way to the kit.
-/// </summary>
 internal static class HistoryRows
 {
-    public const float RowHeight = 72;   // mockup px, as every size here
+    public const float RowHeight = 72;
     public const float HeadingHeight = 32;
 
-    /// <summary>Mockup px to the recap's design px (1440 → 1600).</summary>
     public static float D(float mock) => mock * 10f / 9f;
 
-    // The list's columns: Started, Who played, Result, Floor, Asc., Team damage. Text columns on the left, number
-    // columns on the right. Who played takes what the others leave of the row: 324, four slots and three gaps.
     public const float ListWidth = 904, PadLeft = 20, PadRight = 20, ColumnGap = 16;
     private static readonly float[] Fixed = { 116, 0, 92, 64, 64, 124 };
     public const int Started = 0, Who = 1, Result = 2, Floor = 3, Asc = 4, Team = 5;
 
-    /// <summary>Who played: every player in an equal slot, the portrait centred in it with the label under it.</summary>
     public const float SlotWidth = 72, SlotGap = 12, Face = 36;
 
     public static float ColumnWidth(int column) => column == Who
@@ -38,7 +30,6 @@ internal static class HistoryRows
         return x;
     }
 
-    /// <summary>The side panel's size: 442 wide, from y 122 to 22 above the bottom of the 810 stage.</summary>
     public const float PaneWidth = 442, PaneTop = 122, PaneBottomGap = 22;
     public static float PaneHeight => 810 - PaneTop - PaneBottomGap;
 
@@ -64,12 +55,6 @@ internal static class HistoryRows
         _ => Loc.Text("WHO_CARRIED.history.unreadable"),
     };
 
-    // ------------------------------------------------------------------ a row
-
-    /// <summary>
-    /// One run in the list: a 72 px band with a short bar in the result's colour at its left edge. Hover lights it;
-    /// the chosen row is gold-edged (<see cref="Mark"/> changes that without rebuilding the row).
-    /// </summary>
     public static Control Row(Kit k, RunEntry run, IReadOnlyList<Mate> mates, bool selected, bool alt, DateTime today,
                               Action<Control, string, string?> tip)
     {
@@ -78,7 +63,6 @@ internal static class HistoryRows
             CustomMinimumSize = k.V(D(ListWidth), D(RowHeight)),
             Size = k.V(D(ListWidth), D(RowHeight)),
             SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin,
-            // Pass, not Stop: the wheel has to reach the list's ScrollContainer through the row.
             MouseFilter = Control.MouseFilterEnum.Pass,
             MouseDefaultCursorShape = Control.CursorShape.PointingHand,
         };
@@ -90,13 +74,11 @@ internal static class HistoryRows
 
         bool bad = run.Result == RunResult.Unreadable;
         Color barColor = bad ? UnreadableBar : ResultColor(run.Result);
-        // The result's bar, 6 in and 16 from the top and bottom.
         row.AddChild(k.At(k.Swatch(new Color(barColor, 0.85f), D(3), D(RowHeight - 32), D(2)), D(6), D(16)));
 
         row.AddChild(Cell(k, Started, StartedCell(k, run, today, bad)));
         if (bad)
         {
-            // One line across the rest of the row; no dashes.
             Label unreadable = T(k, Loc.Text("WHO_CARRIED.history.unreadable_row"), 15, RecapTheme.Faint);
             if (Italic() is Font italic) unreadable.AddThemeFontOverride("font", italic);
             HBoxContainer across = k.Row(0);
@@ -108,7 +90,6 @@ internal static class HistoryRows
             return row;
         }
 
-        // The first portrait, not its slot, starts on the column's edge.
         row.AddChild(Cell(k, Who, WhoCell(k, run, mates, tip), shift: -(SlotWidth - Face) / 2));
         row.AddChild(Cell(k, Result, T(k, ResultWord(run.Result), 16.5f, ResultColor(run.Result), bold: true)));
         row.AddChild(Cell(k, Floor, Number(k, GameArt.Floor, 21, run.Floor > 0 ? run.Floor.ToString(CultureInfo.InvariantCulture) : null), true));
@@ -123,7 +104,6 @@ internal static class HistoryRows
 
     private static bool IsMarked(Control row) => row.HasMeta(SelectedMeta) && row.GetMeta(SelectedMeta).AsBool();
 
-    /// <summary>Marks a row built by <see cref="Row"/> as chosen or not, keeping its hover look.</summary>
     public static void Mark(Kit k, Control row, bool selected)
     {
         if (row is not Panel panel || !GodotObject.IsInstanceValid(panel)) return;
@@ -143,7 +123,6 @@ internal static class HistoryRows
 
     private static bool Right(int column) => column is Floor or Asc or Team;
 
-    /// <summary>A column's cell: the content centred on the row's height, against the column's left or right edge.</summary>
     private static Control Cell(Kit k, int column, Control content, bool right = false, float shift = 0)
     {
         HBoxContainer cell = k.Row(0);
@@ -166,11 +145,6 @@ internal static class HistoryRows
         return when;
     }
 
-    /// <summary>
-    /// Everyone in an equal slot: you first ("You", or "Solo" alone), then teammates, then "+N" past four players. All
-    /// portraits are one size, so they share a centre line and the labels a baseline. Whoever dealt the most wears the
-    /// crown; <see cref="HistoryList.Slots"/> makes sure they have a slot.
-    /// </summary>
     private static Control WhoCell(Kit k, RunEntry run, IReadOnlyList<Mate> mates, Action<Control, string, string?> tip)
     {
         HBoxContainer who = k.Row(D(SlotGap));
@@ -201,21 +175,18 @@ internal static class HistoryRows
             Label count = T(k, Loc.Text("WHO_CARRIED.history.more_players", slots.Hidden.Count.ToString(CultureInfo.InvariantCulture)), 14, RecapTheme.Text, bold: true);
             more.AddChild(Fill(count));
             slot.AddChild(Middle(Tipped(more, tip, string.Join(", ", slots.Hidden.Select(p => HistoryText.Name(p.Name))), null)));
-            // An empty label line, so the circle sits on the portraits' centre line.
             slot.AddChild(T(k, " ", 14, NameGrey));
             who.AddChild(Kit.Center(slot));
         }
         return who;
     }
 
-    /// <summary>One player's slot: the portrait (crowned if they dealt the most) and a label under it, cut with "…".</summary>
     private static Control PlayerSlot(Kit k, RunEntry run, RunPlayer player, string label, Color color, string? second, bool crowned,
                                       Action<Control, string, string?> tip)
     {
         VBoxContainer slot = Slot(k);
         Control portrait = Portrait(k, player, run.HasInfo, Face, tip);
         Control face = Crowned(k, portrait, Face, crowned);
-        // The crowned portrait says the share too, unless it has a tooltip of its own ("?", the blank circle).
         if (crowned && second != null && portrait.MouseFilter == Control.MouseFilterEnum.Ignore) Tipped(face, tip, label, second);
         slot.AddChild(Middle(face));
         Label text = Clip(T(k, label, 14, color), HorizontalAlignment.Center);
@@ -223,7 +194,6 @@ internal static class HistoryRows
         return slot;
     }
 
-    /// <summary>A portrait in a holder its own size, with the crown over its top edge when asked for.</summary>
     private static Control Crowned(Kit k, Control portrait, float size, bool crowned)
     {
         var holder = new Control
@@ -251,10 +221,6 @@ internal static class HistoryRows
         return control;
     }
 
-    /// <summary>
-    /// A Floor or Asc. figure: the top bar's icon in a fixed box and the number in a fixed slot, so the icons line up
-    /// down the column whatever the number; a dash when it isn't known.
-    /// </summary>
     private static Control Number(Kit k, string icon, float iconSize, string? value)
     {
         HBoxContainer number = k.Row(D(6));
@@ -276,20 +242,11 @@ internal static class HistoryRows
     private static string Share(long part, long whole) =>
         (whole > 0 ? Math.Round(100.0 * part / whole) : 0).ToString(CultureInfo.InvariantCulture) + "%";
 
-    // ------------------------------------------------------------------ the portrait
-
-    /// <summary>
-    /// A player's character in a coin ringed with their colour. A character whose mod is off is a grey-ringed "?"; a
-    /// character that wasn't saved is a blank grey-ringed coin. Each of those two means one thing only.
-    /// </summary>
     public static Control Portrait(Kit k, RunPlayer player, bool hasInfo, float size, Action<Control, string, string?> tip)
     {
         string? key = hasInfo ? RecapTexts.PortraitKey(player.CharacterId) : null;
-        // The game's own round character icon, as its top bar shows it; the select-screen picture in a coin only for a
-        // modded character without one.
         if (hasInfo && k.Icon(RecapTexts.RoundIconKey(player.CharacterId)) is Texture2D round)
         {
-            // On a dark disc of the player's colour, ringed in it.
             Color accent = RecapTheme.Accent(player.ColorHex);
             Panel disc = Circle(k, size, accent.Lerp(new Color("0b0f16"), 0.72f), accent);
             float inset = D(size) * 0.1f;
@@ -314,13 +271,6 @@ internal static class HistoryRows
         return circle;
     }
 
-    // ------------------------------------------------------------------ the side panel
-
-    /// <summary>
-    /// The chosen run, in a dark panel beside the list: its date, a line of facts, everyone's damage, any note, the gold
-    /// button that opens it and a footer of versions. An unreadable run gets its date, a grey plaque, a note and its
-    /// folder, and no button.
-    /// </summary>
     public static Control Pane(Kit k, RunEntry run, IReadOnlyList<Mate> mates, bool latest, Action open, Action<Control, string, string?> tip,
         PadHints? hints = null)
     {
@@ -375,7 +325,6 @@ internal static class HistoryRows
             ranks.AddChild(k.Gap(0, D(10)));
             ranks.AddChild(Rank(k, run, order[i], i + 1, most, mates, tip));
         }
-        // Past five players (a modded lobby) the list scrolls in the room the panel has left; the button stays put.
         bool scrolls = order.Count > 5;
         if (scrolls)
         {
@@ -421,7 +370,6 @@ internal static class HistoryRows
         return pane;
     }
 
-    /// <summary>The result on a plaque, then floor, ascension, length and team damage with the top bar's icons.</summary>
     private static Control Facts(Kit k, RunEntry run)
     {
         HBoxContainer facts = k.Row(D(12));
@@ -450,7 +398,6 @@ internal static class HistoryRows
         return facts;
     }
 
-    /// <summary>One player under "Damage dealt": rank, portrait, name and character, a bar against the top player, number, share.</summary>
     private static Control Rank(Kit k, RunEntry run, RunPlayer player, int rank, long most, IReadOnlyList<Mate> mates,
                                 Action<Control, string, string?> tip)
     {
@@ -490,7 +437,6 @@ internal static class HistoryRows
         return line;
     }
 
-    /// <summary>A note in a faint box, with an optional picture before it.</summary>
     private static Control Note(Kit k, Control? picture, string text, float inner)
     {
         var note = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -508,7 +454,6 @@ internal static class HistoryRows
         return note;
     }
 
-    /// <summary>The gold button that opens the run, with its Enter key on it (the controller's Confirm glyph in controller mode).</summary>
     private static Button OpenButton(Kit k, Action open, PadHints? hints)
     {
         var button = new Button
@@ -534,7 +479,6 @@ internal static class HistoryRows
         face.AddChild(Kit.Center(key));
         if (hints != null)
         {
-            // In controller mode the Enter cap gives way to the Confirm glyph.
             hints.MouseOnly(key);
             if (GameCompat.Confirm is StringName confirm)
             {
@@ -563,11 +507,8 @@ internal static class HistoryRows
         return grow;
     }
 
-    // ------------------------------------------------------------------ small helpers
-
     private static Label T(Kit k, string text, float mockSize, Color color, bool bold = false) => k.Text(text, D(mockSize), color, bold);
 
-    /// <summary>Cut with "…" at the width it's given.</summary>
     private static Label Clip(Label label, HorizontalAlignment align = HorizontalAlignment.Left)
     {
         label.ClipText = true;
@@ -591,7 +532,6 @@ internal static class HistoryRows
         return label;
     }
 
-    /// <summary>Hands a control to the page's tooltip; it has to take the mouse (and pass clicks on to the row).</summary>
     private static T Tipped<T>(T control, Action<Control, string, string?> tip, string text, string? second) where T : Control
     {
         control.MouseFilter = Control.MouseFilterEnum.Pass;
@@ -604,7 +544,6 @@ internal static class HistoryRows
 
     private static FontVariation? _italic;
 
-    /// <summary>The regular font slanted, for "This run can't be read". Rebuilt if the game swaps or frees the font.</summary>
     private static Font? Italic()
     {
         if (RecapTheme.Regular is not Font regular) return null;

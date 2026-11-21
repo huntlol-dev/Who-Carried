@@ -2,7 +2,6 @@ using WhoCarried.Core;
 
 namespace WhoCarried.Tests;
 
-/// <summary>Poison and Doom piles shared by who owns them: docs/design/specs/2026-09-12-poison-doom-split-design.md.</summary>
 public static class SharedPileTests
 {
     private const ulong You = 1, Ash = 2, Jo = 3;
@@ -10,7 +9,6 @@ public static class SharedPileTests
     private static string Show(IReadOnlyDictionary<ulong, int> credits) =>
         string.Join(",", credits.OrderBy(kv => kv.Key).Select(kv => $"{kv.Key}:{kv.Value}"));
 
-    /// <summary>A pile built from stacks landing in this order, with nothing ticking in between.</summary>
     private static SharedPile Pile(params (ulong Player, int Stacks)[] stacks)
     {
         var pile = new SharedPile();
@@ -19,7 +17,6 @@ public static class SharedPileTests
         return pile;
     }
 
-    /// <summary>Poison ticking from <paramref name="from"/> down to 1: each tick deals the pile's size, then it drops by one.</summary>
     private static void TickDown(SharedPile pile, int from, Dictionary<ulong, int> totals)
     {
         for (int size = from; size >= 1; size--)
@@ -32,7 +29,6 @@ public static class SharedPileTests
     {
         SharedPile pile = Pile((You, 3), (Ash, 5));
         Check.Equal("1:3,2:5", Show(pile.Credit(8, 8)), "tick of 8");
-        // The pile drops to 7: 2.625 and 4.375. Rounded down 2 + 4; the spare goes to 0.625 over 0.375.
         Check.Equal("1:3,2:4", Show(pile.Credit(7, 7)), "tick of 7");
     }
 
@@ -76,7 +72,7 @@ public static class SharedPileTests
         pile.Add(You, 5, pileAfter: 5);
         Check.Equal("1:5", Show(pile.Credit(5, 5)), "your Poison alone");
         Check.Equal("1:4", Show(pile.Credit(4, 4)), "still alone");
-        pile.Add(Jo, 5, pileAfter: 8); // the pile was down to 3, all yours
+        pile.Add(Jo, 5, pileAfter: 8);
         Check.Equal(3m, pile.Shares()[0].Share, "your 3");
         Check.Equal(5m, pile.Shares()[1].Share, "Jo's 5");
         var totals = new Dictionary<ulong, int> { [You] = 5 + 4 };
@@ -92,10 +88,6 @@ public static class SharedPileTests
         Check.Equal("1:19,3:6", Show(doom.Credit(40, 25)), "25 HP left: 18.75 and 6.25");
     }
 
-    /// <summary>
-    /// Zone the Spire's Hallowed turns half of itself into Doom on an enemy that has both, naming the enemy as the Doom's
-    /// applier. The new Doom is passed on by the Hallowed's shares, so a Doom kill credits whoever applied the Hallowed.
-    /// </summary>
     [Test]
     public static void DoomTurnedFromYourHallowedCountsForYou()
     {
@@ -134,7 +126,7 @@ public static class SharedPileTests
     [Test]
     public static void AThreeWayTieWithOneSparePointGoesRoundAllThree()
     {
-        SharedPile pile = Pile((You, 1), (Ash, 1), (Jo, 1)); // Doom-style: the pile doesn't shrink
+        SharedPile pile = Pile((You, 1), (Ash, 1), (Jo, 1));
         Check.Equal("1:1", Show(pile.Credit(3, 1)), "you");
         Check.Equal("2:1", Show(pile.Credit(3, 1)), "Ash");
         Check.Equal("3:1", Show(pile.Credit(3, 1)), "Jo");
@@ -144,10 +136,8 @@ public static class SharedPileTests
     [Test]
     public static void ATieEveryoneTiedWinsDoesNotMoveTheTurn()
     {
-        // Five players (a modded party) with 31, 31, 17, 17 and 4 of a 100 pile that doesn't shrink.
         SharedPile pile = Pile((1, 31), (2, 31), (3, 17), (4, 17), (5, 4));
         Check.Equal("1:1", Show(pile.Credit(100, 1)), "0.31 each for 1 and 2: 1 wins, and the turn passes to 2");
-        // 10 damage: 3.1, 3.1, 1.7, 1.7, 0.4. Two spares, and 3 and 4 are the only ones on 0.7: both score.
         Check.Equal("1:3,2:3,3:2,4:2", Show(pile.Credit(100, 10)), "3 and 4 take the spares");
         Check.Equal("2:1", Show(pile.Credit(100, 1)), "still 2's turn: that tie didn't decide anything");
     }
@@ -156,7 +146,7 @@ public static class SharedPileTests
     public static void StacksNoPlayerAppliedShrinkButTakeNoShare()
     {
         var pile = new SharedPile();
-        pile.Add(null, 6, pileAfter: 6); // an enemy's
+        pile.Add(null, 6, pileAfter: 6);
         pile.Add(You, 2, pileAfter: 8);
         pile.Add(Jo, 2, pileAfter: 10);
         Check.Equal("1:5,3:5", Show(pile.Credit(10, 10)), "the players split the whole tick");
@@ -169,7 +159,7 @@ public static class SharedPileTests
     public static void StacksSeenOnlyAsABiggerPileBelongToNoOne()
     {
         var pile = new SharedPile();
-        pile.Add(You, 2, pileAfter: 6); // the pile already had 4 that the mod never saw land
+        pile.Add(You, 2, pileAfter: 6);
         Check.Equal("1:6", Show(pile.Credit(6, 6)), "you're the only player in it");
         Check.Equal(2m, pile.Shares()[0].Share, "but your share is still 2 of the 6");
     }
@@ -204,7 +194,7 @@ public static class SharedPileTests
     {
         SharedPile pile = Pile((You, 1), (Jo, 1));
         Check.Equal("1:1", Show(pile.Credit(2, 1)), "a tie: you win");
-        pile.Add(Ash, 4, pileAfter: 4); // it had run out: 0 before these 4
+        pile.Add(Ash, 4, pileAfter: 4);
         Check.Equal("2:4", Show(pile.Credit(4, 4)), "only Ash's Poison now");
         Check.Equal(1, pile.Shares().Count, "the old owners are gone");
     }
@@ -217,10 +207,6 @@ public static class SharedPileTests
         Check.Equal("1:1", Show(pile.Credit(2, 1)), "still your turn");
     }
 
-    /// <summary>
-    /// The rule with no rounding and no shortcuts: it shrinks on every change to the pile and splits in exact fractions.
-    /// SharedPile only catches up when stacks land or damage is credited; this checks that it comes out the same.
-    /// </summary>
     private sealed class ExactPile
     {
         private readonly Dictionary<ulong, decimal> _players = new();
@@ -281,18 +267,18 @@ public static class SharedPileTests
         {
             var rng = new Random(seed);
             int players = rng.Next(1, 5);
-            bool doom = seed % 4 == 0; // Doom never ticks down; its kill ends the pile
+            bool doom = seed % 4 == 0;
             var pile = new SharedPile();
             var exact = new ExactPile();
             int amount = 0;
-            bool seenStacksLand = false; // on this pile
+            bool seenStacksLand = false;
             for (int step = 0; step < 80; step++)
             {
                 string where = $"seed {seed}, step {step}";
                 int roll = rng.Next(100);
                 if (roll < 35)
                 {
-                    ulong? who = rng.Next(6) == 0 ? null : (ulong)rng.Next(1, players + 1); // sometimes an enemy's
+                    ulong? who = rng.Next(6) == 0 ? null : (ulong)rng.Next(1, players + 1);
                     int stacks = rng.Next(1, 12);
                     amount += stacks;
                     pile.Add(who, stacks, amount);
@@ -301,8 +287,6 @@ public static class SharedPileTests
                 }
                 else if (roll < 40)
                 {
-                    // Stacks the mod never saw land: already on the pile before it saw any. (In the game every later
-                    // change fires the event it listens to; HiddenStacksPartwayThroughStillAddUp covers other mods.)
                     if (!seenStacksLand)
                     {
                         int stacks = rng.Next(1, 6);
@@ -312,22 +296,20 @@ public static class SharedPileTests
                 }
                 else if (roll < 47)
                 {
-                    amount = amount == 0 ? 0 : rng.Next(0, amount); // a cleanse
+                    amount = amount == 0 ? 0 : rng.Next(0, amount);
                     exact.ShrinkTo(amount);
                 }
                 else
                 {
-                    int ticks = doom ? 1 : rng.Next(1, 4); // Accelerant makes Poison tick more than once a turn
+                    int ticks = doom ? 1 : rng.Next(1, 4);
                     for (int t = 0; t < ticks && amount > 0; t++)
                     {
-                        // A dying enemy (or a Doom kill) can take less than the pile.
                         int damage = doom || rng.Next(5) == 0 ? rng.Next(1, amount + 1) : amount;
                         CheckTick(pile.Credit(amount, damage), exact.Parts(damage), damage, where);
                         amount = doom ? 0 : amount - 1;
                         exact.ShrinkTo(amount);
                     }
                 }
-                // At 0 the game removes the power; Poison or Doom landing later makes a new pile.
                 if (amount == 0)
                 {
                     pile = new SharedPile();
@@ -351,7 +333,6 @@ public static class SharedPileTests
             {
                 if (amount <= 3 || rng.Next(3) == 0)
                 {
-                    // Everyone adds the same stacks, one after another, before anything ticks.
                     int stacks = rng.Next(1, 8);
                     for (ulong p = 1; p <= (ulong)players; p++)
                     {
@@ -360,7 +341,7 @@ public static class SharedPileTests
                     }
                 }
                 int ticks = rng.Next(1, 4);
-                for (int t = 0; t < ticks && amount > 1; t++) // never runs out, so it stays one pile
+                for (int t = 0; t < ticks && amount > 1; t++)
                 {
                     foreach ((ulong p, int points) in pile.Credit(amount, amount))
                         totals[p] = totals.GetValueOrDefault(p) + points;
@@ -376,10 +357,6 @@ public static class SharedPileTests
     [Test]
     public static void HiddenStacksPartwayThroughStillAddUp()
     {
-        // Another mod could set a pile's size directly, so stacks appear without the mod seeing them land. If the pile
-        // then shrinks before the mod next looks, it can't tell how many there were, so the split can be off. Here the
-        // pile is really yours 5, hidden 5, shrinks to 6 (3 and 3), then Jo adds 3: exactly half each from then on.
-        // The mod sees only a pile of 6 that it thought was your 5.
         var pile = new SharedPile();
         pile.Add(You, 5, pileAfter: 5);
         pile.Add(Jo, 3, pileAfter: 9);

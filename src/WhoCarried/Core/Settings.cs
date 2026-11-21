@@ -3,10 +3,6 @@ using System.Text.Json.Serialization;
 
 namespace WhoCarried.Core;
 
-/// <summary>
-/// The mod's settings. The hotkey is a Godot Key enum name ("F8") or an empty string when unbound;
-/// it stays a string so Core remains independent of the game and engine assemblies.
-/// </summary>
 public sealed class Settings
 {
     public const string DefaultHotkey = "F8";
@@ -14,14 +10,9 @@ public sealed class Settings
     [JsonPropertyName("hotkey")]
     public string Hotkey { get; set; } = DefaultHotkey;
 
-    /// <summary>
-    /// Credits damage that arrives with no dealer and no card (a modded power ticking at the start of a turn) to the
-    /// effect that was running when it started. Experimental, so off unless set by hand; read at start-up.
-    /// </summary>
     [JsonPropertyName("experimentalEffectSources")]
     public bool ExperimentalEffectSources { get; set; }
 
-    /// <summary>A copy with another hotkey, keeping every other setting.</summary>
     public Settings WithHotkey(string hotkey)
     {
         var copy = (Settings)MemberwiseClone();
@@ -31,7 +22,6 @@ public sealed class Settings
 
     public static string PathIn(string dir) => Path.Combine(dir, "settings.json");
 
-    /// <summary>Loads settings or defaults. A missing file is normal; other failures are returned to the caller.</summary>
     public static (Settings Settings, string? Error) Load(string dir)
     {
         try
@@ -49,7 +39,6 @@ public sealed class Settings
         }
     }
 
-    /// <summary>Writes settings through a replacement file. Returns an error instead of throwing.</summary>
     public static string? Save(Settings settings, string dir)
     {
         try

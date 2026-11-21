@@ -2,16 +2,8 @@ using System.Globalization;
 
 namespace WhoCarried.Core;
 
-/// <summary>An older run, rebuilt from its folder so the recap can show it again.</summary>
-/// <param name="Started">Local time.</param>
-/// <param name="DetailsMissing">True when the folder has neither a summary nor a game-saved run: decks and defense are empty.</param>
 public sealed record SavedRun(RecapView View, DateTime Started, bool DetailsMissing)
 {
-    /// <summary>
-    /// Null when stats.dat is missing or unreadable. Reading never writes and never throws.
-    /// </summary>
-    /// <param name="gameRun">The game's own saved run, used only when the folder has no summary.json.</param>
-    /// <param name="card">Turns a saved card into today's (name, type, rarity) when the game still has it; identity when null.</param>
     public static SavedRun? Load(string folder, RunHistory? gameRun = null,
         Func<DeckCard, DeckCard>? card = null,
         Func<string, string, (string Title, string Description)>? badgeText = null)
@@ -54,7 +46,6 @@ public sealed record SavedRun(RecapView View, DateTime Started, bool DetailsMiss
                     r => new DefenseTotals(r.Taken, r.Healed, r.LowestHp, r.LowestHpMax, r.Gold));
                 decks = records.Values.ToDictionary(r => r.Id,
                     r => (IReadOnlyList<DeckCard>)r.Deck.Select(c => card(GameCard(c.CardId, c.Upgrades))).ToList());
-                // stats.dat wins on disagreement; the game's saved run (which exists only for a finished run) fills a missing result.
                 if (!stats.Finished || stats.Victory == null)
                 {
                     stats.Finished = true;
@@ -109,7 +100,6 @@ public sealed record SavedRun(RecapView View, DateTime Started, bool DetailsMiss
         return players;
     }
 
-    /// <summary>"CARD.STRIKE" → "STRIKE"; a card the game can't look up keeps a readable name.</summary>
     private static DeckCard GameCard(string id, int upgrades)
     {
         string entry = id.Contains('.') ? id[(id.IndexOf('.') + 1)..] : id;

@@ -9,7 +9,6 @@ public static class RunFoldersTests
     private static string Local(long unixSeconds) =>
         DateTimeOffset.FromUnixTimeSeconds(unixSeconds).LocalDateTime.ToString("yyyy-MM-dd_HHmm");
 
-    /// <summary>A run folder with one file, last written at <paramref name="playedUtc"/>.</summary>
     private static string MakeRun(string root, string name, DateTime playedUtc)
     {
         string folder = Path.Combine(root, name);
@@ -79,7 +78,6 @@ public static class RunFoldersTests
     {
         string root = NewRoot();
         MakeRun(root, "2026-09-27_2140_OLD", new DateTime(2026, 9, 27, 21, 0, 0, DateTimeKind.Utc));
-        // Started earlier, but played last (picked up again after the other).
         string resumed = MakeRun(root, "2026-09-20_1000_RESUMED", new DateTime(2026, 9, 30, 21, 0, 0, DateTimeKind.Utc));
         Check.Equal(resumed, new RunFolders(root).Newest(), "newest");
     }
@@ -167,7 +165,6 @@ public static class RunFoldersTests
         Check.Equal(0, new RunFolders(root).Prune(RunFolders.Keep, active: null), "below the limit");
     }
 
-    // LastPlayed only reads timestamps, which Windows hands out even for a held file, so the dating is swapped for one that throws.
     [Test]
     public static void PruneKeepsAFolderItCantDate()
     {
@@ -196,7 +193,6 @@ public static class RunFoldersTests
         return s;
     }
 
-    /// <summary>Saves <paramref name="stats"/> into a new folder for its key, last played at <paramref name="playedUtc"/>.</summary>
     private static string SaveRun(RunFolders runs, RunStats stats, DateTime playedUtc)
     {
         string folder = runs.Create(stats.RunKey, DateTime.Now);
@@ -226,8 +222,6 @@ public static class RunFoldersTests
         Check.True(runs.FindResumable("SEED:1789237698", loadedFromSave: true) == null, "nothing to resume");
     }
 
-    // In co-op a guest's new run is stamped with the guest's clock, but a loaded save carries the host's, so the
-    // same run comes back with a different start time.
     [Test]
     public static void LoadedSaveResumesTheSameSeedDespiteANewStartTime()
     {
@@ -286,7 +280,6 @@ public static class RunFoldersTests
         Check.True(runs.FindResumable("SEED:1789237698", loadedFromSave: false) == null, "damaged stats, not from a save");
     }
 
-    // The players' report: a co-op run, a singleplayer run started in between, then back to co-op.
     [Test]
     public static void ARunInBetweenLosesNothing()
     {
@@ -299,7 +292,6 @@ public static class RunFoldersTests
         string soloFolder = SaveRun(runs, solo, new DateTime(2026, 10, 3, 19, 0, 0, DateTimeKind.Utc));
         string soloBefore = File.ReadAllText(Path.Combine(soloFolder, RunFolders.StatsFile));
 
-        // Back to co-op: the game loads its save.
         RunFolders.Resumable? back = runs.FindResumable("COOP:1790700000", loadedFromSave: true);
         Check.True(back != null, "co-op found again");
         Check.Equal(coopFolder, back!.Folder, "co-op's own folder");

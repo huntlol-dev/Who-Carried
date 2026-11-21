@@ -21,10 +21,8 @@ public static class StrengthGiftTests
     [Test]
     public static void TheBonusIsTheHpTheGiftAdded()
     {
-        // 10 base + 3 gifted Strength.
         Check.Equal(3, StrengthGift.Bonus(13m, 3m, 1m, blocked: 0, hpRemoved: 13), "plain");
         Check.Equal(2, StrengthGift.Bonus(13m, 3m, 1m, blocked: 11, hpRemoved: 2), "past block: 2 HP vs 0");
-        // Killing blow: the enemy had 2 HP left, and 10 without the gift still removes both.
         Check.Equal(0, StrengthGift.Bonus(13m, 3m, 1m, blocked: 0, hpRemoved: 2), "killing blow");
         Check.Equal(0, StrengthGift.Bonus(13m, 0m, 1m, blocked: 0, hpRemoved: 13), "no gift");
     }
@@ -32,11 +30,10 @@ public static class StrengthGiftTests
     [Test]
     public static void VulnerableAndStrengthDontClaimTheSameHp()
     {
-        // (10 base + 3 gifted) × 1.5 Vulnerable = 19.5 → 19 HP. Without both: 10.
         decimal amount = 19.5m;
         int hp = 19;
-        int vulnerable = DebuffBonus.Bonus(amount, 1.5m, blocked: 0, hpRemoved: hp);          // 19 - 13 = 6
-        int strength = StrengthGift.Bonus(amount, 3m, multiplier: 1m, blocked: 0, hpRemoved: hp); // Vulnerable left out: 19 - 16 = 3
+        int vulnerable = DebuffBonus.Bonus(amount, 1.5m, blocked: 0, hpRemoved: hp);
+        int strength = StrengthGift.Bonus(amount, 3m, multiplier: 1m, blocked: 0, hpRemoved: hp);
         Check.Equal(hp - 10, vulnerable + strength, "together they're the whole difference");
         Check.Equal(3, StrengthGift.BonusBesideDebuffs(amount, 3m, 1m, debuffs: 1.5m, debuffClaimed: vulnerable, blocked: 0, hpRemoved: hp),
             "with no block, the joint gain leaves Strength its whole share");
@@ -45,8 +42,6 @@ public static class StrengthGiftTests
     [Test]
     public static void PastBlockTheyStillNeverClaimMoreThanTheHitRemoved()
     {
-        // 20 damage with Vulnerable x1.5 and 6 gifted Strength, into 12 block: 8 HP removed, and without both
-        // (20 / 1.5 - 6 = 7.3) nothing gets past the block, so 8 is all they can share.
         int vulnerable = DebuffBonus.Bonus(20m, 1.5m, blocked: 12, hpRemoved: 8);
         int alone = StrengthGift.Bonus(20m, 6m, 1m, blocked: 12, hpRemoved: 8);
         int strength = StrengthGift.BonusBesideDebuffs(20m, 6m, 1m, debuffs: 1.5m, debuffClaimed: vulnerable, blocked: 12, hpRemoved: 8);

@@ -4,10 +4,6 @@ using WhoCarried.Game;
 
 namespace WhoCarried.UI;
 
-/// <summary>
-/// Keeps an open recap in step with the run. Widgets register how to update themselves; each refresh hands them the
-/// newest view. Nothing is rebuilt: numbers count to their new values, bars slide, rows appear and reorder.
-/// </summary>
 internal sealed class Live
 {
     private readonly List<Action<RecapView>> _updaters = new();
@@ -24,7 +20,6 @@ internal sealed class Live
     }
 }
 
-/// <summary>Short eased transitions for live changes. One running tween per node and property.</summary>
 internal static class Anim
 {
     public const double Time = 0.45;
@@ -45,7 +40,6 @@ internal static class Anim
         Running[key] = tween;
     }
 
-    /// <summary>Runs <paramref name="step"/> with a value going from 0 to 1 (for custom-drawn charts).</summary>
     public static Tween Progress(Node node, Action<float> step)
     {
         Tween tween = node.CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
@@ -54,7 +48,6 @@ internal static class Anim
     }
 }
 
-/// <summary>A number that counts to its new value. Optionally shrinks to fit a width and crops to digit height.</summary>
 internal sealed class LiveNumber
 {
     private readonly Label _label;
@@ -91,7 +84,6 @@ internal sealed class LiveNumber
         if (value == _value) return;
         int from = _value;
         _value = value;
-        // Size everything for the final text first, so the layout settles once instead of every frame.
         _label.Text = _format(value);
         if (MaxWidth > 0)
         {
@@ -106,7 +98,6 @@ internal sealed class LiveNumber
     }
 }
 
-/// <summary>A square-ended bar whose fill slides to a new length.</summary>
 internal sealed class LiveBar
 {
     private readonly ColorRect _fill;
@@ -138,10 +129,6 @@ internal sealed class LiveBar
     private float FillWidth(double fraction) => fraction <= 0 ? 0 : Math.Max(2, (float)(_width * fraction));
 }
 
-/// <summary>
-/// Keeps a container's children in step with a list: adds a row for each new key, updates existing rows in place,
-/// removes rows whose key disappeared, and orders rows like the list (after <paramref name="offset"/> fixed children).
-/// </summary>
 internal sealed class KeyedRows<T>
 {
     private readonly Container _box;

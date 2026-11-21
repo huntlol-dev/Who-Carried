@@ -1,4 +1,3 @@
-// Throwaway feasibility probe. No reference from the shipping mod or solution.
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
@@ -19,7 +18,6 @@ internal sealed class DirectEffect : Effect
     public override Task Execute() => Body();
 }
 
-// Models a mod's inherited compatibility bridge, without naming that mod.
 internal abstract class BridgeEffect : Effect
 {
     [MethodImpl(MethodImplOptions.NoInlining)]

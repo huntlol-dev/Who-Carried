@@ -2,10 +2,8 @@ using WhoCarried.Core;
 
 namespace WhoCarried.Tests;
 
-/// <summary>A name set inside a sentence, like the Export as image button's in the copy failure message, never wraps in its middle.</summary>
 public static class LineBreaksTests
 {
-    /// <summary>The text as code points, so an invisible joiner or a no-break space shows up in a failure.</summary>
     private static string Codes(string text) => string.Join(" ", text.EnumerateRunes().Select(r => r.Value.ToString("X4")));
 
     [Test]
@@ -23,7 +21,6 @@ public static class LineBreaksTests
     [Test]
     public static void ACharacterOutsideTheBasicPlaneIsNeverSplit()
     {
-        // Two ideographs past U+FFFF, each stored as a surrogate pair: the joiner goes between them, never inside one.
         string kept = LineBreaks.KeepTogether("\U00020000\U00020001");
         Check.Equal(Codes("\U00020000⁠\U00020001"), Codes(kept), "the pairs intact");
         Check.Equal(5, kept.Length, "two pairs and one joiner");

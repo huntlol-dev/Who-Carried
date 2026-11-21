@@ -4,21 +4,15 @@ using WhoCarried.Localization;
 
 namespace WhoCarried.UI;
 
-/// <summary>
-/// The press-a-key prompt behind the recap's hotkey button. It owns its own GUI listener so it still works if
-/// controller support cannot attach to the panel.
-/// </summary>
 internal static class HotkeyRebind
 {
     private static PanelHandle? _panel;
     private static bool _listening;
     private static Key _swallowedKey = Key.None;
 
-    /// <summary>Whether capture owns this event, including echoes and release of the captured key.</summary>
     public static bool Consumes(InputEvent input) => _listening ||
         input is InputEventKey key && key.Keycode == _swallowedKey;
 
-    /// <summary>Attaches the prompt to a newly opened recap.</summary>
     public static void Attach(PanelHandle panel)
     {
         Forget();
@@ -37,7 +31,6 @@ internal static class HotkeyRebind
         }
     }
 
-    /// <summary>Starts listening for the next key press.</summary>
     public static void Start()
     {
         if (_panel == null || !GodotObject.IsInstanceValid(_panel.Root)) return;
@@ -92,7 +85,6 @@ internal static class HotkeyRebind
         Idle();
     }
 
-    /// <summary>The cap empties and the line asks for a key, with the two ways out spelled out beside it.</summary>
     private static void ShowListening()
     {
         if (!Ready()) return;
@@ -102,7 +94,6 @@ internal static class HotkeyRebind
         _panel.Hotkey.Hint.Text = Loc.Text("WHO_CARRIED.hotkey.help");
     }
 
-    /// <summary>The cap carries the key again — or says there isn't one, which the podium button makes survivable.</summary>
     private static void Idle()
     {
         if (!Ready()) return;
@@ -113,7 +104,6 @@ internal static class HotkeyRebind
         _panel.Hotkey.Hint.Text = "";
     }
 
-    /// <summary>A panel whose line is still alive to write to.</summary>
     private static bool Ready() => _panel != null && GodotObject.IsInstanceValid(_panel.Hotkey.Cap)
                                                   && GodotObject.IsInstanceValid(_panel.Hotkey.Text);
 

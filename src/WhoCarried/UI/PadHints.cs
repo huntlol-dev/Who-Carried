@@ -4,10 +4,6 @@ using WhoCarried.Game;
 
 namespace WhoCarried.UI;
 
-/// <summary>
-/// The game's controller button icons on the recap (LB and RB by the tabs, B on Close, Y on Export as image), shown
-/// only in controller mode, in the controller's own style, and following rebinding. A missing glyph is left out.
-/// </summary>
 internal sealed class PadHints
 {
     private readonly List<(TextureRect Rect, StringName Action)> _glyphs = new();
@@ -17,18 +13,14 @@ internal sealed class PadHints
 
     public void Glyph(TextureRect rect, StringName action) => _glyphs.Add((rect, action));
 
-    /// <summary>Hidden in controller mode: the keyboard half of a hint whose other half is a glyph.</summary>
     public void MouseOnly(Control control) => _mouseOnly.Add(control);
 
-    /// <summary>In controller mode the button's icon becomes the glyph; in mouse mode it's its own again.</summary>
     public void OnButton(Button button, StringName action)
     {
         _buttons.Add((button, action, button.Icon));
-        // The fonts only measure once the stone is in the tree, so it's fitted again whenever its size need changes.
         button.MinimumSizeChanged += () => Fit(button);
     }
 
-    /// <summary>Shows the right hints now and follows the game's input mode and rebinding until the panel closes.</summary>
     public void Attach(Control root)
     {
         Update();
@@ -48,7 +40,6 @@ internal sealed class PadHints
         };
     }
 
-    /// <summary>Shows the right hints on controls added after <see cref="Attach"/> (a rebuilt panel), and forgets freed ones.</summary>
     public void Refresh()
     {
         _glyphs.RemoveAll(g => !GodotObject.IsInstanceValid(g.Rect));
@@ -73,8 +64,6 @@ internal sealed class PadHints
             {
                 if (!GodotObject.IsInstanceValid(button)) continue;
                 Texture2D? icon = (pad ? Icon(action) : null) ?? mouseIcon;
-                // The slab caps a glyph's width (icon_max_width), but a large glyph (Y, View) still stood taller than
-                // the words and pushed the stone's height up. The cap is narrowed until the stone keeps its own height.
                 if (!_iconCaps.TryGetValue(button, out int cap)) _iconCaps[button] = cap = button.GetThemeConstant("icon_max_width");
                 if (cap > 0) button.AddThemeConstantOverride("icon_max_width", cap);
                 button.Icon = icon;
@@ -91,12 +80,6 @@ internal sealed class PadHints
 
     private bool _fitting;
 
-    /// <summary>
-    /// Keeps a stone at its own height with a glyph in it: a large glyph (Y, View) stood taller than the words and
-    /// pushed the height up, so its width cap is narrowed until it doesn't. The width is re-fitted (a slab's width is
-    /// pinned to its words, and ExpandIcon would scale a late glyph to nothing); the height goes back to the slab's
-    /// own once a glyph leaves, so switching to the mouse and back never leaves a stone taller.
-    /// </summary>
     private void Fit(Button button)
     {
         if (_fitting || !GodotObject.IsInstanceValid(button)) return;

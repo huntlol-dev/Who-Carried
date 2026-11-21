@@ -4,10 +4,6 @@ using WhoCarried.Core;
 
 namespace WhoCarried.Game;
 
-/// <summary>
-/// The potion being used right now, in or out of combat, for as long as its effect runs: a potion thrown at a teammate
-/// names its owner as the giver of what it does. Any potion, a mod's included.
-/// </summary>
 internal static class PotionUse
 {
     private static readonly EffectScopes Scopes = new();
@@ -25,7 +21,6 @@ internal static class PotionUse
 
     public static void Leave(EffectScopes.Frame? frame, Task? returned) => Scopes.LeaveEffect(frame, returned);
 
-    /// <summary>A run or fight starting: a potion use that never finished (a run left mid-choice) stops counting.</summary>
     public static void NewFight() => Scopes.NewFight();
 }
 

@@ -13,7 +13,6 @@ public static class RunStatsStore
         File.Move(tmp, path, overwrite: true);
     }
 
-    /// <summary>The saved stats whatever their state, or null if missing or unreadable.</summary>
     public static RunStats? Load(string path)
     {
         try

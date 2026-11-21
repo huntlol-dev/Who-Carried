@@ -2,10 +2,6 @@ using WhoCarried.Core;
 
 namespace WhoCarried.Tests;
 
-/// <summary>
-/// The game's HoverTip.Id lost its setter in v0.113 (a get-only auto property on a record struct); v0.111 still has
-/// one. Setting it must work on both.
-/// </summary>
 public static class MemberWriteTests
 {
     private record struct Settable(string Id) { public string Id { get; set; } = Id; }

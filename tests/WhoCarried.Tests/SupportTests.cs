@@ -57,7 +57,6 @@ public static class SupportTests
     {
         string path = Path.Combine(Path.GetTempPath(), "whocarried-tests", Guid.NewGuid().ToString("N"), "current_run.dat");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        // What 1.1.0 wrote: no support fields at all.
         File.WriteAllText(path, "{ \"RunKey\": \"SEED:1\", \"Players\": { \"1\": { \"DamageDealt\": 9 } } }");
         PlayerTotals loaded = RunStatsStore.Load(path)!.Get(1)!;
         Check.Equal(9, loaded.DamageDealt, "old stats kept");
@@ -120,7 +119,7 @@ public static class SupportTests
     public static void NothingToShowWhenNobodyGaveAnything()
     {
         var solo = new RunStats();
-        solo.RecordSupport(1, 1, SupportKind.Energy, 4); // to themselves: not support
+        solo.RecordSupport(1, 1, SupportKind.Energy, 4);
         RecapView one = RecapBuilder.Build(solo, new[] { Alice }, NoDefense, "h");
         Check.Equal(1, one.Support.Count, "a lone player still has a row");
         Check.True(!one.HasSupport, "solo: nothing to show");

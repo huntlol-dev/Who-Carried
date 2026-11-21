@@ -10,7 +10,6 @@ public static class RefereeTests
     [Test]
     public static void SimulatorTakesBlockFirstAndRoundsDown()
     {
-        // 15 x 0.75 = 11.25 into 10 block: 1 HP.
         var fight = Fight(new[] { new SimPlayer("A", 50, 10) }, new[] { new SimEnemy("Enemy 1", Weak: true) }, new SimAttack(0, 0, 15, 1));
         Check.Equal(1, Simulator.Play(fight)[0], "1.25 past block rounds down");
     }
@@ -18,7 +17,6 @@ public static class RefereeTests
     [Test]
     public static void SimulatorTakesWholeBlockPointsOnly()
     {
-        // 11.25 into 12 block leaves 1; the next 11.25 meets 1 block: 10 HP.
         var fight = Fight(new[] { new SimPlayer("A", 50, 12) }, new[] { new SimEnemy("Enemy 1", Weak: true) }, new SimAttack(0, 0, 15, 2));
         Check.Equal(10, Simulator.Play(fight)[0], "10.25 past the last block point");
     }
@@ -68,8 +66,6 @@ public static class RefereeTests
     [Test]
     public static void SimulatorPlaysEachTurnFromItsRealStart()
     {
-        // Round 1: 5 twice (10); without the Strength loss, 10 twice from 15 HP dies (15). Round 2 starts from the
-        // real 5 HP, so both versions lose all 5.
         var rounds = new[]
         {
             new SimRound(new[] { new SimAttack(0, 0, 10, 2) }, new[] { 0 }),
@@ -85,7 +81,6 @@ public static class RefereeTests
     [Test]
     public static void SimulatorAppliesMidTurnBlockToEveryPlay()
     {
-        // 7.5, then 5 block gained, then 7.5 into 5: 7 + 2. Without Weak: 10, then 10 into 5: 15.
         var round = new SimRound(new[] { new SimAttack(0, 0, 10, 1), new SimAttack(0, 0, 10, 1) }, new[] { 0 },
             new[] { new SimMidGain(0, 0, 5) });
         var fight = new Scenario(new[] { new SimPlayer("A", 50, 0) }, new[] { new SimEnemy("Enemy 1", Weak: true) }, new[] { round });
@@ -112,8 +107,6 @@ public static class RefereeTests
     [Test]
     public static void EachKindGetsItsEvenShare()
     {
-        // HP lost: 6 as it happened; 8 without Weak, 7 without the Strength loss, 12 without the buff; 10, 16, 15
-        // with two removed; 21 with all three. Each kind's extra, averaged over the six orders of removing them.
         var enemy = new SimEnemy("Enemy 1", Weak: true, StrengthRemoved: 5);
         var fight = Fight(new[] { new SimPlayer("A", 100, 0, Protection: 0.5m) }, new[] { enemy }, new SimAttack(0, 0, 21, 1));
         decimal[][] truth = Feed.Truth(fight);
@@ -150,7 +143,6 @@ public static class RefereeTests
     [Test]
     public static void AWhatIfDeathNowAgrees()
     {
-        // Three hits of 10 taken to 0 on a 15 HP player: only 15 could be saved (10, then 5, then that version is dead).
         var fight = Fight(new[] { new SimPlayer("A", 15, 0) }, new[] { new SimEnemy("Enemy 1", StrengthRemoved: 10) }, new SimAttack(0, 0, 10, 3));
         Check.Equal(15, Feed.Credit(fight)[(int)Kind.StrengthLoss][0], "mod: their HP");
         Check.Equal(15m, Feed.Truth(fight)[(int)Kind.StrengthLoss][0], "truth: their HP");
@@ -194,7 +186,6 @@ public static class RefereeTests
     [Test]
     public static void ShrinkerKeepsTheSameFailure()
     {
-        // A multi-hit attack by an enemy that lost Strength, buried in a bigger fight.
         var fight = new Scenario(
             new[] { new SimPlayer("A", 15, 0), new SimPlayer("B", 60, 20) },
             new[] { new SimEnemy("Enemy 1", StrengthRemoved: 10), new SimEnemy("Enemy 2", Weak: true) },
@@ -234,14 +225,6 @@ public static class RefereeTests
         }
     }
 
-    // Measured 2026-11-16 over the same 5,000 must-hold seeds (now the whole space): Weak 1,543, Strength loss 1,899,
-    // a teammate's buff 1,932 fights with a non-zero truth; 2,752 fights with a block-breaking multi-hit attack (floors
-    // 1,000 each); 4,609 with a player at 0 HP in some version of a turn (floor 2,000); 923 with block kept between
-    // rounds (floor 400); 937 with enemies that differ in Weak or Strength loss (floor 400); 2,100 with block gained
-    // mid-turn (floor 1,000).
-    // Measured 2026-11-21 over the same seeds: 1,027 fights where a player reaches 0 HP only in a what-if version, never
-    // as it happened (floor 400); 391 where nobody reaches 0 HP in any version (floor 150).
-    // The floors sit well under those counts, so editing the generator can shift them but not empty a kind.
     [Test]
     public static void TheMustHoldFightsStillExerciseEveryKindAndBlockBreakingHits()
     {
@@ -261,7 +244,6 @@ public static class RefereeTests
             decimal[][] truth = Feed.Truth(fight);
             for (int kind = 0; kind < withTruth.Length; kind++)
                 if (truth[kind].Any(t => t > 0)) withTruth[kind]++;
-            // A multi-hit attack into starting block above one hit and below the attack's total.
             if (fight.Rounds[0].Attacks.Any(a => a.Hits >= 2
                 && fight.Players[a.Victim].Block > a.Base + fight.Enemies[a.Enemy].Strength
                 && fight.Players[a.Victim].Block < (a.Base + fight.Enemies[a.Enemy].Strength) * a.Hits))
@@ -279,10 +261,6 @@ public static class RefereeTests
         Check.True(midTurn >= 1000, $"Only {midTurn} fights had block gained mid-turn");
     }
 
-    /// <summary>
-    /// Whether a player reaches 0 HP as it happened, and whether one does in a what-if version of some turn (some kind
-    /// removed), each turn from its real start.
-    /// </summary>
     private static (bool Really, bool WhatIf) Deaths(Scenario fight)
     {
         int[][] real = Simulator.TurnLosses(fight, Without.Nothing);

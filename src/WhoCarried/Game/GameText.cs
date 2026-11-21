@@ -13,7 +13,6 @@ internal static class GameText
         catch (Exception) { return fallback; }
     }
 
-    /// <summary>Localized text, or <paramref name="fallback"/> if it's missing or throws (common for modded content).</summary>
     public static string Title(LocString? loc, string fallback)
     {
         try

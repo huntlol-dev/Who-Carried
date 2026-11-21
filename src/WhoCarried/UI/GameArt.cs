@@ -2,11 +2,6 @@ using Godot;
 
 namespace WhoCarried.UI;
 
-/// <summary>
-/// The game's own UI art the recap is dressed in: the ancient card frame and banner, energy gems, the top bar, map
-/// room icons, stats-screen icons, and power, intent and reward icons that give each award and heading a picture of
-/// its own. Loaded on first use and cached; a missing texture comes back as null and the recap draws without it.
-/// </summary>
 internal static class GameArt
 {
     private const string Ui = "res://images/atlases/ui_atlas.sprites/";
@@ -82,7 +77,6 @@ internal static class GameArt
 
     public static Texture2D? Get(string name)
     {
-        // The game disposes pictures it unloads, which kills our handle too: look a dead one up again.
         if (Cache.TryGetValue(name, out Texture2D? cached) && (cached == null || GodotObject.IsInstanceValid(cached))) return cached;
         Texture2D? texture = null;
         try
@@ -92,22 +86,16 @@ internal static class GameArt
         }
         catch (Exception)
         {
-            // drawn without it
         }
         Cache[name] = texture;
         return texture;
     }
 
-    /// <summary>
-    /// An atlas sprite without the transparent margin the atlas packer gives back (the game positions its sprites
-    /// with it); we size the picture itself, so a map icon fills its box instead of sitting small in the middle.
-    /// </summary>
     public static Texture2D? Trim(Texture2D? texture) =>
         texture is AtlasTexture atlas && atlas.Margin.Size != Vector2.Zero
             ? new AtlasTexture { Atlas = atlas.Atlas, Region = atlas.Region, FilterClip = atlas.FilterClip }
             : texture;
 
-    /// <summary>The map icon for a fight's room; an unknown room gets the plain monster icon.</summary>
     public static Texture2D? Room(string room) => Get(room switch
     {
         "elite" => Elite,

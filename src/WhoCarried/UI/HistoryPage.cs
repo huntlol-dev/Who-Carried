@@ -7,7 +7,6 @@ using WhoCarried.Localization;
 
 namespace WhoCarried.UI;
 
-/// <summary>What the page shows and remembers. One per game session, kept by RecapUi.</summary>
 internal sealed class HistoryView
 {
     public IReadOnlyList<RunEntry> Runs = Array.Empty<RunEntry>();
@@ -15,32 +14,23 @@ internal sealed class HistoryView
     public HistorySort Sort = HistorySort.Started;
     public bool Descending = true;
     public HashSet<DateGroup> Collapsed = new();
-    public string? Selected;          // a RunEntry.Name
-    public string? Latest;            // the most recently played run's Name
-    public int Scroll;                // the list's scroll, in the recap's design px
-    public bool Reading;              // true until the first read has come back
+    public string? Selected;
+    public string? Latest;
+    public int Scroll;
+    public bool Reading;
 }
 
 internal sealed record HistoryActions(Action<RunEntry> Open, Action Back, bool BackIsClose);
 
-/// <summary><paramref name="Say"/> shows a message in the header's subtitle for four seconds.</summary>
 internal sealed record HistoryHandle(Control Root, Action Refresh, Action<PadCommand> Command, Action<string> Say);
 
-/// <summary>
-/// The run history page, in the recap's window: the stone bar with the title and the way back, the filter row, the
-/// list of kept runs (grouped by date when sorted by start) and the side panel for the chosen run, with an arrow on its
-/// edge pointing at that run's row. It only draws and reports clicks: RecapUi owns <see cref="HistoryView"/>, reads the
-/// runs and opens them.
-/// </summary>
 internal static class HistoryPage
 {
-    /// <summary>The name of the page's 1600 × 900 stage, which the "More" menu keeps inside.</summary>
     internal const string StageName = "Stage";
 
     public static HistoryHandle Create(HistoryView view, Func<string?, Texture2D?> icons, HistoryActions actions, DateTime today)
     {
         var page = new Page(view, icons, actions, today);
-        // Keys and the controller: the page takes key focus and acts on every press (null when controller support is off).
         page.Input = PadInput.Attach(page.Root, page.Command, page.MouseMode);
         return new HistoryHandle(page.Root, page.Refresh, page.Command, page.Say);
     }
@@ -68,44 +58,32 @@ internal static class HistoryPage
         private bool _arrived, _restoring;
         private readonly PadHints _hints;
 
-        /// <summary>The page's key and controller reader; null when controller support is off.</summary>
         internal PadInput? Input;
 
-        /// <summary>The filter the controller's focus mark is on (its key and place in the row), or none.</summary>
         private string? _focusKey;
         private int _focusIndex = -1;
 
-        /// <summary>The open "More" menu the controller is stepping through, and the entry marked in it.</summary>
         private IReadOnlyList<FilterEntry>? _menuList;
         private int _menuIndex = -1;
 
-        /// <summary>The filters' row of entries, and the shoulder-button glyphs either side of it.</summary>
         private Control? _entriesRow;
 
-        /// <summary>Whether the page has runs, and where the key hints start: they give way when the filters need the room.</summary>
         private bool _hasRuns;
         private float _keysLeft;
         private readonly Control _shoulders;
         private readonly TextureRect _shoulderNext;
 
-        /// <summary>Registers a hover tooltip on a control: the page's one tip box (see <see cref="Tip"/>).</summary>
         private readonly Action<Control, string, string?> _tip;
         private readonly PanelContainer _tipBox;
         private readonly Label _tipText, _tipSecond;
         private Control? _tipOn;
 
-        /// <summary>
-        /// The left of the filter row, holding the filters. It runs from the row's left edge to the key hints.
-        /// </summary>
         internal readonly Control Filters;
 
-        /// <summary>The filter row's entries, left to right, for the controller to step through (rebuilt with the row).</summary>
         internal IReadOnlyList<FilterEntry> FilterEntries { get; private set; } = Array.Empty<FilterEntry>();
 
-        /// <summary>The column headings' words, in column order (HistoryRows.Started … Team).</summary>
         internal readonly Label[] HeadingCells = new Label[6];
 
-        /// <summary>The sorting headings: what they sort by, the word and its drawn mark.</summary>
         private readonly List<(HistorySort Sort, Label Word, SortMarkView Mark)> _sorters = new();
 
         public Control Root { get; }
@@ -134,7 +112,6 @@ internal static class HistoryPage
             _hints = new PadHints();
             PadHints hints = _hints;
 
-            // The header: the recap's stone bar, "Who Carried? · Run history", the count, and the way back at the right.
             Control bar = RecapPanel.BarBackground(k, screen.X);
             HBoxContainer title = k.Row(D(14));
             title.Position = new Vector2(_stage.Position.X + k.U(D(28)), 0);
@@ -159,13 +136,11 @@ internal static class HistoryPage
             bar.AddChild(closing);
             Root.AddChild(bar);
 
-            // The filter row: the filters at the left (Task 9), the key hints and the way back at the right.
             Control filterRow = k.At(k.Box(D(1368), D(40)), D(36), D(70));
             _stage.AddChild(filterRow);
             _stage.AddChild(k.At(new ColorRect { Color = RecapTheme.Line, MouseFilter = Control.MouseFilterEnum.Ignore }, D(36), D(110), D(1368), 1));
             Filters = new Control { Name = "Filters", MouseFilter = Control.MouseFilterEnum.Ignore };
             filterRow.AddChild(Filters);
-            // The shoulder buttons either side of the filters, in controller mode only (as the recap's tabs have them).
             _shoulders = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
             float glyphY = (D(40 - 6) - 28) / 2;
             TextureRect previousGlyph = k.At(k.Pic(null, 28, 28), -34, glyphY);
@@ -179,7 +154,6 @@ internal static class HistoryPage
             hints.Glyph(_shoulderNext, MegaInput.viewExhaustPileAndTabRight);
             filterRow.AddChild(_shoulders);
             Filters.Resized += () => Safe("history shoulder hints", PlaceShoulders);
-            // The key hints: PadHints hides them in controller mode, and the page hides their holder when there are no runs.
             HBoxContainer keys = k.Row(D(5));
             var hintKeys = new (string Key, string? Word)[] { ("↑", null), ("↓", "WHO_CARRIED.history.hint.choose"), ("Enter", "WHO_CARRIED.history.hint.open") };
             foreach ((string key, string? word) in hintKeys)
@@ -228,7 +202,6 @@ internal static class HistoryPage
             filterRow.AddChild(back);
             HewnStone.Lift(back, k, () => backRest);
 
-            // The list: a heading row that stays put, and the rows scrolling under it.
             _heading = new Panel { MouseFilter = Control.MouseFilterEnum.Ignore };
             _heading.AddThemeStyleboxOverride("panel", RecapTheme.Box(new Color("172131"), k.U(D(6))));
             k.At(_heading, D(36), D(118), D(HistoryRows.ListWidth), D(HistoryRows.HeadingHeight));
@@ -262,7 +235,6 @@ internal static class HistoryPage
                 _heading.AddChild(SortHeading(cell, by, right, i));
             }
             _stage.AddChild(_heading);
-            // A little wider than the rows, so its bar sits in the gap before the side panel instead of over the rows.
             _scroll = new ScrollContainer
             {
                 HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
@@ -279,7 +251,6 @@ internal static class HistoryPage
             });
             _scroll.Resized += () => Safe("history scroll", PlaceArrow);
 
-            // The arrow on the side panel's edge, pointing at the chosen row.
             _arrow = new Panel { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false, Size = k.V(D(14), D(14)) };
             StyleBoxFlat arrowBox = RecapTheme.Box(new Color("0e131c"), 0);
             arrowBox.BorderColor = new Color(RecapTheme.Gold, 0.6f);
@@ -287,10 +258,8 @@ internal static class HistoryPage
             _arrow.AddThemeStyleboxOverride("panel", arrowBox);
             _arrow.PivotOffset = _arrow.Size / 2;
             _arrow.RotationDegrees = 45;
-            // It stays on the stage for the page's life (so it's freed with it) and is moved above each new panel.
             _stage.AddChild(_arrow);
 
-            // The page's one tooltip: the recap's tip box, the text in 15.5 px with an optional second line under it.
             _tipBox = k.Tip(D(12), D(6));
             _tipBox.Visible = false;
             _tipBox.ZIndex = 10;
@@ -308,12 +277,10 @@ internal static class HistoryPage
 
         public void Refresh() => Safe("refreshing run history", Build);
 
-        /// <summary>The header's count line, and a message shown in its place for a while (<see cref="Say"/>).</summary>
         private string _count = "";
         private string? _said;
         private int _sayVersion;
 
-        /// <summary>A message in the header's subtitle for four seconds, then the count again (unless a newer message came).</summary>
         public void Say(string text) => Safe("history message", () =>
         {
             int version = ++_sayVersion;
@@ -335,7 +302,6 @@ internal static class HistoryPage
             Safe("opening a run from history", () => _actions.Open(run));
         }
 
-        /// <summary>Rebuilds the rows and the side panel from the view, keeping the scroll where it was.</summary>
         private void Build()
         {
             Kit k = _k;
@@ -360,7 +326,6 @@ internal static class HistoryPage
             _mates = HistoryList.Mates(all);
             (IReadOnlyList<RunEntry> filtered, IReadOnlyList<RunEntry> shown) = Rows();
             bool grouped = _view.Sort == HistorySort.Started;
-            // Only a filter moves the selection: a run hidden in a collapsed group stays chosen.
             if (_view.Selected == null || filtered.All(r => r.Name != _view.Selected))
                 _view.Selected = HistoryList.Select(shown, null) ?? HistoryList.Select(filtered, null);
 
@@ -379,7 +344,6 @@ internal static class HistoryPage
             {
                 if (_view.Reading)
                 {
-                    // Said only if the read takes long enough to notice.
                     Label reading = Centered(k.Text(Loc.Text("WHO_CARRIED.history.reading"), D(17), RecapTheme.Muted));
                     reading.Visible = false;
                     _content.AddChild(k.Gap(0, D(150)));
@@ -424,7 +388,6 @@ internal static class HistoryPage
             }
             if (filtered.Count == 0)
             {
-                // A fallback: the dimmed filters keep an empty result out of reach.
                 _content.AddChild(k.Gap(0, D(70)));
                 _content.AddChild(Centered(k.Text(Loc.Text("WHO_CARRIED.history.no_match"), D(18), RecapTheme.Muted)));
                 _content.AddChild(k.Gap(0, D(14)));
@@ -453,17 +416,11 @@ internal static class HistoryPage
             AfterLayout(keep);
         }
 
-        /// <summary>
-        /// A date group's heading: a chevron (down when open, right when collapsed), the group, how many runs it holds
-        /// and a hairline.
-        /// </summary>
         private Control GroupHeading(DateGroup group, int count)
         {
             Kit k = _k;
             bool shut = _view.Collapsed.Contains(group);
-            // Pass, not Stop, so the mouse wheel still reaches the list.
             var heading = new Panel { MouseFilter = Control.MouseFilterEnum.Pass, SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin };
-            // The same height open or shut, so collapsing a group never moves what's above it.
             Vector2 size = k.V(D(HistoryRows.ListWidth), D(40));
             heading.CustomMinimumSize = size;
             heading.Size = size;
@@ -471,7 +428,6 @@ internal static class HistoryPage
             heading.AddThemeStyleboxOverride("panel", look);
             heading.MouseEntered += () => look.BgColor = new Color(1, 1, 1, 0.04f);
             heading.MouseExited += () => look.BgColor = new Color(1, 1, 1, shut ? 0.022f : 0);
-            // A click collapses or opens the group; the selection stays as it is.
             heading.GuiInput += input =>
             {
                 if (input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
@@ -498,12 +454,6 @@ internal static class HistoryPage
             return heading;
         }
 
-        // ------------------------------------------------------------------ filters and sorting
-
-        /// <summary>
-        /// The runs the view's filter lets through, in the list's order, and of those the rows that show (a collapsed
-        /// group's runs left out, when sorted by Started). Build and a filter change both use this, so they agree.
-        /// </summary>
         private (IReadOnlyList<RunEntry> Filtered, IReadOnlyList<RunEntry> Shown) Rows()
         {
             IReadOnlyList<RunEntry> filtered = HistoryList.Sort(HistoryList.Filter(_view.Runs, _view.Filter), _view.Sort, _view.Descending);
@@ -514,7 +464,6 @@ internal static class HistoryPage
             return (filtered, shown);
         }
 
-        /// <summary>Rebuilds the filters at the left of the filter row: their counts and strokes follow the view.</summary>
         private void BuildFilters()
         {
             foreach (Node child in Filters.GetChildren())
@@ -523,7 +472,6 @@ internal static class HistoryPage
                 child.QueueFree();
             }
             (Control row, IReadOnlyList<FilterEntry> entries) = HistoryFilters.Create(_k, _view, _mates, SetFilter, _tip);
-            // The entries sit in the row above its bottom padding, so their strokes rest on the line under it.
             row.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             row.OffsetBottom = -_k.U(D(6));
             Filters.AddChild(row);
@@ -537,7 +485,6 @@ internal static class HistoryPage
             _shoulders.Visible = entries.Count > 0;
             FitKeys();
             PlaceShoulders();
-            // The menu was shut by the rebuild; the focus mark stays on the same filter, or the one now in its place.
             _menuList = null;
             _menuIndex = -1;
             if (_focusKey == null) return;
@@ -556,10 +503,6 @@ internal static class HistoryPage
             entries[at].Focus(true);
         }
 
-        /// <summary>
-        /// Hides the ↑ ↓ / Enter hints when the filters would run under them (many teammates, a long name, Chinese):
-        /// the filters matter more, and "Open this run's recap" already shows Enter.
-        /// </summary>
         private void FitKeys()
         {
             if (!GodotObject.IsInstanceValid(_keys)) return;
@@ -569,7 +512,6 @@ internal static class HistoryPage
             if (_keys.Visible != show) _keys.Visible = show;
         }
 
-        /// <summary>The right shoulder glyph follows the last filter entry, 6 px after it.</summary>
         private void PlaceShoulders()
         {
             if (!GodotObject.IsInstanceValid(_shoulderNext)) return;
@@ -577,14 +519,6 @@ internal static class HistoryPage
             _shoulderNext.Position = new Vector2(Math.Min(width, Filters.Size.X) + _k.U(6), _shoulderNext.Position.Y);
         }
 
-        // ------------------------------------------------------------------ keys and controller
-
-        /// <summary>
-        /// One press. With no filter marked: up and down choose a row, Confirm opens it, cancel goes back and the
-        /// shoulder buttons put the mark on the filter row. With one marked: the shoulder buttons step along the row,
-        /// Confirm presses it, cancel puts the mark away, and up or down put it away and choose a row. While the "More"
-        /// menu is open the shoulder buttons and up and down step through it, Confirm picks and cancel shuts it.
-        /// </summary>
         public void Command(PadCommand command) => Safe("history controller", () =>
         {
             if (!GodotObject.IsInstanceValid(Root) || !Root.IsInsideTree()) return;
@@ -622,7 +556,6 @@ internal static class HistoryPage
             }
         });
 
-        /// <summary>The game went back to the mouse: the focus marks go away.</summary>
         public void MouseMode() => Safe("history controller", () =>
         {
             Unfocus();
@@ -648,7 +581,6 @@ internal static class HistoryPage
             _focusIndex = -1;
         }
 
-        /// <summary>The shoulder buttons: onto the row at its first or last entry, then along it, wrapping round.</summary>
         private void StepFilter(int step)
         {
             int count = FilterEntries.Count;
@@ -656,10 +588,6 @@ internal static class HistoryPage
             FocusFilter(Focused() == null ? (step > 0 ? 0 : count - 1) : PadCursor.NextTab(_focusIndex, step, count));
         }
 
-        /// <summary>
-        /// Presses the marked filter as a click would. A filter change rebuilds the row (deferred), and the rebuild puts
-        /// the mark back on the same filter; "More" opens its menu, marked on the chosen teammate or the first.
-        /// </summary>
         private void Press(FilterEntry entry)
         {
             entry.Press();
@@ -675,13 +603,11 @@ internal static class HistoryPage
             FocusMenu(at);
         }
 
-        /// <summary>A press while the "More" menu is open. False when the menu has no use for it (scrolling the list).</summary>
         private bool MenuCommand(PadCommand command)
         {
             IReadOnlyList<FilterEntry> items = HistoryFilters.MenuEntries;
             if (!ReferenceEquals(items, _menuList))
             {
-                // Opened with the mouse: nothing in it is marked yet.
                 _menuList = items;
                 _menuIndex = -1;
             }
@@ -732,10 +658,6 @@ internal static class HistoryPage
             _menuList![index].Focus(true);
         }
 
-        /// <summary>
-        /// Up and down: the row before or after the chosen one among the rows that show (a run chosen in a collapsed group
-        /// moves to the nearest row that shows that way), brought into view. Stops at either end.
-        /// </summary>
         private void StepRow(int step)
         {
             (IReadOnlyList<RunEntry> filtered, IReadOnlyList<RunEntry> shown) = Rows();
@@ -763,7 +685,6 @@ internal static class HistoryPage
                 _scroll.EnsureControlVisible(row);
         }
 
-        /// <summary>Confirm with no filter marked: opens the chosen run, as its gold button does.</summary>
         private void OpenSelected()
         {
             if (_view.Selected == null) return;
@@ -773,10 +694,6 @@ internal static class HistoryPage
             Open(run);
         }
 
-        /// <summary>
-        /// A new filter: the selection stays if its row still shows (not collapsed away), otherwise it moves to the first
-        /// row that shows; then the page is rebuilt.
-        /// </summary>
         private void SetFilter(HistoryFilter filter)
         {
             if (!GodotObject.IsInstanceValid(Root)) return;
@@ -789,11 +706,6 @@ internal static class HistoryPage
             });
         }
 
-        /// <summary>
-        /// A sorting heading: the word and its drawn mark (two-headed, or one arrow in gold when it's the active sort).
-        /// On a right-aligned column the mark comes first, so the word ends on the column's edge. Pressing the active
-        /// one flips it; pressing another sorts by it, highest or newest first, from the top of the list.
-        /// </summary>
         private Control SortHeading(Label word, HistorySort sort, bool right, int column)
         {
             Kit k = _k;
@@ -802,8 +714,6 @@ internal static class HistoryPage
             HBoxContainer line = k.Row(D(6));
             line.Alignment = right ? BoxContainer.AlignmentMode.End : BoxContainer.AlignmentMode.Begin;
             line.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-            // The tracking leaves a little room after the last letter; the line runs that far past the column so the
-            // letter itself ends on the numbers' edge (half the tracking, measured on a screenshot).
             if (right) line.OffsetRight = k.U(D(0.8f));
             word.ClipText = false;
             word.HorizontalAlignment = HorizontalAlignment.Left;
@@ -845,7 +755,6 @@ internal static class HistoryPage
             return cell;
         }
 
-        /// <summary>Shows which column sorts the list and which way.</summary>
         private void MarkSort()
         {
             foreach ((HistorySort sort, Label word, SortMarkView mark) in _sorters)
@@ -857,18 +766,11 @@ internal static class HistoryPage
             }
         }
 
-        /// <summary>Runs a change after the click that asked for it is over, so no control is freed inside its own signal.</summary>
         private void AfterClick(string what, Action action) => Callable.From(() =>
         {
             if (GodotObject.IsInstanceValid(Root)) Safe(what, action);
         }).CallDeferred();
 
-        // ------------------------------------------------------------------ the tooltip
-
-        /// <summary>
-        /// Gives a control the page's tooltip. It shows under the control on hover, only when there is something to add:
-        /// a label's text that was cut, a second line, or any control that isn't a label (a portrait, the "+N" circle).
-        /// </summary>
         private void Tip(Control control, string text, string? second)
         {
             control.MouseEntered += () => Safe("history tooltip", () => ShowTip(control, text, second));
@@ -888,7 +790,6 @@ internal static class HistoryPage
             _tipText.Text = text;
             _tipSecond.Text = second ?? "";
             _tipSecond.Visible = second != null;
-            // At most 380 px wide; a longer text (the "+N" list of names) wraps.
             float widest = k.U(D(380 - 24));
             foreach (Label line in new[] { _tipText, _tipSecond })
             {
@@ -901,7 +802,6 @@ internal static class HistoryPage
             Vector2 size = _tipBox.GetCombinedMinimumSize();
             _tipBox.Size = size;
 
-            // Centred under the control, kept on the stage, and above the control when it would run off the bottom.
             Vector2 origin = Root.GlobalPosition;
             Rect2 at = control.GetGlobalRect();
             Rect2 stage = new(_stage.GlobalPosition - origin, _stage.Size);
@@ -914,7 +814,6 @@ internal static class HistoryPage
             _tipOn = control;
         }
 
-        /// <summary>Hides the tooltip if it belongs to <paramref name="from"/> (or always, with null).</summary>
         private void HideTip(Control? from)
         {
             if (from != null && from != _tipOn) return;
@@ -948,7 +847,6 @@ internal static class HistoryPage
             PlaceArrow();
         }
 
-        /// <summary>A click chooses the row; a second click on it within 400 ms opens it.</summary>
         private void Click(InputEvent input, RunEntry run)
         {
             if (input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
@@ -960,7 +858,6 @@ internal static class HistoryPage
             if (again) Open(run);
         }
 
-        /// <summary>Moves the selection without rebuilding the list: the two rows change their look and the panel follows.</summary>
         private void Choose(string name)
         {
             if (name == _view.Selected) return;
@@ -970,10 +867,6 @@ internal static class HistoryPage
             ShowPane(HistoryList.Filter(_view.Runs, _view.Filter));
         }
 
-        /// <summary>
-        /// Once the list has been laid out: the scroll goes back where it was, and the first time rows are shown the
-        /// chosen one is brought into view by the nearest edge.
-        /// </summary>
         private void AfterLayout(int keep)
         {
             var tree = (SceneTree)Engine.GetMainLoop();
@@ -997,10 +890,6 @@ internal static class HistoryPage
             tree.ProcessFrame += Once;
         }
 
-        /// <summary>
-        /// Puts the arrow level with the middle of the chosen row; hides it when that row is collapsed away or outside the
-        /// part of the list that shows.
-        /// </summary>
         private void PlaceArrow()
         {
             if (_pane == null || !GodotObject.IsInstanceValid(_pane) || !GodotObject.IsInstanceValid(_arrow)) return;

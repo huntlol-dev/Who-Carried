@@ -13,7 +13,6 @@ public static class HitSizesTests
     [Test]
     public static void WeakAndStrengthUndoneTogetherGiveTheBareHit()
     {
-        // The spec's 20-damage example: 20 base, 4 Strength taken off, Weak: 12 really.
         Sizes(new decimal?[] { 12m, 16m, 15m, 20m, 12m, 16m, 15m, 20m },
             HitSizes.FromFigures(12m, new[] { 0.75m }, 4m, 0.75m, Array.Empty<decimal>()));
     }
@@ -28,7 +27,6 @@ public static class HitSizesTests
     [Test]
     public static void ATimesZeroBuffCantBeUndone()
     {
-        // Covered took the hit to 0.
         Sizes(new decimal?[] { 0m, 0m, 0m, 0m, null, null, null, null },
             HitSizes.FromFigures(0m, new[] { 0.75m }, 0m, 0.75m, new[] { 0m }));
     }

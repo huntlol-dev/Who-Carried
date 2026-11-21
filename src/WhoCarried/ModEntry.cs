@@ -11,7 +11,6 @@ namespace WhoCarried;
 [ModInitializer(nameof(Initialize))]
 public static class ModEntry
 {
-    /// <summary>The manifest's version, which the build stamps on the assembly.</summary>
     public static readonly string Version =
         typeof(ModEntry).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "?";
 
@@ -67,7 +66,6 @@ public static class ModEntry
                 failed.Add(patchClass.Name);
             }
         }
-        // In mod.log too, which players send: a game update that breaks a patch shows in the first log they share.
         Tracker.Note($"game {GameVersion()}: {applied}/{PatchClasses.Length} patches applied" +
                      (failed.Count > 0 ? $", FAILED: {string.Join(", ", failed)}" : ""));
 
@@ -75,7 +73,6 @@ public static class ModEntry
         {
             try { Tracker.OnRunStarted(run); }
             catch (Exception e) { Tracker.LogError("RunStarted", e); }
-            // Once every mod's content is registered; after the run's log starts, so its summary lands in it.
             try { EffectSources.InstallOnce(Tracker.DataDir); }
             catch (Exception e) { Tracker.LogError("effect sources", e); }
             try { CardCreationSources.InstallOnce(); }
@@ -88,7 +85,6 @@ public static class ModEntry
         catch (Exception e) { Log.Warn($"[WhoCarried] game API check failed: {e.Message}"); }
     }
 
-    /// <summary>The game's version from release_info.json beside the executable ("v0.113.0"), or "?".</summary>
     internal static string GameVersion()
     {
         try

@@ -152,7 +152,6 @@ public static class SavedRunTests
         RunStatsStore.Save(Stats(true, true), Path.Combine(folder, RunFolders.StatsFile));
         SavedRun run = SavedRun.Load(folder)!;
         Check.Equal(2, run.View.Overview.Count(r => r.Label == HistoryText.Name("")), "two unknown players");
-        // Two players of one colour get shades of it, so grey itself shows with one player.
         string solo = Folder(NewRoot());
         var one = new RunStats { RunKey = "SEEDX:1" };
         one.Players["11"] = new PlayerTotals { DamageDealt = 5 };

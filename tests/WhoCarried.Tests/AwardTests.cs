@@ -54,13 +54,12 @@ public static class AwardTests
     public static void ClutchIsTheLowestShareOfMaxHpAndOnlyWhenItWasClose()
     {
         var s = new RunStats();
-        s.RecordHp(1, 20, 80); // 25%
-        s.RecordHp(2, 9, 30);  // 30%
+        s.RecordHp(1, 20, 80);
+        s.RecordHp(2, 9, 30);
         IReadOnlyList<Award> a = AwardBuilder.Build(s, new[] { Alice, Bob }, new Dictionary<ulong, DefenseTotals>());
         Check.Equal("Alice", Find(a, AwardBuilder.Clutch)!.PlayerName, "25% beats 30%");
         Check.Equal("20 HP", Find(a, AwardBuilder.Clutch)!.Value, "value");
 
-        // The game's end-of-floor HP counts too.
         var floors = new Dictionary<ulong, DefenseTotals> { [2] = new(0, 0, 7, 65) };
         Check.Equal("Bob", Find(AwardBuilder.Build(s, new[] { Alice, Bob }, floors), AwardBuilder.Clutch)!.PlayerName,
             "7 of 65 from the floor history");
@@ -112,8 +111,8 @@ public static class AwardTests
     {
         var lows = new FloorLows();
         lows.Add(1, 60, 75, 0);
-        lows.Add(1, 5, 75, 55);  // 60 -> 5: a real close call
-        lows.Add(1, 1, 75, 5);   // 5 HP, took 5: went down, revived at 1
+        lows.Add(1, 5, 75, 55);
+        lows.Add(1, 1, 75, 5);
         lows.Add(1, 30, 75, 0);
         Check.Equal((5, 75), lows.Get(1), "the revive doesn't count");
         Check.Equal((0, 0), lows.Get(2), "nothing recorded");
@@ -241,7 +240,7 @@ public static class AwardTests
     public static void SoloRunsGetNoSupportAwards()
     {
         var s = new RunStats();
-        s.RecordSupport(1, 2, SupportKind.Energy, 9); // a player who isn't in the run
+        s.RecordSupport(1, 2, SupportKind.Energy, 9);
         IReadOnlyList<Award> a = AwardBuilder.Build(s, new[] { Alice }, new Dictionary<ulong, DefenseTotals>());
         Check.True(Find(a, AwardBuilder.Battery) == null, "no teammates, no Battery");
     }
@@ -265,7 +264,6 @@ public static class AwardTests
     [Test]
     public static void UpToTenAwardsLayOutAsTheyAlwaysDid()
     {
-        // The old rule: one row up to five, else two; steps of 1130 / columns, 226 at most; cards 20 narrower.
         foreach (int count in Enumerable.Range(1, 10))
         {
             int rows = count <= 5 ? 1 : 2, columns = (count + rows - 1) / rows;

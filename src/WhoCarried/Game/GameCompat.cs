@@ -19,21 +19,6 @@ using WhoCarried.Core;
 
 namespace WhoCarried.Game;
 
-/// <summary>
-/// The few game APIs that differ between the public branch (v0.107) and the beta (v0.111), looked up once by name so
-/// one build runs on both. Each picks whichever form this game has; nothing here decides by version number. When the
-/// public branch catches up, the older forms can go.
-/// - Damage maths: the beta added a CardPlay parameter (always null here) to ModifyDamageMultiplicative and
-///   Hook.ModifyDamage.
-/// - Input names: the beta renamed MegaInput.accept to confirm and the left stick's actions, added right-stick scroll
-///   (altUp/altDown, missing on the public branch), and renamed IsUsingController and GetShortcutKey.
-/// - The context's model stack: only the beta exposes it; both keep it in the same private field, and on both its top
-///   is LastInvolvedModel.
-/// - Card effects in progress: CombatManager.IsExecutingCardOrPotionEffect, looked up by name; without it the running
-///   action's owner is used.
-/// - Card owner: read from CardModel's private _owner field (see <see cref="CardOwner"/>); the Owner property if a
-///   version renames it.
-/// </summary>
 internal static class GameCompat
 {
     private delegate decimal DamageMultiplierFn(AbstractModel model, Creature? target, decimal amount, ValueProp props,
@@ -58,12 +43,10 @@ internal static class GameCompat
     private static readonly FieldInfo? ModelStackField = AccessTools.Field(typeof(PlayerChoiceContext), "_modelStack");
     private static readonly Dictionary<string, string> Forms = new();
 
-    /// <summary>What this debuff multiplies a hit by (Vulnerable 1.5, Weak 0.75…).</summary>
     public static decimal DamageMultiplicative(AbstractModel model, Creature? target, decimal amount, ValueProp props,
                                                Creature? dealer, CardModel? cardSource) =>
         DamageMultiplierImpl.Value(model, target, amount, props, dealer, cardSource);
 
-    /// <summary>The game's own damage calculation for a hit of <paramref name="damage"/>.</summary>
     public static decimal ModifyDamage(IRunState runState, ICombatState? combatState, Creature? target, Creature? dealer,
                                        decimal damage, ValueProp props, CardModel? cardSource, ModifyDamageHookType type,
                                        CardPreviewMode previewMode) =>
@@ -71,10 +54,6 @@ internal static class GameCompat
 
     private static readonly Dictionary<Type, Func<object, object?>?> RunReaders = new();
 
-    /// <summary>
-    /// The saved run from RunManager.OnEnded's result: the run itself up to v0.111, a PostRunProgressUpdateResult holding
-    /// it in <c>run</c> from v0.113. Null if there's none (a second end returns an empty result).
-    /// </summary>
     public static SerializableRun? RunFrom(object? result)
     {
         if (result is null or SerializableRun) return result as SerializableRun;
@@ -89,36 +68,24 @@ internal static class GameCompat
         return read?.Invoke(result) as SerializableRun;
     }
 
-    /// <summary>The models on the context's stack, top first (for the log). Empty if there are none.</summary>
     public static IEnumerable<AbstractModel> ModelStack(PlayerChoiceContext? context) =>
         context != null && ModelStackField?.GetValue(context) is IEnumerable<AbstractModel> stack ? stack : Array.Empty<AbstractModel>();
 
-    /// <summary>
-    /// The player who owns a card, read from the game's own field so another mod's patch on the Owner getter can't
-    /// change it (Guard Allies names the teammate a card is aimed at while it plays; the field keeps who played and
-    /// paid). Identical to <see cref="CardModel.Owner"/> in the game itself. Credit for what a card did reads this;
-    /// who received something (the card drawn, the card made) still reads Owner.
-    /// </summary>
     public static Player? CardOwner(CardModel card) => CardOwnerRead(card);
 
-    // Building the reader must never stop GameCompat loading: the plain getter is always a safe answer.
     private static Func<CardModel, Player?> FindCardOwner()
     {
         try { return FieldBehind.Reader<CardModel, Player>(nameof(CardModel.Owner), CardOwnerField); }
         catch (Exception) { return card => card.Owner; }
     }
 
-    /// <summary>Whether a player's card or potion is taking effect right now; null if this game can't say.</summary>
     public static Func<Player, bool>? ExecutingCardOrPotion => ExecutingImpl.Value;
 
-    /// <summary>The player whose action is running (a card played, a potion used); null if none.</summary>
     public static ulong? RunningActionOwner() => RunManager.Instance?.ActionExecutor?.CurrentlyRunningAction?.OwnerId;
 
-    /// <summary>The live context of the card action, for older commands that did not receive it.</summary>
     public static PlayerChoiceContext? RunningCardContext() =>
         (RunManager.Instance?.ActionExecutor?.CurrentlyRunningAction as PlayCardAction)?.PlayerChoiceContext;
 
-    /// <summary>The id of the card or potion the running action is playing or using; null if there's none, or it's neither.</summary>
     public static string? RunningActionSource() => RunManager.Instance?.ActionExecutor?.CurrentlyRunningAction switch
     {
         PlayCardAction play => play.CardModelId.Entry,
@@ -126,26 +93,20 @@ internal static class GameCompat
         _ => null,
     };
 
-    /// <summary>Whether the game is in controller mode (it switches on the first controller press, back on mouse use).</summary>
     public static bool ControllerMode(NControllerManager? controllers) =>
         controllers != null && ControllerModeImpl.Value is { } read && read(controllers);
 
-    /// <summary>The keyboard key the player has bound to a game action, or Key.None.</summary>
     public static Key Hotkey(NInputManager input, StringName action) =>
         HotkeyImpl.Value is { } read ? read(input, action) : Key.None;
 
-    /// <summary>The "confirm" action (Save image on a controller).</summary>
     public static StringName? Confirm => InputName(typeof(MegaInput), "confirm", "accept");
 
-    /// <summary>Right-stick scrolling; the public branch has no such actions (null there).</summary>
     public static StringName? ScrollUp => InputName(typeof(MegaInput), "altUp");
 
     public static StringName? ScrollDown => InputName(typeof(MegaInput), "altDown");
 
-    /// <summary>X on a pad by default (the game's top-panel button): "Run history" on the recap.</summary>
     public static StringName? TopPanel => InputName(typeof(MegaInput), "topPanel");
 
-    /// <summary>View / Select on a pad by default (the game's map button): "Back to latest run" on an older run.</summary>
     public static StringName? ViewMap => InputName(typeof(MegaInput), "viewMap");
 
     public static StringName? StickUp => InputName(typeof(Controller), "lStickUp", "joystickUp");
@@ -156,7 +117,6 @@ internal static class GameCompat
 
     public static StringName? StickRight => InputName(typeof(Controller), "lStickRight", "joystickRight");
 
-    /// <summary>Which form of each API this game has, for the log at start-up; lists anything missing.</summary>
     public static string Describe()
     {
         var parts = new List<string>
@@ -248,14 +208,12 @@ internal static class GameCompat
         if (AccessTools.Method(typeof(CombatManager), "IsExecutingCardOrPotionEffect", new[] { typeof(Player) }) is not MethodInfo method ||
             method.ReturnType != typeof(bool))
             return null;
-        // A changed signature leaves this game without the check (the running action's owner stands in), not throwing.
         Func<CombatManager, Player, bool> call;
         try { call = (Func<CombatManager, Player, bool>)Delegate.CreateDelegate(typeof(Func<CombatManager, Player, bool>), method); }
         catch (Exception) { return null; }
         return player => CombatManager.Instance is CombatManager combat && call(combat, player);
     }
 
-    /// <summary>Logs which forms this game has (one line), and warns if any is missing.</summary>
     public static void LogAtStart()
     {
         string summary = Describe();

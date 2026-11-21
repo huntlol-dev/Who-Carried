@@ -32,7 +32,6 @@ public static class CardCreationTests
         s.RecordCardGeneration(1, 2, new SourceRef(SourceKind.Card, "B", "Twin"), 3);
         s.RecordCardGeneration(1, 2, new SourceRef(SourceKind.Card, "A", "Twin"), 3);
         s.RecordCardGeneration(1, 2, Soul, 4);
-        // Saved before gifts were recorded card by card: a Cards total, but no cards to list.
         s.RecordCardCreated(2, Soul, 9);
         s.RecordSupport(2, 1, SupportKind.Cards, 7);
         s.RecordDamage(2, Soul, 10);

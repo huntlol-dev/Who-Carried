@@ -4,10 +4,6 @@ using WhoCarried.Localization;
 
 namespace WhoCarried.UI;
 
-/// <summary>
-/// The recap's awards as a spread of small cards (the award's icon as art, its title on the banner, the winner's face
-/// in the gem and name on the plaque), and down the right each player's game badges: "Relics of the run".
-/// </summary>
 internal static class AwardsTab
 {
     public static Control Create(Kit k, RecapView view, Live live)
@@ -23,7 +19,6 @@ internal static class AwardsTab
         void Apply(RecapView v)
         {
             empty.Visible = v.Awards.Count == 0;
-            // An award changing hands gets a new card; values update in place.
             string signature = string.Join("|", v.Awards.Select(a => $"{a.Title}:{a.PlayerId}"));
             if (signature != shown)
             {
@@ -73,10 +68,6 @@ internal static class AwardsTab
         return (face, value, detail);
     }
 
-    /// <summary>
-    /// Each player's game badges: the medal and its name in the rarity's colour. <paramref name="full"/> panels stack
-    /// down a column; otherwise a compact line per player for the saved image.
-    /// </summary>
     public static Control Relics(Kit k, RecapView view, float width, bool full, Live? live)
     {
         VBoxContainer box = k.Column(10);

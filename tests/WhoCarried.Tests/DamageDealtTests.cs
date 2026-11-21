@@ -2,7 +2,6 @@ using WhoCarried.Core;
 
 namespace WhoCarried.Tests;
 
-/// <summary>"Damage dealt" is HP removed; enemy block knocked off is kept as its own number alongside.</summary>
 public static class DamageDealtTests
 {
     private static readonly PlayerInfo Alice = new(1, "Alice", "Ironclad", "d85a30");

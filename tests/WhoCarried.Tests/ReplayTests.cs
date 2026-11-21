@@ -6,7 +6,7 @@ public static class ReplayTests
 {
     private static readonly string[] Log =
     {
-        "Run Recap v0.1.0 - run SEED1:1789137571 started 2026-09-11 15:39", // written before the rename
+        "Run Recap v0.1.0 - run SEED1:1789137571 started 2026-09-11 15:39",
         "player 11 = Moth (The Tailor) #5c350f",
         "player 22 = Ironside (The Necrobinder) #ee82ee",
         "[F2 A1] fight start: Toadpoles",

@@ -3,7 +3,6 @@ using HarmonyLib;
 
 namespace GenericAttribution;
 
-// SPIKE ONLY. Tests scope mechanics against Harmony; this is not game integration.
 internal static class AttributionProbe
 {
     private static readonly AsyncLocal<Frame?> Effects = new();
@@ -28,7 +27,6 @@ internal static class AttributionProbe
         }
     }
 
-    // Never walk past an inactive top frame: it would credit a detached child to its parent.
     public static Effect? EffectSource => Effects.Value is { Active: true } frame ? frame.Source : null;
     public static Effect? DamageSource => Damages.Value is { Active: true } frame ? frame.Source : null;
     public static void NewCombat() => Interlocked.Increment(ref _generation);
@@ -54,8 +52,6 @@ internal static class AttributionProbe
 
     private static void LeaveEffect(Frame __state, Task? __result)
     {
-        // An async method captures the frame for its continuations. Restore the caller immediately
-        // when its Task is returned; retain the original Task as the frame's lifetime boundary.
         __state.Returned(__result);
         Effects.Value = __state.Previous;
     }

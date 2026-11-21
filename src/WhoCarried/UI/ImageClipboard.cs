@@ -8,17 +8,8 @@ using WhoCarried.Game;
 
 namespace WhoCarried.UI;
 
-/// <summary>
-/// Puts a picture on the system clipboard, for pasting into Discord and the like. Godot can read an image from the
-/// clipboard but can't write one, so each system gets its own path: the Windows clipboard, which Proton passes on to
-/// the Linux desktop, or osascript on a Mac. Reports back exactly once; never throws.
-/// </summary>
 internal static class ImageClipboard
 {
-    /// <param name="onDone">
-    /// Called on the main thread with null once the picture is on the clipboard, or the reason it isn't; and the PNG's
-    /// size in bytes (0 if it was never made).
-    /// </param>
     public static void Copy(Image image, Action<string?, int> onDone)
     {
         if (!OperatingSystem.IsWindows() && !OperatingSystem.IsMacOS())
@@ -29,7 +20,6 @@ internal static class ImageClipboard
         byte[] png;
         try
         {
-            // No alpha channel: the picture is opaque, and the file comes out smaller.
             using var rgb = (Image)image.Duplicate();
             if (rgb.GetFormat() != Image.Format.Rgb8) rgb.Convert(Image.Format.Rgb8);
             png = rgb.SavePngToBuffer();
@@ -44,13 +34,8 @@ internal static class ImageClipboard
         else Mac.Copy(png, onDone);
     }
 
-    /// <summary>The clipboard's formats right now ("PNG, DIB, 17, 2"), for the dev preview's check.</summary>
     public static string Describe() => OperatingSystem.IsWindows() ? Win32.Describe() : "(only listed on Windows)";
 
-    /// <summary>
-    /// The Windows clipboard: the PNG, which Chromium apps (Discord, Slack, Chrome) read first, and a DIB for everything
-    /// else. Under Proton, Wine hands both to the Linux desktop (image/png, image/bmp).
-    /// </summary>
     private static class Win32
     {
         private const uint CfDib = 8, GmemMoveable = 0x0002;
@@ -104,7 +89,6 @@ internal static class ImageClipboard
             }
             try
             {
-                // The clipboard belongs to a window: SetClipboardData can fail without one.
                 var owner = new IntPtr(DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.WindowHandle));
                 if (owner == IntPtr.Zero) return "no game window to own the clipboard";
                 if (!Open(owner)) return "clipboard busy";
@@ -154,7 +138,6 @@ internal static class ImageClipboard
             }
         }
 
-        /// <summary>Another program may hold the clipboard for a moment: try ten times, 10 ms apart.</summary>
         private static bool Open(IntPtr owner)
         {
             for (int attempt = 0; attempt < 10; attempt++)
@@ -165,7 +148,6 @@ internal static class ImageClipboard
             return false;
         }
 
-        /// <summary>One format's bytes onto the clipboard. Windows owns the memory once it takes it; until then it's ours to free.</summary>
         private static string? Put(uint format, byte[] bytes)
         {
             IntPtr memory = GlobalAlloc(GmemMoveable, (nuint)bytes.Length);
@@ -186,10 +168,6 @@ internal static class ImageClipboard
         }
     }
 
-    /// <summary>
-    /// A Mac: osascript reads the PNG from a temporary file onto the pasteboard, off the main thread. It never calls the
-    /// system's libraries by hand, so the worst it can do is fail with an exit code or a timeout.
-    /// </summary>
     private static class Mac
     {
         private const int TimeoutMs = 5000;
@@ -207,7 +185,6 @@ internal static class ImageClipboard
                 onDone(e.Message, png.Length);
                 return;
             }
-            // The answer goes back to the main thread: the caller touches the recap.
             Task.Run(() => Run(path)).ContinueWith(done =>
             {
                 string? result = done.IsFaulted ? done.Exception?.GetBaseException().Message ?? "osascript failed" : done.Result;
@@ -215,12 +192,10 @@ internal static class ImageClipboard
             });
         }
 
-        /// <summary>Runs osascript, then deletes the file. Null on success, or what went wrong. Never throws.</summary>
         private static string? Run(string path)
         {
             try
             {
-                // An AppleScript string: escape backslashes and quotes (a temporary path has neither, but be sure).
                 string file = path.Replace("\\", "\\\\").Replace("\"", "\\\"");
                 var start = new ProcessStartInfo("/usr/bin/osascript")
                 {
@@ -247,7 +222,7 @@ internal static class ImageClipboard
             finally
             {
                 try { File.Delete(path); }
-                catch (Exception) { /* a leftover temporary file is harmless */ }
+                catch (Exception) { }
             }
         }
     }

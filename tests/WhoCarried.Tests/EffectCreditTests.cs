@@ -2,10 +2,6 @@ using WhoCarried.Core;
 
 namespace WhoCarried.Tests;
 
-/// <summary>
-/// Who gets credit for what an effect does outside a hit: an enemy it kills outright as it acts at the start or end of a
-/// turn (Zone the Spire's Hallowed judging it), and stacks it hands on as it turns into another debuff (Hallowed into Doom).
-/// </summary>
 public static class EffectCreditTests
 {
     private const ulong You = 1, Ash = 2, Jo = 3;
@@ -16,7 +12,6 @@ public static class EffectCreditTests
     private static string Show(IReadOnlyDictionary<ulong, int>? credits) =>
         credits == null ? "not counted" : string.Join(",", credits.OrderBy(kv => kv.Key).Select(kv => $"{kv.Key}:{kv.Value}"));
 
-    /// <summary>Splits by a debuff's stacks the way the tracker does: each player's still on the enemy.</summary>
     private static Func<int, IReadOnlyDictionary<ulong, int>> StackedBy(params (ulong Player, int Stacks)[] stacks)
     {
         var ledger = new StackLedger();
@@ -29,7 +24,6 @@ public static class EffectCreditTests
     [Test]
     public static void AKillOfACreatureWithInfiniteHpIsNotCounted()
     {
-        // A judgement killing an enemy mid-undying-phase would otherwise credit 999,999,999 HP.
         Check.Equal("not counted", Show(EffectCredit.ForKill(Enemy(hp: 999_999_999, owner: You) with { HpInfinite = true },
             StackedBy((You, 6)))), "infinite HP");
         Check.Equal("1:25", Show(EffectCredit.ForKill(Enemy(owner: You), null)), "a normal kill still counts");
@@ -38,7 +32,6 @@ public static class EffectCreditTests
     [Test]
     public static void AKillNoEffectStartedIsNotCounted()
     {
-        // A card's kill, an enemy's own move, or minions dying inside their leader's kill.
         Check.Equal("not counted", Show(EffectCredit.ForKill(Enemy(acting: false, owner: You), StackedBy((You, 6)))), "no effect acting");
     }
 
@@ -65,14 +58,12 @@ public static class EffectCreditTests
     [Test]
     public static void WithNoCopyOfItsOwnTheEffectsPlayerGetsItAll()
     {
-        // A player's power or relic removing an enemy as their turn ends.
         Check.Equal("1:25", Show(EffectCredit.ForKill(Enemy(hp: 25, owner: You), null)), "the effect's player");
     }
 
     [Test]
     public static void AnOwnCopyNoPlayerStackedCreditsNobody()
     {
-        // An enemy's Fading ending it: its own debuff, which no player applied. Not handed to whoever else is named.
         Check.Equal("", Show(EffectCredit.ForKill(Enemy(owner: You), NoOne)), "counted, as nobody's");
     }
 
@@ -85,7 +76,6 @@ public static class EffectCreditTests
     [Test]
     public static void TheSplitIsOnlyWorkedOutForAKillThatCounts()
     {
-        // Working a split out moves its tie turn along, so a kill that isn't counted mustn't.
         bool asked = false;
         Func<int, IReadOnlyDictionary<ulong, int>> split = hp => { asked = true; return new Dictionary<ulong, int> { [You] = hp }; };
         EffectCredit.ForKill(Enemy(countedAsDoom: true), split);
@@ -99,7 +89,6 @@ public static class EffectCreditTests
     [Test]
     public static void StacksAnotherDebuffHandsOnGoToItsOwnersByTheirShares()
     {
-        // Your 6 and Jo's 3 Hallowed turn 5 of themselves into Doom, naming the enemy as its applier.
         Check.Equal("1:3,3:2", Show(EffectCredit.ForHandedOn(Landing(), 5, StackedBy((You, 6), (Jo, 3)))), "3.33 and 1.67");
     }
 

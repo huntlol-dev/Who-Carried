@@ -271,7 +271,6 @@ public static class RunLibraryTests
         Check.Equal("", a.Players.Single(p => p.Id == "7").Name, "nothing borrowed from the skipped run's files");
         Check.Equal("Kit", a.Players.Single(p => p.Id == "8").Name, "still borrowed from the other runs");
 
-        // The run being played, added from memory, lends its names like any other.
         RunEntry fromMemory = RunLibrary.Entry(live, DateTime.Now, Stats("BBB:1", false, null, ("7", 1)), Info("7", ("7", "Jo", "X")), null);
         var all = RunLibrary.WithNames(read.Append(fromMemory));
         Check.Equal("2026-11-05_1000_BBB,2026-11-03_1000_CCC,2026-11-01_1000_AAA", string.Join(",", all.Select(r => r.Name)), "newest first");

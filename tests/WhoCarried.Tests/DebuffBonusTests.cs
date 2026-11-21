@@ -53,9 +53,7 @@ public static class DebuffBonusTests
     [Test]
     public static void OddNumbersTruncateLikeTheGame()
     {
-        // 7 base * 1.5 = 10.5 -> 10 HP; without = 7.
         Check.Equal(3, DebuffBonus.Bonus(10.5m, 1.5m, blocked: 0, hpRemoved: 10), "7 -> 10");
-        // Paper Phrog: 1.75.
         Check.Equal(5, DebuffBonus.Bonus(12.25m, 1.75m, blocked: 0, hpRemoved: 12), "7 -> 12");
         Check.Equal(0, DebuffBonus.Bonus(10m, 1m, blocked: 0, hpRemoved: 10), "no multiplier");
     }

@@ -63,7 +63,6 @@ public static class OldRunFilesTests
         Check.True(File.Exists(Path.Combine(dataDir, "settings.json")), "settings left alone");
     }
 
-    // The owner's run of 2026-09-29: they were a guest, so the log's header has their clock and the stats the host's.
     [Test]
     public static void MovePairsAGuestsLogAndStats()
     {
@@ -131,7 +130,6 @@ public static class OldRunFilesTests
         string log = Path.Combine(dataDir, "events.log");
         WriteLog(log, Header("SEED:1790705897"), "line");
 
-        // A log held open without sharing can't be read or moved: the first launch moves only the stats.
         using (new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.None))
         {
             (int first, _) = OldRunFiles.Move(dataDir, runs);
@@ -147,7 +145,6 @@ public static class OldRunFilesTests
         Check.True(File.Exists(Path.Combine(folder, RunFolders.LogFile)), "log there");
     }
 
-    // A guest's log and stats have different clocks, here minutes apart: left to its own key, the late one would get a second folder.
     [Test]
     public static void GuestLogLeftBehindJoinsItsStatsLater()
     {

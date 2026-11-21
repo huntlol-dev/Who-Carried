@@ -1,18 +1,14 @@
 namespace WhoCarried.Core;
 
-/// <summary>One card in a player's deck, as plain facts.</summary>
 public sealed record DeckCard(string Id, string Label, string Type, string Rarity, int UpgradeLevel);
 
-/// <summary>All copies of one card id in a deck, with the damage that card id dealt this run.</summary>
 public sealed record DeckEntry(string Id, string Label, string Type, string Rarity, int Count, int UpgradedCount, int Damage);
 
-/// <param name="Gold">Gold the player earned over the run (see <see cref="DefenseTotals.Gold"/>); 0 = none or unknown.</param>
 public sealed record DeckView(ulong PlayerId, string PlayerLabel, string ColorHex, string? IconKey, int CardCount,
                               IReadOnlyList<DeckEntry> Entries, int Gold = 0);
 
 public static class DeckBuilder
 {
-    /// <param name="history">The game's per-floor totals, for each player's gold; null when there are none.</param>
     public static IReadOnlyList<DeckView> Build(RunStats stats, IEnumerable<PlayerInfo> players,
                                                 IReadOnlyDictionary<ulong, IReadOnlyList<DeckCard>>? decks,
                                                 IReadOnlyDictionary<ulong, DefenseTotals>? history = null)
@@ -44,7 +40,6 @@ public static class DeckBuilder
 
     public static int TypeOrder(string type) => type switch { "Attack" => 0, "Skill" => 1, "Power" => 2, _ => 3 };
 
-    /// <summary>Damage dealt by a card id: its own hits plus any pet attacks it triggered ("Osty via Unleash").</summary>
     private static int CardDamage(PlayerTotals? totals, string cardId)
     {
         if (totals == null) return 0;

@@ -5,11 +5,6 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace WhoCarried.Core;
 
-/// <summary>
-/// Rebuilds a run's stats from the events.log the mod wrote while it was played, applying today's rules: block
-/// removed is kept apart from damage dealt, and pet attacks are split by what triggered them. Stats an older log never
-/// recorded (creation in older logs, what enemy debuffs cost, Strength-loss prevention, in-fight HP lows, support given to teammates, deaths) stay empty.
-/// </summary>
 public static class LogReplay
 {
     public sealed record Result(RunStats Stats, IReadOnlyList<PlayerInfo> Players, bool? Victory, string RunKey);
@@ -21,14 +16,12 @@ public static class LogReplay
 
     public static string CardGenerationLine(CardGenerationEvent value) =>
         "card-generation " + JsonSerializer.Serialize(value, CardEventJson);
-    // Logs written before the rename start with "Run Recap".
     private static readonly Regex Header = new(@"^(?:Who Carried|Run Recap) v\S+ - run (\S+) started", RegexOptions.Compiled);
     private static readonly Regex Resumed = new(@"^--- resumed run (\S+): \d+ fights restored", RegexOptions.Compiled);
     private static readonly Regex Player = new(@"^player (\d+) = (.+) \((.*)\) #([0-9a-fA-F]{6})$", RegexOptions.Compiled);
     private static readonly Regex FightStart = new(Where + @"fight start: (.*?)(?: \[(\w+)\])?$", RegexOptions.Compiled);
     private static readonly Regex FightEnd = new(Where + @"fight end", RegexOptions.Compiled);
     private static readonly Regex Hit = new(Where + @"(.+?) <- (\w+):(\S+) \((.*)\) (\d+) hp \| target (.*?), blocked (\d+), dealer (.*), stack \[(.*)\]$", RegexOptions.Compiled);
-    // Doom's, and any other effect's that kills outright (Zone the Spire's Hallowed).
     private static readonly Regex Kill = new(Where + @"(.+?) <- (\w+):(\S+) \((.*)\) (\d+) hp \| target (.*), (?:doom|direct) kill$", RegexOptions.Compiled);
     private static readonly Regex Applied = new(Where + @"(.+?) applied (\d+) (\S+) \((.*)\) \| target", RegexOptions.Compiled);
     private static readonly Regex Received = new(Where + @"(.+?) received (\d+) (\S+) \((.*)\) \| applier", RegexOptions.Compiled);
@@ -42,25 +35,20 @@ public static class LogReplay
     private static readonly Regex Badge = new(Where + @"(.+?) badge (\S+) \((\w+)\)$", RegexOptions.Compiled);
     private static readonly Regex HpCutRx = new(Where + @"(.+?) cut (\d+) hp with (\w+):(\S+) \((.*)\) \| target ", RegexOptions.Compiled);
 
-    /// <summary>HP a player's effect cut from an enemy without a hit (after its "[F.. A..] " prefix); never a hit line.</summary>
     public static string HpCutLine(string who, SourceRef source, int hp, string target) =>
         $"{who} cut {hp} hp with {source.Kind}:{source.Id} ({source.Label}) | target {target}";
 
-    /// <summary>The word after a player's name on a death that counts (see <see cref="RunStats.RecordDeath"/>).</summary>
     public const string Died = "died";
     private static readonly Regex Death = new(Where + @"(.+?) " + Died + "$", RegexOptions.Compiled);
     private static readonly Regex Gave = new(Where + @"(.+?) gave (\d+) (energy|cards|block|buffs|draws|protection|healing) to (.+?) \| (.*)$", RegexOptions.Compiled);
     private static readonly Regex TookBack = new(Where + @"(.+?) took back (\d+) (energy|cards|block|buffs|draws|protection|healing) from (.+?) \| (.*)$", RegexOptions.Compiled);
 
-    /// <summary>The first line of a run's events.log, which <see cref="Parse"/> reads the run key back from.</summary>
     public static string HeaderLine(string version, string runKey, DateTime started) =>
         $"Who Carried v{version} - run {runKey} started {started.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}";
 
-    /// <summary>Written when a saved run is picked up again. Its key wins over the header's: see <see cref="RunFolders.FindResumable"/>.</summary>
     public static string ResumedLine(string runKey, int fightsRestored) =>
         $"--- resumed run {runKey}: {fightsRestored} fights restored ---";
 
-    /// <summary>The run a log belongs to: the key of its last header or "resumed" line, or "" if it has neither.</summary>
     public static string RunKeyOf(IEnumerable<string> lines)
     {
         string runKey = "";
@@ -71,38 +59,22 @@ public static class LogReplay
         return runKey;
     }
 
-    /// <summary>A skipped infinite-HP hit, logged without the damage marker so replay ignores it.</summary>
     public static string NotCountedLine(string who, SourceRef source, int hp, int blocked, string target) =>
         $"{who} not counted {hp} hp from {source.Kind}:{source.Id} ({source.Label}) | target {target}, blocked {blocked}, infinite HP";
-    /// <summary>A player's pet losing HP to an enemy (after its "[F.. A..] " prefix), which <see cref="Parse"/> reads back.</summary>
     public static string PetTookLine(string owner, string petId, int hp, string dealer) =>
         $"{owner} pet {petId} took {hp} hp | dealer {dealer}";
 
-    /// <summary>
-    /// Help one player gave another (after its "[F.. A..] " prefix), which <see cref="Parse"/> reads back.
-    /// <paramref name="source"/> is the id of what gave it, or "?".
-    /// </summary>
     public static string SupportLine(string giver, string recipient, SupportKind kind, int amount, string source) =>
         $"{giver} gave {amount} {SupportWord(kind)} to {recipient} | {source}";
 
-    /// <summary>
-    /// Support given earlier that a later hit took back (see <see cref="RunStats.TakeBackSupport"/>), after its
-    /// "[F.. A..] " prefix, which <see cref="Parse"/> reads back.
-    /// </summary>
     public static string TakeBackLine(string giver, string recipient, SupportKind kind, int amount, string source) =>
         $"{giver} took back {amount} {SupportWord(kind)} from {recipient} | {source}";
 
-    /// <summary>
-    /// Extra damage a teammate's hit did because of a buff this player gave them (Strength), which <see cref="Parse"/>
-    /// reads back as a buff bonus. Worded so the Vulnerable-style "bonus via" pattern never matches it.
-    /// </summary>
     public static string BuffBonusLine(string giver, SourceRef buff, int amount, string hitter, string detail) =>
         $"{giver} +{amount} buff bonus via {buff.Id} ({buff.Label}) on {hitter}'s hit ({detail})";
 
-    /// <summary>The log's word for a kind of support: "energy", "cards", "block", "buffs", "draws", "protection", "healing".</summary>
     public static string SupportWord(SupportKind kind) => kind.ToString().ToLowerInvariant();
 
-    /// <param name="title">Display name for a model id (a card that made a pet attack); null falls back to the id.</param>
     public static Result Parse(IEnumerable<string> lines, Func<string, string?>? title = null)
     {
         var stats = new RunStats();
@@ -125,7 +97,7 @@ public static class LogReplay
             else if ((m = Player.Match(line)).Success)
             {
                 ulong id = ulong.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
-                if (players.Any(p => p.NetId == id)) continue; // listed again after a Save & Quit resume
+                if (players.Any(p => p.NetId == id)) continue;
                 players.Add(new PlayerInfo(id, m.Groups[2].Value, m.Groups[3].Value, m.Groups[4].Value.ToLowerInvariant()));
                 byName[m.Groups[2].Value] = id;
             }
@@ -140,7 +112,7 @@ public static class LogReplay
                     stats.RecordCardGeneration(e.Contributor, e.Recipient,
                         new SourceRef(SourceKind.Card, e.Id, string.IsNullOrEmpty(e.Label) ? e.Id : e.Label), e.Count);
                 }
-                catch (JsonException) { /* A malformed or newer event must not discard the rest of the run. */ }
+                catch (JsonException) { }
             }
             else if ((m = FightStart.Match(line)).Success)
             {
@@ -211,7 +183,6 @@ public static class LogReplay
             }
             else if ((m = RunEnded.Match(line)).Success)
             {
-                // A victory is final: some mods end the run a second time as a defeat.
                 if (m.Groups[3].Value == "victory") victory = true;
                 else victory ??= false;
             }
@@ -240,7 +211,6 @@ public static class LogReplay
 
     private static SourceRef Power(string id, string label) => new(SourceKind.Power, id, label);
 
-    /// <summary>The logged source, with a pet's attack split by the model on top of the stack ("Osty via Unleash").</summary>
     private static SourceRef Source(string kind, string id, string label, string stack, Func<string, string?>? title)
     {
         SourceKind parsed = Enum.TryParse(kind, out SourceKind k) ? k : SourceKind.Unknown;
@@ -251,7 +221,6 @@ public static class LogReplay
         return Attribution.PetVia(source, new SourceRef(SourceKind.Card, top, title?.Invoke(top) ?? Pretty(top)));
     }
 
-    /// <summary>"INTOTHESPIREVERSE-WILD_STRIKE" → "Wild Strike".</summary>
     public static string Pretty(string id)
     {
         string entry = id.Contains('-') ? id[(id.LastIndexOf('-') + 1)..] : id;

@@ -1,7 +1,5 @@
 param(
-    # Both default to the untracked local.props (see local.props.example).
     [string]$GameDir = '',
-    # A dotnet with the .NET 9 SDK; falls back to the one on PATH.
     [string]$Dotnet = '',
     [string]$Configuration = 'Release'
 )

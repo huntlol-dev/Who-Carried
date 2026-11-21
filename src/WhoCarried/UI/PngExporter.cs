@@ -4,13 +4,10 @@ using WhoCarried.Game;
 
 namespace WhoCarried.UI;
 
-/// <summary>Renders a control offscreen in a SubViewport and hands back the image, or saves it as a PNG. Never throws.</summary>
 internal static class PngExporter
 {
-    /// <summary>Where images go when Steam isn't running: beside the mod's other files in the game's save folder.</summary>
     public static string FallbackFolder => Path.Combine(Tracker.DataDir, "images");
 
-    /// <param name="onDone">Called with null on success, or an error message.</param>
     public static void Save(Control content, int width, string path, Action<string?> onDone)
     {
         Render(content, width, (image, error) =>
@@ -24,7 +21,6 @@ internal static class PngExporter
         });
     }
 
-    /// <summary>Saves the image, making its folder if needed. Returns null on success, or an error message.</summary>
     public static string? SavePng(Image image, string path)
     {
         try
@@ -41,8 +37,6 @@ internal static class PngExporter
         }
     }
 
-    /// <param name="onDone">Called with the image, or null and an error message.</param>
-    /// <param name="logAs">What a failed render is logged as: the export's by default, or the copy's or the preview's.</param>
     public static void Render(Control content, int width, Action<Image?, string?> onDone, string logAs = "export")
     {
         var viewport = new SubViewport
@@ -55,8 +49,6 @@ internal static class PngExporter
         viewport.AddChild(content);
         ((SceneTree)Engine.GetMainLoop()).Root.AddChild(viewport);
 
-        // Let layout settle, then render bounded slices. The CPU image keeps the full page even when it
-        // exceeds the GPU viewport size; otherwise a long creation list silently cuts off the page's end.
         Later.Run(0.15, () =>
         {
             Image? combined = null;
@@ -118,7 +110,6 @@ internal static class PngExporter
                         }
                     }
                     catch (Exception e) { tile?.Dispose(); Fail(e); return; }
-                    // Ownership passes to the caller. Its callback cannot turn a successful render into a second callback.
                     if (result != null)
                     {
                         viewport.QueueFree();

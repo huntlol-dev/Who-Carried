@@ -2,7 +2,6 @@ using WhoCarried.Core;
 
 namespace WhoCarried.Tests;
 
-/// <summary>Exact ties taking turns when the list changes from split to split (Strength-down on one enemy).</summary>
 public static class TieTurnsTests
 {
     private static string Show(IReadOnlyList<(string Key, decimal Weight)> parts, int[] shares) =>
@@ -52,7 +51,6 @@ public static class TieTurnsTests
     [Test]
     public static void ARepeatedKeyIsCountedOnce()
     {
-        // Callers shouldn't pass the same key twice; if one does, its weights add up and the first entry gets the points.
         var ties = new TieTurnsByKey<string>();
         var parts = new[] { ("A", 1m), ("B", 2m), ("A", 1m) };
         int[] shares = ties.Split(8, parts);

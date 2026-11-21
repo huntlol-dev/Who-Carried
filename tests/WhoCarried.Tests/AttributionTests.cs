@@ -20,7 +20,6 @@ public static class AttributionTests
     [Test]
     public static void AHitOnAnEnemyWithInfiniteHpDoesNotCount()
     {
-        // The Waterfall Giant's wind-up after it's "killed": 999,999,999 HP and a purple bar.
         Check.True(!Attribution.Counts(Facts(dealer: 1, card: new(Strike, 1), infinite: true)), "infinite enemy");
         Check.True(Attribution.Counts(Facts(dealer: 1, card: new(Strike, 1))), "a normal enemy counts");
         Check.True(Attribution.Counts(Facts(dealer: 1, infinite: true) with { TargetIsEnemy = false, TargetPlayerId = 2 }),
@@ -30,7 +29,6 @@ public static class AttributionTests
     [Test]
     public static void AnOrbFiringOnItsOwnIsCreditedToTheOrb()
     {
-        // Lightning's end-of-turn passive: the Defect hits with no card and nothing on the stack.
         var lightning = new SourceRef(SourceKind.Orb, "LIGHTNING_ORB", "Lightning");
         AttributionResult result = Attribution.Resolve(Facts(dealer: 2, fallback: new(lightning, 2)));
         Check.Equal(lightning, result.Source, "the orb");
@@ -132,7 +130,6 @@ public static class AttributionTests
     [Test]
     public static void ARunningEffectCreditsAHitWithNothingElseToGoOn()
     {
-        // Hextech Burn ticking at turn start: no dealer, no card, a fresh context. The live power was running.
         AttributionResult r = Attribution.Resolve(Facts(effect: new(Burn, 1)));
         Check.Equal(Burn, r.Source, "the effect");
         Check.Equal<ulong?>(1, r.PlayerId, "whoever applied it");
@@ -141,7 +138,6 @@ public static class AttributionTests
     [Test]
     public static void ARunningEffectBeatsThePoisonGuess()
     {
-        // Burn ticking on a poisoned enemy: the target's Poison is only a guess; the running Burn is what happened.
         AttributionResult r = Attribution.Resolve(Facts(effect: new(Burn, 1), fallback: new(Poison, 2)));
         Check.Equal(Burn, r.Source, "Burn, not Poison");
         Check.Equal<ulong?>(1, r.PlayerId, "Burn's player");

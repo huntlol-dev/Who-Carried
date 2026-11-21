@@ -15,22 +15,20 @@ using WhoCarried.Core;
 
 namespace WhoCarried.Game;
 
-/// <summary>Glue between game events and the pure core. All calls arrive on the game's main thread.</summary>
 internal static class Tracker
 {
     private static RunStats _stats = new();
     private static readonly RunOrigin _origin = new();
     private static IRunState? _run;
-    private static EventLog? _log;      // where lines go now: mod.log until a run starts, then that run's events.log
+    private static EventLog? _log;
     private static EventLog? _modLog;
     private static RunFolders _runs = new("");
-    private static string? _runDir;     // the run's folder; null before the first run, or if it couldn't be made
+    private static string? _runDir;
     private static string _dataDir = "";
     private static Dictionary<ulong, string> _names = new();
 
     public static RunStats Stats => _stats;
 
-    /// <summary>Raised on the main thread after anything counted changes (the open recap refreshes from it).</summary>
     public static event Action? Changed;
 
     private static void Touch()
@@ -45,20 +43,12 @@ internal static class Tracker
 
     public static string DataDir => _dataDir;
 
-    /// <summary>Appends a free-form line to the log: the run's events.log, or mod.log before a run starts.</summary>
     public static void Note(string line) => _log?.Write(line);
 
-    /// <summary>The run's stats.dat; null when there's no run folder (counting carries on in memory).</summary>
     private static string? StatsPath => _runDir == null ? null : Path.Combine(_runDir, RunFolders.StatsFile);
 
     private static string Where => _run == null ? "[--]" : $"[F{_run.TotalFloor} A{_run.CurrentActIndex + 1}]";
 
-    /// <summary>
-    /// The mod's files live in the game's own save folder (user://: %APPDATA%\SlayTheSpire2 on Windows,
-    /// ~/.local/share/SlayTheSpire2 on Linux, ~/Library/Application Support/SlayTheSpire2 on a Mac), not beside the DLL:
-    /// Steam replaces a Workshop mod's folder when it updates, and on a Mac the mods folder is inside the game's app.
-    /// Files an older version left in data/ beside the DLL are moved over, and the single run older versions kept is moved into runs\.
-    /// </summary>
     public static void Init(string modDir)
     {
         _dataDir = Path.GetFullPath(Godot.ProjectSettings.GlobalizePath("user://WhoCarried"));
@@ -80,7 +70,6 @@ internal static class Tracker
         if (runError != null) _modLog.Write($"moving run files into {_runs.Root}: {runError}");
     }
 
-    /// <summary>The game is setting up a run: a new one, or one <paramref name="saved"/> from a save.</summary>
     public static void OnRunSetUp(bool saved)
     {
         if (saved) _origin.SetUpSaved();
@@ -94,7 +83,7 @@ internal static class Tracker
         _run = run;
         string key = GameReader.RunKey(run);
         bool loaded = _origin.TakeLoadedFromSave(GameReader.ReloadCount());
-        _log = _modLog; // until the run's folder is chosen, so a failure to make it lands in mod.log, not the last run's log
+        _log = _modLog;
         RunFolders.Resumable? resumed = _runs.FindResumable(key, loaded);
         if (resumed != null)
         {
@@ -108,11 +97,11 @@ internal static class Tracker
             catch (Exception e)
             {
                 _runDir = null;
-                LogError("making the run's folder", e); // counting carries on in memory
+                LogError("making the run's folder", e);
             }
         }
         _log = _runDir != null ? new EventLog(Path.Combine(_runDir, RunFolders.LogFile)) : _modLog;
-        Save(); // a run left before its first fight ends still has a stats.dat to resume from
+        Save();
         _log?.Write(resumed == null
             ? LogReplay.HeaderLine(ModEntry.Version, key, DateTime.Now)
             : LogReplay.ResumedLine(key, _stats.Fights.Count));
@@ -127,7 +116,6 @@ internal static class Tracker
         if (pruned > 0) _log?.Write($"deleted {pruned} old runs, keeping the last {RunFolders.Keep}");
     }
 
-    /// <summary>run.json, rewritten at each start and resume, and the "mods:" line in the log.</summary>
     private static void WriteRunInfo(IRunState run, string key)
     {
         RunInfo info = GameReader.ReadRunInfo(run, key, ModEntry.Version);
@@ -157,12 +145,10 @@ internal static class Tracker
         AbstractModel? effect = EffectSources.DamageSource;
         DamageFacts facts = FactsExtractor.Extract(context, dealer, result, target, cardSource, effect);
         DebuffBonusTracker.PendingHit? boosted = DebuffBonusTracker.Take(target);
-        Fight.Now.GiftedHits.Remove(target, out GiftedHit? gifted); // taken before any return, like the boost
-        // A mod's armour between block and HP: protection this hit spent, counted as block on either side.
+        Fight.Now.GiftedHits.Remove(target, out GiftedHit? gifted);
         (int absorbed, IReadOnlyList<string> layers) = AbsorbLayers.Take(target);
         if (!Attribution.Counts(facts))
         {
-            // Clear the pending boost and armour above before skipping all attacking-side credit.
             AttributionResult hitter = Attribution.Resolve(facts);
             _log?.Write($"{Where} " + LogReplay.NotCountedLine(NameOf(hitter.PlayerId), hitter.Source, facts.HpRemoved,
                 facts.Blocked + absorbed, Describe(target)));
@@ -179,7 +165,6 @@ internal static class Tracker
             if (PoisonShares(facts, dealer, target, effect) is { } shares)
             {
                 foreach ((ulong player, int hp) in shares) RecordHit(player, who.Source, hp, 0, target, dealer, context);
-                // The pile's ticks are shared by who owns it; armour they chewed through isn't split, it's one number.
                 if (absorbed > 0) _stats.RecordDamage(who.PlayerId, who.Source, 0, absorbed);
             }
             else
@@ -192,8 +177,6 @@ internal static class Tracker
         else if (facts.TargetPlayerId is ulong targetPlayer)
         {
             _stats.RecordBlocked(targetPlayer, facts.Blocked + absorbed);
-            // A pet (Osty) taking an enemy's hit, often in its owner's place: its own result, HP it lost (block and
-            // any overkill onto the owner come in the owner's result).
             if (target.Player == null && dealer is { IsEnemy: true } && facts.HpRemoved > 0)
             {
                 _stats.RecordPetTanked(targetPlayer, facts.HpRemoved);
@@ -214,10 +197,6 @@ internal static class Tracker
                     $"dealer {Describe(dealer)}, stack [{StackIds(context)}]");
     }
 
-    /// <summary>
-    /// A Poison tick's HP shared by who owns the pile. Null for any other hit, or if the split can't be made (the hit
-    /// then goes to the pile's starter, as before).
-    /// </summary>
     private static IReadOnlyDictionary<ulong, int>? PoisonShares(DamageFacts facts, Creature? dealer, Creature target,
                                                                  AbstractModel? effect)
     {
@@ -234,7 +213,6 @@ internal static class Tracker
         }
     }
 
-    /// <summary>A side's turn starts (players' or enemies'): every what-if version of the turn goes back to the real block and HP.</summary>
     public static void OnSideTurnStart()
     {
         Fight.Now.KeptOff.TurnStarted();
@@ -243,22 +221,13 @@ internal static class Tracker
         Fight.Now.ProtectionSplit.TurnStarted();
     }
 
-    /// <summary>Lasting Strength a player took off an enemy (Malaise) is listed as this debuff.</summary>
     private static SourceRef StrengthLoss => new(SourceKind.Power, "STRENGTH_LOSS", WhoCarried.Localization.Loc.Text("WHO_CARRIED.debuffs.strength_loss", GameText.Native("powers", "STRENGTH_POWER.title", "Strength")));
 
-    /// <summary>
-    /// Just before block, with the hit's final damage.
-    /// Hits on enemies: remember Vulnerable-style boosts for after the hit; if the attacking player is Weak, count the
-    /// damage they lost.
-    /// Enemy hits on players or pets: credit the HP that Weak and Strength loss on the enemy kept off, and count the
-    /// extra HP a Vulnerable-style debuff on the victim cost them. These can arrive as 0 (the game floors damage at
-    /// zero), when Strength loss may be what took the whole attack away.
-    /// </summary>
     public static void OnBeforeDamage(Creature target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource)
     {
         DebuffBonusTracker.BeforeDamage(target, amount, props, dealer, cardSource);
         NoteGiftedHit(target, amount, props, dealer, cardSource);
-        AbsorbLayers.Starting(target); // this hit's armour is measured from here
+        AbsorbLayers.Starting(target);
         decimal? baseDamage = DebuffBonusTracker.TakeBaseDamage(target, dealer, amount, props);
         if (dealer == null) return;
 
@@ -275,7 +244,7 @@ internal static class Tracker
         }
 
         if (!dealer.IsEnemy || FactsExtractor.PlayerIdOf(target) is not ulong victim) return;
-        Creature blocker = target.PetOwner?.Creature ?? target; // pets use their owner's block
+        Creature blocker = target.PetOwner?.Creature ?? target;
         int block = blocker.Block;
         int hp = target.CurrentHp;
 
@@ -289,20 +258,12 @@ internal static class Tracker
         Touch();
     }
 
-    /// <summary>The block for a log line, with what the hits without one kind would have left of it when that is less.</summary>
     private static string BlockNote(int block, int whatIf) => whatIf < block ? $"{block}, {whatIf} left at full size" : $"{block}";
 
-    /// <summary>
-    /// The HP that Weak-style debuffs and Strength loss on the attacker, and teammates' protection on the victim, kept
-    /// off an enemy hit, each kind its even share worked out over the turn (<see cref="TurnKeptOff{TKey}"/>). Every
-    /// enemy hit goes in, whatever it carries, since it uses up block and HP in every version. A kind's share is split
-    /// between whoever applied it on this hit; a negative share takes back what was credited earlier this turn.
-    /// </summary>
     private static void CreditKeptOff(Creature target, Creature blocker, decimal amount, decimal? baseDamage, ValueProp props,
                                       Creature dealer, CardModel? cardSource, ulong victim, int block, int hp)
     {
         IReadOnlyList<DebuffBonusTracker.Amplifier> reducers = DebuffBonusTracker.Reducers(dealer, target, amount, props, cardSource);
-        // Only an attack's damage carries Strength.
         List<(ulong Player, SourceRef Debuff, decimal Strength)> parts =
             props.IsPoweredAttack() && _run != null ? StrengthLossParts(dealer) : new();
         decimal removed = parts.Sum(p => p.Strength);
@@ -315,7 +276,6 @@ internal static class Tracker
             protectors.Select(p => p.Multiplier).ToList());
         for (int m = 0; m < sizes.Length; m++)
         {
-            // Arithmetic can't undo a hit taken to 0 or a ×0 buff: the game works it out again from where it started.
             if (sizes[m] != null || baseDamage is not decimal start) continue;
             var without = (KeptKinds)m;
             var leaveOut = new List<AbstractModel>();
@@ -336,8 +296,6 @@ internal static class Tracker
                         $"{string.Join(", ", kinds)} took it to nothing, and where it started wasn't seen");
         }
 
-        // A kind can earn a share on a hit that doesn't carry it (an earlier hit left less block in the version without
-        // it). Such a share goes to whoever applied the kind on the last hit this turn that carried it.
         Fight fight = Fight.Now;
         IReadOnlyList<DebuffBonusTracker.Amplifier> weakSplit =
             fight.WeakSplit.For(blocker, reducers.Count > 0 ? reducers : null, out bool weakEarlier) ?? Array.Empty<DebuffBonusTracker.Amplifier>();
@@ -349,7 +307,6 @@ internal static class Tracker
             if (count == 0 && kept.Of(kind) != 0)
                 _log?.Write($"{Where} kept-off unassigned {kept.Of(kind)} {kind} | {Describe(dealer)} hit {NameOf(victim)} for {amount}: not on this hit or an earlier one this turn");
 
-        // Weak-style debuffs: shared by how much each shrank the hit, then between the owners of each one's parts.
         int[] weakShares = Signed(kept.Weak, n => DebuffBonus.SplitIndexed(n,
             weakSplit.Select(r => (decimal)-Math.Log((double)r.Multiplier)).ToList()), weakSplit.Count);
         string weakNote = weakEarlier ? EarlierSplit : "";
@@ -371,7 +328,6 @@ internal static class Tracker
             }
         }
 
-        // Strength loss: shared by how much Strength each took; exact ties take turns (per enemy that lost it).
         IReadOnlyList<(ulong Player, SourceRef Debuff, decimal Strength)> strengthParts = strengthSplit.Parts;
         int[] strengthShares = Signed(kept.StrengthLoss, n => DebuffBonusTracker.ShareStrengthLoss(strengthSplit.Dealer, n,
             strengthParts.Select(p => ((p.Player, p.Debuff.Id), p.Strength)).ToList()), strengthParts.Count);
@@ -392,7 +348,6 @@ internal static class Tracker
                 TakeBackPrevented(strengthParts[i].Player, strengthParts[i].Debuff, -share, dealer, victim, amount, strengthEarlier ? EarlierSplit : "");
         }
 
-        // Teammates' protection: by how much each shrank the hit, or evenly between the ×0 ones.
         bool anyZero = protectionSplit.Any(p => p.Multiplier <= 0m);
         List<decimal> weights = protectionSplit
             .Select(p => anyZero ? (p.Multiplier <= 0m ? 1m : 0m) : p.Multiplier > 0m ? (decimal)-Math.Log((double)p.Multiplier) : 0m)
@@ -408,13 +363,10 @@ internal static class Tracker
         }
     }
 
-    /// <summary>Who applied Strength loss on a hit, and the enemy that lost it (its exact ties take turns).</summary>
     internal sealed record StrengthSplit(Creature Dealer, IReadOnlyList<(ulong Player, SourceRef Debuff, decimal Strength)> Parts);
 
-    /// <summary>The note on a kept-off line whose share went to who applied the kind on an earlier hit this turn.</summary>
     private const string EarlierSplit = ", split as an earlier hit this turn";
 
-    /// <summary>Splits a credit that may be negative: the split of its size, with its sign.</summary>
     private static int[] Signed(int credit, Func<int, int[]> split, int count)
     {
         if (count == 0 || credit == 0) return new int[count];
@@ -422,7 +374,6 @@ internal static class Tracker
         return credit > 0 ? shares : shares.Select(s => -s).ToArray();
     }
 
-    /// <summary>A hit showed that HP credited as prevented earlier this turn wasn't: the player would have died a hit later anyway.</summary>
     private static void TakeBackPrevented(ulong player, SourceRef debuff, int hp, Creature dealer, ulong victim, decimal amount, string note)
     {
         _stats.TakeBackDebuffPrevented(player, debuff, hp);
@@ -430,10 +381,6 @@ internal static class Tracker
                     $"{Describe(dealer)} hit {NameOf(victim)} for {amount}, credited earlier this turn{note}");
     }
 
-    /// <summary>
-    /// Strength players took off an enemy: temporary Strength-down debuffs (Piercing Wail, Dark Shackles) shared by who
-    /// applied their stacks, and lasting Strength loss (Malaise) by player.
-    /// </summary>
     private static List<(ulong Player, SourceRef Debuff, decimal Strength)> StrengthLossParts(Creature dealer)
     {
         var parts = new List<(ulong Player, SourceRef Debuff, decimal Strength)>();
@@ -450,7 +397,6 @@ internal static class Tracker
         return parts;
     }
 
-    /// <summary>Just before a creature gains block: count what a Frail-style debuff on a player took off it.</summary>
     public static void OnBeforeBlock(Creature creature, decimal amount, ValueProp props, CardModel? cardSource)
     {
         if (amount <= 0m || FactsExtractor.PlayerIdOf(creature) is not ulong player) return;
@@ -464,7 +410,6 @@ internal static class Tracker
         Touch();
     }
 
-    /// <summary>A card created mid-fight (Souls, Shivs…), credited to the player who made it.</summary>
     public static void OnCardCreated(CardModel card, Player? creator)
     {
         AbstractModel? effect = CardCreationSources.Running;
@@ -488,10 +433,6 @@ internal static class Tracker
         Touch();
     }
 
-    /// <summary>
-    /// Help one player gave another. A missing giver is logged, not guessed; gifts to yourself are dropped (see
-    /// <see cref="RunStats.RecordSupport"/>).
-    /// </summary>
     private static void Support(ulong? giver, ulong recipient, SupportKind kind, int amount, string source)
     {
         if (amount <= 0) return;
@@ -506,7 +447,6 @@ internal static class Tracker
         Touch();
     }
 
-    /// <summary>Support given earlier this turn that a later hit showed wasn't (see <see cref="RunStats.TakeBackSupport"/>).</summary>
     private static void TakeBackSupport(ulong giver, ulong recipient, SupportKind kind, int amount, string source)
     {
         if (amount <= 0 || giver == recipient) return;
@@ -515,14 +455,9 @@ internal static class Tracker
         Touch();
     }
 
-    /// <summary>Energy landing on a player, after the game's modifiers.</summary>
     public static void OnEnergyGained(Player recipient, decimal amount) =>
         Support(SupportGiver.Find(_run), recipient.NetId, SupportKind.Energy, (int)amount, SupportGiver.Running());
 
-    /// <summary>
-    /// A player or pet about to be healed: what they'll actually regain goes to whoever gave it. A potion in use names
-    /// its owner; otherwise the usual support rules (a turn effect's applier, the card being played).
-    /// </summary>
     public static void OnHealed(Creature creature, decimal amount)
     {
         if (FactsExtractor.PlayerIdOf(creature) is not ulong recipient) return;
@@ -530,7 +465,6 @@ internal static class Tracker
         int restored = Healing.Restored(amount, creature.CurrentHp, creature.MaxHp);
         if (restored <= 0) return;
 
-        // A buff on them healing at a turn's edge (Regen): shared by who put its stacks on, a later teammate's included.
         if (PotionUse.Owner == null && EffectSources.Running is PowerModel buff && buff.Owner == creature &&
             DebuffBonusTracker.BuffStacksOn(buff) is var (players, total))
         {
@@ -540,17 +474,11 @@ internal static class Tracker
             return;
         }
 
-        // A revive (a death prevented or undone) is the dying player's own relic or potion, never a card that happens
-        // to be running. Most heals with no giver are a player's own (rest sites, relics), so they aren't logged.
         bool revive = creature.IsDead || creature.CurrentHp <= 0;
         if (SupportGiver.Find(_run, PotionUse.Owner, cardsCount: !revive) is not ulong giver) return;
         Support(giver, recipient, SupportKind.Healing, restored, PotionUse.Id ?? SupportGiver.Running());
     }
 
-    /// <summary>
-    /// Block a player or their pet gained, after modifiers: a teammate's card that gave it names the giver (the card's
-    /// real owner, so a card aimed at a teammate through a mod like Guard Allies still credits who played it).
-    /// </summary>
     public static void OnBlockGained(Creature creature, decimal amount, CardModel? cardSource)
     {
         if (FactsExtractor.PlayerIdOf(creature) is not ulong recipient) return;
@@ -559,10 +487,6 @@ internal static class Tracker
             cardSource?.Id.Entry ?? SupportGiver.Running());
     }
 
-    /// <summary>
-    /// A card drawn outside the normal hand draw, credited to whatever's behind it: a card, relic or power (whichever
-    /// the choice context names, pushed or not).
-    /// </summary>
     public static void OnCardDrawn(PlayerChoiceContext? context, CardModel card, bool fromHandDraw)
     {
         if (fromHandDraw || card.Owner is not Player recipient) return;
@@ -571,12 +495,6 @@ internal static class Tracker
             by?.Source.Id ?? SupportGiver.Running());
     }
 
-    /// <summary>
-    /// The extra HP debuff multipliers (Vulnerable, Flanking) added to this hit: shared between the debuffs by how much
-    /// each multiplied, then each debuff's part between the players whose stacks of it are still on the enemy. The
-    /// hitter's own share is dropped: it's already in their damage. Returns the HP the debuffs claimed, shares the
-    /// hitter dropped included, so a Strength bonus on the same hit can be held to what's left.
-    /// </summary>
     private static int CreditDebuffBonus(DebuffBonusTracker.PendingHit hit, DamageFacts facts, ulong? hitter)
     {
         int[] bonuses = DebuffBonus.Bonuses(hit.Amount, hit.Amplifiers.Select(a => a.Multiplier).ToList(), facts.Blocked, facts.HpRemoved);
@@ -600,36 +518,23 @@ internal static class Tracker
     private static SourceRef StrengthGiven => new(SourceKind.Power, "STRENGTH_POWER",
         GameText.Native("powers", "STRENGTH_POWER.title", "Strength"));
 
-    /// <summary>
-    /// A player's attack on an enemy about to land: if teammates gave them Strength, it waits for its result in
-    /// <see cref="Fight.GiftedHits"/>. Any earlier one for the same enemy is dropped, so a hit that never landed
-    /// can't lend its gifts to the next.
-    /// </summary>
     private static void NoteGiftedHit(Creature target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource)
     {
         Fight.Now.GiftedHits.Remove(target);
         if (!target.IsEnemy || dealer == null || amount <= 0m || !props.IsPoweredAttack() || _run == null) return;
         if (StrengthGifts.At(dealer) is not { Count: > 0 } gifts) return;
-        // The card's enchantment (Instinct x2) multiplies the damage before Strength is added, so it isn't Strength's.
         decimal multiplier = DebuffBonusTracker.DamageMultiplier(_run, target, dealer, props, cardSource);
         decimal enchant = EnchantMultiplier(cardSource, props);
         if (enchant > 0m) multiplier /= enchant;
         Fight.Now.GiftedHits[target] = new GiftedHit(dealer, amount, gifts, multiplier);
     }
 
-    /// <summary>The multiplier a card's enchantment puts on its damage; 1 for none or if it can't be read.</summary>
     private static decimal EnchantMultiplier(CardModel? card, ValueProp props)
     {
         try { return card?.Enchantment?.EnchantDamageMultiplicative(1m, props) ?? 1m; }
         catch (Exception) { return 1m; }
     }
 
-    /// <summary>
-    /// The extra HP Strength teammates gave the hitter added to this hit, shared by giver. The debuffs whose own bonus is
-    /// credited (Vulnerable) are left out of Strength's multiplier, and Strength gets no more than what's left of the two's joint
-    /// gain once theirs is taken, so the two never claim the same HP, past block included. A gift the hitter
-    /// somehow gave themselves is dropped: it's already in their damage.
-    /// </summary>
     private static void CreditStrengthGift(GiftedHit hit, DebuffBonusTracker.PendingHit? boosted, int debuffClaimed, DamageFacts facts,
                                            ulong? hitter)
     {
@@ -653,15 +558,10 @@ internal static class Tracker
         string id = power.Id.Entry;
         string label;
         try { label = GameText.Title(power.Title, id); }
-        catch (Exception) { label = id; } // some powers build their title from another model
+        catch (Exception) { label = id; }
         return new SourceRef(SourceKind.Power, id, label);
     }
 
-    /// <summary>
-    /// Doom kills bypass the damage hooks: the game removes the creature's remaining HP with a direct kill. Count that
-    /// HP as removed by the Doom power, shared by how much Doom each player added (or to whoever applied it, if that
-    /// can't be worked out).
-    /// </summary>
     public static void OnDoomKill(IReadOnlyList<Creature> creatures)
     {
         foreach (Creature creature in creatures)
@@ -695,12 +595,6 @@ internal static class Tracker
         Touch();
     }
 
-    /// <summary>
-    /// Creatures about to be killed outright, while <paramref name="effect"/>'s turn hook runs (Zone the Spire's
-    /// Hallowed judging at the end of a turn). Like a Doom kill, the HP goes with no damage hooks, so it's counted as the
-    /// effect's damage; <see cref="EffectCredit.ForKill"/> decides who gets it. The enemy's own copy of the effect is
-    /// the one whose stacks share it out (each judged enemy has its own Hallowed).
-    /// </summary>
     public static void OnDirectKill(IReadOnlyCollection<Creature> creatures, AbstractModel? effect)
     {
         foreach (Creature creature in creatures)
@@ -728,22 +622,14 @@ internal static class Tracker
                     $"{hp} hp | target {Describe(creature)}, {kind}");
     }
 
-    /// <summary>
-    /// Debuff stacks landing on a creature, after Artifact and other modifiers. Only debuff-type powers with positive
-    /// changes count: buffs, reductions and duration ticks are ignored. Strength-down cards (Piercing Wail, Dark
-    /// Shackles) apply their own debuff, which is what gets counted, so the Strength they remove isn't counted twice.
-    /// </summary>
     public static void OnPowerChanged(PlayerChoiceContext? context, PowerModel power, decimal amount, Creature? applier,
                                       CardModel? cardSource)
     {
         TrackStrengthLoss(power, amount, applier);
         StrengthGifts.OnPowerChanged(power, amount, applier);
-        // A buff one player put on another (Blaze, Fade, Coordinate): only a player applier counts, so self-buffs and
-        // relic buffs with no applier never reach the log.
         if (amount > 0 && power.Type == PowerType.Buff && FactsExtractor.PlayerIdOf(power.Owner) is ulong buffed &&
             FactsExtractor.PlayerIdOf(applier) is ulong buffer)
             Support(buffer, buffed, SupportKind.Buffs, (int)Math.Round(amount), power.Id.Entry);
-        // Every buff stack on a player, theirs or not, so a heal it makes (Regen) is shared by who put the stacks on.
         if (amount > 0 && power.Type == PowerType.Buff && FactsExtractor.PlayerIdOf(power.Owner) != null)
             DebuffBonusTracker.AddBuffStacks(power, FactsExtractor.PlayerIdOf(applier), (int)Math.Round(amount));
         if (amount <= 0 || power.Type != PowerType.Debuff) return;
@@ -756,7 +642,6 @@ internal static class Tracker
 
         if (target.IsEnemy && PassedOn(power, applier, applierPlayer, cardSource, stacks) is var (from, parts))
         {
-            // Not counted as applied: its owners applied the debuff it came from, and that's counted already.
             DebuffBonusTracker.AddStacks(power, parts);
             _log?.Write($"{Where} enemy applied {stacks} {debuff.Id} ({debuff.Label}) | target {Describe(target)}, " +
                         $"applier {Describe(applier)}, stack [{StackIds(context)}], passed on from {from.Id.Entry}: " +
@@ -767,7 +652,6 @@ internal static class Tracker
             ulong? who = Attribution.ResolveApplier(applierPlayer, applier != null && applierPlayer == null,
                 cardSource != null ? FactsExtractor.Candidate(cardSource) : null, FactsExtractor.StackTop(context));
             if (who is ulong player) _stats.RecordDebuffApplied(player, debuff, stacks);
-            // Every stack goes in the queue, a player's or not, so they wear off in the order they went on.
             DebuffBonusTracker.AddStacks(power, who, stacks);
             string by = who != null ? NameOf(who) : applier != null ? "enemy" : "UNATTRIBUTED";
             _log?.Write($"{Where} {by} applied {stacks} {debuff.Id} ({debuff.Label}) | target {Describe(target)}, " +
@@ -782,11 +666,6 @@ internal static class Tracker
         Touch();
     }
 
-    /// <summary>
-    /// Stacks another debuff on the same enemy hands on as it acts at the start or end of a turn (Zone the Spire's
-    /// Hallowed turning half of itself into Doom, naming the enemy as the applier), with the owners they go to;
-    /// <see cref="EffectCredit.ForHandedOn"/> decides. Null for any other stacks.
-    /// </summary>
     private static (PowerModel From, IReadOnlyDictionary<ulong, int> Parts)? PassedOn(PowerModel power, Creature? applier,
         ulong? applierPlayer, CardModel? cardSource, int stacks)
     {
@@ -799,11 +678,6 @@ internal static class Tracker
         return parts != null ? (from!, parts) : null;
     }
 
-    /// <summary>
-    /// Keeps the lasting Strength players took off each enemy. Negative Strength from a player counts; a temporary
-    /// Strength-down debuff (Piercing Wail) lowers Strength the same way but is counted as itself, so its own amount is
-    /// taken back out. The order the two arrive in doesn't matter.
-    /// </summary>
     private static void TrackStrengthLoss(PowerModel power, decimal amount, Creature? applier)
     {
         Creature? enemy = power.Owner;
@@ -821,7 +695,6 @@ internal static class Tracker
         }
     }
 
-    /// <summary>Close calls ("Clutch"): a player's own HP right after a hit, pets excluded.</summary>
     private static void NoteHp(ulong player, int hp, int max)
     {
         if (hp <= 0)
@@ -835,11 +708,6 @@ internal static class Tracker
             lows[player] = (hp, max);
     }
 
-    /// <summary>
-    /// A player died: a real death, not one something like Fairy in a Bottle stopped. Counted straight away, the wipe
-    /// that loses a run included. To end a run that's over, the game kills every player: after the Architect win,
-    /// which has already reported the run's end, and when abandoning, which is marked first. Those aren't deaths.
-    /// </summary>
     public static void OnPlayerDied(Player player)
     {
         if (_stats.Finished || RunManager.Instance.IsAbandoned)
@@ -852,10 +720,6 @@ internal static class Tracker
         Touch();
     }
 
-    /// <summary>
-    /// The fight is over: the lows of everyone still standing count. Used up once counted, since a won run commits the
-    /// last fight's lows before that fight's own end comes.
-    /// </summary>
     private static void CommitFightLows()
     {
         Fight fight = Fight.Now;
@@ -878,18 +742,16 @@ internal static class Tracker
         Touch();
     }
 
-    /// <param name="saved">The run as the game just saved it; the game works out everyone's badges from it.</param>
     public static void OnRunEnded(bool isVictory, SerializableRun? saved)
     {
         CardCreationSources.NewFight();
         PotionUse.NewFight();
-        // Heart of the Spire ends a won run a second time as a defeat; the game's own history keeps the win.
         if (_stats.Finished && _stats.Victory == true && !isVictory)
         {
             _log?.Write($"{Where} ignored a later \"defeat\" for a run already won");
             return;
         }
-        if (isVictory) CommitFightLows(); // the last fight may end the run before its own end-of-fight
+        if (isVictory) CommitFightLows();
         _stats.EndFight();
         _stats.Finished = true;
         _stats.Victory = isVictory;
@@ -899,10 +761,6 @@ internal static class Tracker
         Touch();
     }
 
-    /// <summary>
-    /// The same badges the game shows on its end screen and writes to its run history, for every player. Asked of the
-    /// game directly, so they're there for guests in co-op too. Abandoned runs get none, as in the game.
-    /// </summary>
     private static void RecordBadges(bool isVictory, SerializableRun? saved)
     {
         if (saved == null || RunManager.Instance.IsAbandoned) return;
@@ -932,13 +790,12 @@ internal static class Tracker
     private static void Save()
     {
         string? path = StatsPath;
-        if (path == null) return; // no run folder: the recap still works from memory
+        if (path == null) return;
         try { RunStatsStore.Save(_stats, path); }
         catch (Exception e) { LogError("save", e); }
         SaveSummary();
     }
 
-    /// <summary>summary.json beside stats.dat: decks, damage taken, healing and gold. Never affects stats.dat or counting.</summary>
     private static void SaveSummary()
     {
         if (_runDir == null || _run == null) return;
@@ -970,18 +827,12 @@ internal static class Tracker
         return c.Monster?.Id.Entry ?? "?";
     }
 
-    /// <summary>For a power seen running: which creature it's on and who applied it (", on X, applied by Y").</summary>
     private static string PowerSides(AbstractModel effect) =>
         effect is PowerModel power ? $", on {Describe(power.Owner)}, applied by {Describe(power.Applier)}" : "";
 
     private static string StackIds(PlayerChoiceContext? context) =>
         string.Join(",", GameCompat.ModelStack(context).Select(m => m.Id.Entry));
 
-    /// <summary>
-    /// Shares <paramref name="hp"/> a debuff did on one hit between the parts of its multiplier: each part with a power
-    /// goes to that power's owners (Vulnerable's, Debilitate's), a part with none is the hitter's or victim's own and
-    /// goes to nobody. With no parts, all of it is the debuff's.
-    /// </summary>
     private static IEnumerable<(PowerModel Power, ulong Player, int Share)> PartShares(DebuffBonusTracker.Amplifier amp, int hp)
     {
         if (amp.Parts == null)
@@ -997,15 +848,10 @@ internal static class Tracker
         }
     }
 
-    /// <summary>A block strip with a remover explicitly named by the game. A missing or enemy remover gets no credit.</summary>
     public static void OnBlockStripped(PlayerChoiceContext? context, Creature target, decimal amount, Creature? remover) =>
         RecordBlockStrip(context, target, amount,
             new SourceCandidate(FactsExtractor.StackTop(context)?.Source ?? SourceRef.Unknown, FactsExtractor.PlayerIdOf(remover)), remover);
 
-    /// <summary>
-    /// The public game's command has no remover/context. Match the nearest calling content to a live turn effect or
-    /// card context; an unrelated enemy effect during a player's action must not borrow that player's credit.
-    /// </summary>
     public static void OnLegacyBlockStripped(Creature target, decimal amount)
     {
         if (!target.IsEnemy || target.Block <= 0 || amount <= 0m) return;
@@ -1029,11 +875,6 @@ internal static class Tracker
         Touch();
     }
 
-    /// <summary>
-    /// An enemy's HP set lower without a hit (Fur Coat starting it at 1): HP cut, credited to the effect's player and kept
-    /// apart from damage. The effect is the one running a watched hook; failing that, the game content up the call
-    /// stack, if exactly one player holds a relic of that kind.
-    /// </summary>
     public static void OnHpSet(Creature creature, decimal amount)
     {
         if (!creature.IsEnemy || creature.IsDead || FactsExtractor.HpInfinite(creature)) return;

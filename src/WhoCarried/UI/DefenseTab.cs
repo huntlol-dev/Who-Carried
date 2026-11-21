@@ -4,17 +4,12 @@ using WhoCarried.Localization;
 
 namespace WhoCarried.UI;
 
-/// <summary>
-/// Each player as a combat nameplate: their portrait, the block shield with what they blocked, an HP-style bar of
-/// damage taken and healed, and what their debuffs kept off the team. Then the team's totals and what the numbers mean.
-/// </summary>
 internal static class DefenseTab
 {
     public static Control Create(Kit k, RecapView view, Live live)
     {
         Control tab = k.Box(RecapPanel.DesignW, RecapPanel.DesignH);
         int n = Math.Max(1, view.Defense.Count);
-        // Two plates a row; five or more players (modded lobbies) get shorter plates so everything still fits.
         int rows = (n + 1) / 2;
         float plateH = rows <= 2 ? 262 : Math.Max(150, (560 - 24 * (rows - 1)) / rows);
         tab.AddChild(k.At(Plates(k, view, 1522, 2, plateH, live), 40, 146));
@@ -32,7 +27,6 @@ internal static class DefenseTab
         return tab;
     }
 
-    /// <summary>The nameplates in a grid, on one shared bar scale.</summary>
     public static Control Plates(Kit k, RecapView view, float width, int columns, float height, Live? live, bool compact = false)
     {
         var grid = new GridContainer { Columns = columns, MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -58,13 +52,10 @@ internal static class DefenseTab
         return grid;
     }
 
-    /// <summary>One plate's row, the shared bar scale, and whether anyone has prevention or pet tanking to show.</summary>
     private readonly record struct PlateItem(DefenseRow Row, int Max, bool Prevented, bool Pets);
 
-    /// <summary>What a pet losing HP in its owner's place is shown with: Osty's own "Die for You".</summary>
     private const string PetIcon = DebuffBuilder.IconPrefix + "DIE_FOR_YOU_POWER";
 
-    /// <summary>Players in scoreboard order, like every other tab.</summary>
     private static IEnumerable<DefenseRow> InRankOrder(RecapView v)
     {
         List<string> ranked = ScoreboardTab.Players(v).Select(p => p.Label).ToList();
@@ -135,7 +126,6 @@ internal static class DefenseTab
         return (tip, Apply);
     }
 
-    /// <summary>The saved image's smaller plate: portrait, shield and the bar with its numbers under it.</summary>
     private static (Control, Action<PlateItem>) Compact(Kit k, PlateItem item, float width, float height)
     {
         DefenseRow row = item.Row;
@@ -189,7 +179,6 @@ internal static class DefenseTab
         return (tip, Apply);
     }
 
-    /// <summary>The character's portrait with rounded corners and a ring of their colour.</summary>
     public static Control Portrait(Kit k, string? characterId, Color ring, float width, float height)
     {
         Control holder = k.Box(width, height);
@@ -205,7 +194,6 @@ internal static class DefenseTab
         }
         else
         {
-            // A modded character without select-screen art: its icon on a glow of its colour.
             clip.AddChild(k.Glow(ring.Lerp(Colors.White, 0.1f), ring.Lerp(new Color("0b0f16"), 0.65f), width, height));
             float icon = Math.Min(width, height) * 0.6f;
             clip.AddChild(k.At(k.Pic(k.Icon(characterId), icon, icon), (width - icon) / 2, (height - icon) / 2));
@@ -220,7 +208,6 @@ internal static class DefenseTab
         return holder;
     }
 
-    /// <summary>The combat block shield with a number on it.</summary>
     private static (Control, Label) Shield(Kit k, float size, float text)
     {
         Control shield = k.Box(size, size);
@@ -232,7 +219,6 @@ internal static class DefenseTab
         return (shield, number);
     }
 
-    /// <summary>An animated amount formatted as a complete localized phrase.</summary>
     private static (Control, LiveNumber) Amount(Kit k, Color tone, string key, float size = 20)
     {
         HBoxContainer line = k.Row(0);
@@ -241,7 +227,6 @@ internal static class DefenseTab
         return (line, number);
     }
 
-    /// <summary>"🛡 573 blocked": an icon, the number in its colour, the words.</summary>
     private static (Control, Label) Fact(Kit k, Texture2D? icon, Color tone)
     {
         HBoxContainer line = k.Row(6);
@@ -259,7 +244,6 @@ internal static class DefenseTab
         return margin;
     }
 
-    /// <summary>"The team": everyone's damage taken, blocked, healed and kept off, added up.</summary>
     public static Control TeamStrip(Kit k, RecapView view, float width, Live? live, float scale = 1)
     {
         PanelContainer tip = k.Tip(24 * scale, 14 * scale);
@@ -268,7 +252,6 @@ internal static class DefenseTab
         tip.AddChild(row);
         row.AddChild(Kit.Center(k.Text(view.Defense.Count == 1 ? Loc.Text("WHO_CARRIED.defense.run") : Loc.Text("WHO_CARRIED.defense.team"), 20 * scale, RecapTheme.Gold, true, Ink.Soft)));
         Texture2D? heal = k.Icon(DebuffBuilder.IconPrefix + "REGEN_POWER") ?? GameArt.Get(GameArt.Heart);
-        // The last two only show once someone has some.
         var items = new (Texture2D? Icon, Color Tone, string Words, Func<DefenseRow, int> Value, bool Always)[]
         {
             (GameArt.Get(GameArt.Heart), RecapTheme.Taken, "WHO_CARRIED.defense.taken", r => r.Taken, true),
@@ -301,10 +284,6 @@ internal static class DefenseTab
         return tip;
     }
 
-    /// <summary>
-    /// The combat HUD's HP bar, used for a whole run: red for damage taken, then green for what was healed, on one
-    /// scale shared by every player.
-    /// </summary>
     private sealed class HpBar
     {
         private readonly Kit _k;

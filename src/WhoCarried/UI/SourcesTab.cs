@@ -5,17 +5,11 @@ using WhoCarried.Localization;
 
 namespace WhoCarried.UI;
 
-/// <summary>
-/// Each player's damage as a deck list: a banner with their rank and total, then every source with its own picture
-/// (a card's art, a relic's or power's icon) framed in its type's colour, a bar, and the block it knocked off.
-/// </summary>
 internal static class SourcesTab
 {
     public static Control Create(Kit k, RecapView view, Live live, PadTab? pad = null)
     {
         Control tab = k.Box(RecapPanel.DesignW, RecapPanel.DesignH);
-        // The scroll area starts a little left and above the content, so the rank gem and picture frames that stick
-        // out past a column's edge aren't clipped.
         var scroll = new ScrollContainer
         {
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, Position = k.V(24, 132), Size = k.V(1556, 652),
@@ -32,8 +26,6 @@ internal static class SourcesTab
         grid.CustomMinimumSize = k.V(1522, 0);
         inset.AddChild(grid);
 
-        // Columns share the width; one or two players get half each, and a lone player's other half shows where
-        // their damage came from.
         int count = Math.Max(1, view.Sources.Count);
         float colW = count <= 2 ? (1522 - 24) / 2f : (1522 - 24 * (count - 1)) / count;
         var columns = new KeyedRows<(SourcesView Source, int Rank, int Max)>(grid, c => c.Source.PlayerLabel, c => Column(k, c, colW));
@@ -73,7 +65,6 @@ internal static class SourcesTab
         VBoxContainer column = k.Column(0);
         column.CustomMinimumSize = k.V(width, 0);
 
-        // The banner: the player's name on the ancient banner in their colour, the rank gem, the total.
         Control header = k.Box(width, 80);
         header.AddChild(k.At(k.Dyed(GameArt.Get(GameArt.Banner), width + 12, 74, color), -6, -2));
         Label name = k.Strong(RecapTexts.Name(source.PlayerLabel), 26);
@@ -96,7 +87,6 @@ internal static class SourcesTab
         Label none = k.Text(Loc.Text("WHO_CARRIED.empty.sources"), 16, RecapTheme.Muted);
         column.AddChild(none);
 
-        // HP the player's effects cut without hitting (Fur Coat): its own line, never damage.
         Label cut = k.Text("", 14, RecapTheme.Muted);
         cut.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         cut.CustomMinimumSize = k.V(width - 12, 0);
@@ -118,10 +108,6 @@ internal static class SourcesTab
         return (column, Apply);
     }
 
-    /// <summary>
-    /// A lone player's damage by kind (cards, orbs, powers, relics…): every hit counted, each kind with its share of the
-    /// total and the source that did most of it.
-    /// </summary>
     private static Control Breakdown(Kit k, RecapView view, float width, Live live)
     {
         VBoxContainer box = k.Column(12);

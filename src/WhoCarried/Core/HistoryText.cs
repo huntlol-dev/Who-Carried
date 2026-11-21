@@ -3,11 +3,8 @@ using WhoCarried.Localization;
 
 namespace WhoCarried.Core;
 
-/// <summary>The history page's dates and counts, in the game's language. Numbers use the invariant culture.</summary>
 public static class HistoryText
 {
-    // The month and weekday names are looked up by number; split so LocalizationTests' literal-key scan does not read
-    // the prefix alone as a key (it checks those families on its own).
     private const string Prefix = "WHO_CARRIED" + ".history.";
 
     private static string Number(int n) => n.ToString(CultureInfo.InvariantCulture);
@@ -34,7 +31,6 @@ public static class HistoryText
             : Loc.Text("WHO_CARRIED.history.month_year", Loc.Text(Prefix + "month." + group.Month), Number(group.Year)),
     };
 
-    /// <summary>Always 24-hour.</summary>
     public static string Time(DateTime started) => started.ToString("HH:mm", CultureInfo.InvariantCulture);
 
     public static string Runs(int n) => n == 1 ? Loc.Text("WHO_CARRIED.history.run_one") : Loc.Text("WHO_CARRIED.history.runs", Number(n));

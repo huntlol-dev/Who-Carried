@@ -6,40 +6,26 @@ using WhoCarried.Localization;
 
 namespace WhoCarried.UI;
 
-/// <summary>One filter the controller can step to: the control to mark, what pressing it does, and its focus mark.</summary>
 internal sealed record FilterEntry(Control Control, Action Press, Action<bool> Focus)
 {
-    /// <summary>Which filter it is ("who:All", "result:Victory", "mate:id", "more", "clear"), so a rebuilt row keeps the mark on it.</summary>
     public string Key { get; init; } = "";
 }
 
-/// <summary>
-/// The left of the history page's filter row: who (All, Co-op, Solo), the result (Victories, Defeats), the three
-/// teammates you've played with most and "More …" for everyone else, then "Clear filters" while a filter is on. The
-/// entries look like the recap's tabs: a word, then its count in a fixed slot, and the gold brush stroke under the ones
-/// that are on. Nothing moves when a count or a choice changes: the top three are fixed, and a teammate picked from the
-/// "More" menu is shown on the "More" entry itself.
-/// </summary>
 internal static class HistoryFilters
 {
     private static float D(float mock) => HistoryRows.D(mock);
 
     private static readonly string[] ButtonStates = { "normal", "hover", "pressed", "hover_pressed", "focus", "disabled" };
 
-    /// <summary>The entry just turned on, so the rebuilt row paints its stroke in; the rest show theirs at once.</summary>
     private static string? _justOn;
 
-    /// <summary>The open "More" menu (with the shade that closes it), and its entries for the controller.</summary>
     private static Control? _menu;
     private static IReadOnlyList<FilterEntry> _menuEntries = Array.Empty<FilterEntry>();
 
-    /// <summary>True while the "More" menu is open.</summary>
     public static bool MenuOpen => _menu != null && GodotObject.IsInstanceValid(_menu) && !_menu.IsQueuedForDeletion();
 
-    /// <summary>The open "More" menu's enabled entries, top to bottom; empty when it's shut.</summary>
     public static IReadOnlyList<FilterEntry> MenuEntries => MenuOpen ? _menuEntries : Array.Empty<FilterEntry>();
 
-    /// <summary>Shuts the "More" menu if it's open. Safe to call from the menu's own input.</summary>
     public static void CloseMenu()
     {
         Control? menu = _menu;
@@ -50,10 +36,6 @@ internal static class HistoryFilters
         menu.QueueFree();
     }
 
-    /// <summary>
-    /// The left of the filter row. onChange gets the filter after a click. Returns the row and, for the controller,
-    /// its entries left to right with what each one does.
-    /// </summary>
     public static (Control Row, IReadOnlyList<FilterEntry> Entries) Create(Kit k, HistoryView view, IReadOnlyList<Mate> mates,
         Action<HistoryFilter> onChange, Action<Control, string, string?> tip)
     {
@@ -63,13 +45,11 @@ internal static class HistoryFilters
         HBoxContainer row = k.Row(D(4));
         row.Name = "FilterEntries";
         var entries = new List<FilterEntry>();
-        // With one run or none there is nothing to filter.
         if (view.Runs.Count < 2) return (row, entries);
 
         HistoryFilter filter = view.Filter;
         int Count(HistoryFilter f) => HistoryList.Count(view.Runs, f);
 
-        // Rebuilding the row happens after the click is over, never inside the button's own signal.
         void Choose(HistoryFilter next, string? on)
         {
             if (next == filter) return;
@@ -83,7 +63,6 @@ internal static class HistoryFilters
             if (chip.Entry != null) entries.Add(chip.Entry with { Key = key });
         }
 
-        // Who: one is always on. An entry's count is what clicking it would show; for the one that's on, what shows.
         foreach ((WhoFilter who, string word) in new[]
                  {
                      (WhoFilter.All, Loc.Text("WHO_CARRIED.history.who.all")),
@@ -97,7 +76,6 @@ internal static class HistoryFilters
         }
         row.AddChild(Divider(k));
 
-        // The result: click to turn on, click again to turn off.
         foreach ((RunResult result, string word) in new[]
                  {
                      (RunResult.Victory, Loc.Text("WHO_CARRIED.history.result.victories")),
@@ -111,7 +89,6 @@ internal static class HistoryFilters
             Add(Entry(k, word, Number(count), on, on || count > 0, paint == key, () => Choose(next, on ? null : key), tip), key);
         }
 
-        // Played with: the top three never move; a teammate picked from "More" shows on the "More" entry.
         if (mates.Count > 0)
         {
             row.AddChild(Divider(k));
@@ -146,7 +123,6 @@ internal static class HistoryFilters
             }
         }
 
-        // Clear filters, only while one is on.
         if (filter.Any)
         {
             row.AddChild(k.Gap(D(10), 0));
@@ -159,13 +135,8 @@ internal static class HistoryFilters
 
     private static string Number(int n) => n.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>A built entry: the button, its word (the "More" entry lights it while the menu is open) and, when it can be pressed, its controller entry.</summary>
     private sealed record Chip(Button Button, Action<bool> Lit, FilterEntry? Entry);
 
-    /// <summary>
-    /// A flat button like a recap tab: the word in 18 px, faint when off and white when on, cut at 88 px, then the count
-    /// in 14 px in a fixed 25 px slot. A disabled entry is dimmed and takes no mouse. One that's on has the brush stroke.
-    /// </summary>
     private static Chip Entry(Kit k, string word, string count, bool on, bool enabled, bool paint, Action press,
                               Action<Control, string, string?> tip, bool countSlot = true)
     {
@@ -187,7 +158,6 @@ internal static class HistoryFilters
         float wordWidth = Math.Min(Kit.Measure(label) + 1, k.U(D(88)));
         float wordHeight = label.GetMinimumSize().Y;
         float countWidth = countSlot ? k.U(D(25)) : Kit.Measure(number) + 1;
-        // The count sits on the word's baseline.
         float drop = Ascent(label) - Ascent(number);
         Vector2 size = new(padX * 2 + wordWidth + gap + countWidth, padTop + wordHeight + padBottom);
         button.CustomMinimumSize = size;
@@ -205,7 +175,6 @@ internal static class HistoryFilters
 
         if (on)
         {
-            // The brush stroke under the entry, its width less 4 px; painted in only on the entry just pressed.
             var stroke = new Control { ClipContents = true, MouseFilter = Control.MouseFilterEnum.Ignore };
             TextureRect brush = k.Stretch(GameArt.Get(GameArt.Brush), 0, D(13), RecapTheme.Gold);
             stroke.AddChild(brush);
@@ -238,7 +207,6 @@ internal static class HistoryFilters
         button.MouseEntered += () => { hovered = true; Light(); };
         button.MouseExited += () => { hovered = false; Light(); };
         button.Pressed += () => Safe("pressing a filter", press);
-        // The word takes the mouse only for its tooltip (shown when it's cut); a click passes on to the button.
         label.MouseFilter = Control.MouseFilterEnum.Pass;
         tip(label, word, null);
         void Focus(bool on)
@@ -250,7 +218,6 @@ internal static class HistoryFilters
         return new Chip(button, Lit, new FilterEntry(button, () => Safe("pressing a filter", press), Focus));
     }
 
-    /// <summary>"Clear filters": gold, underlined, a little apart from the entries.</summary>
     private static Chip Clear(Kit k, Action press)
     {
         var button = new Button { Flat = true, FocusMode = Control.FocusModeEnum.None, MouseFilter = Control.MouseFilterEnum.Stop };
@@ -266,7 +233,6 @@ internal static class HistoryFilters
         label.Position = new Vector2(padX, padY);
         label.Size = text;
         button.AddChild(label);
-        // The underline, 3 px under the baseline.
         float baseline = padY + Ascent(label) + k.U(D(3));
         button.AddChild(new ColorRect
         {
@@ -280,7 +246,6 @@ internal static class HistoryFilters
             new FilterEntry(button, () => Safe("clearing the history filters", press), on => focus.Visible = on));
     }
 
-    /// <summary>The controller's focus mark: a 1.5 px gold rounded outline round the entry, hidden until the entry has focus.</summary>
     private static Panel FocusMark(Kit k, Vector2 size)
     {
         var mark = new Panel { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false, Size = size };
@@ -289,7 +254,6 @@ internal static class HistoryFilters
         return mark;
     }
 
-    /// <summary>A thin upright line between the groups (1 × 22 px, 14 % white, 8 px each side).</summary>
     private static Control Divider(Kit k)
     {
         Control holder = k.Box(D(17), D(22));
@@ -303,18 +267,10 @@ internal static class HistoryFilters
         return label.GetThemeFont("font")?.GetAscent(size) ?? size * 0.93f;
     }
 
-    // ------------------------------------------------------------------ the "More" menu
-
-    /// <summary>
-    /// Everyone outside the top three, most played with first: a tip-style panel 320 wide under the "More" entry
-    /// (kept inside the page's right edge), a heading, and a list that scrolls past 440 px. The chosen teammate is gold;
-    /// one who would show nothing is dimmed. A click outside shuts it; a click on a teammate picks them and shuts it.
-    /// </summary>
     private static void OpenMenu(Kit k, Control row, Chip more, IReadOnlyList<Mate> rest, HistoryFilter filter,
         Func<HistoryFilter, int> count, Action<HistoryFilter, string?> choose, Action<Control, string, string?> tip)
     {
         if (!more.Button.IsInsideTree()) return;
-        // The menu goes on top of the whole page, so it covers the list and its shade catches clicks anywhere.
         Control host = more.Button;
         while (host.GetParent() is Control parent) host = parent;
         Control stage = host;
@@ -345,7 +301,6 @@ internal static class HistoryFilters
         VBoxContainer body = k.Column(0);
         panel.AddChild(body);
 
-        // The heading: "Everyone else".
         MarginContainer head = Margins(k, 16, 12, 16, 8);
         HBoxContainer headLine = k.Row(D(12));
         headLine.AddChild(Kit.Center(k.Caps(Loc.Text("WHO_CARRIED.history.everyone_else"), D(12), RecapTheme.Faint, D(1.56f), bold: true)));
@@ -419,7 +374,6 @@ internal static class HistoryFilters
 
         shade.AddChild(panel);
         host.AddChild(shade);
-        // Sized once it's in the tree (the fonts only measure there): the whole list, scrolling past 440 px.
         void Fit()
         {
             if (!GodotObject.IsInstanceValid(panel)) return;
@@ -439,7 +393,6 @@ internal static class HistoryFilters
 
         _menu = shade;
         _menuEntries = entries;
-        // The "More" entry reads white while its menu is open.
         more.Lit(true);
         shade.TreeExiting += () => Safe("closing the history menu", () => more.Lit(false));
     }

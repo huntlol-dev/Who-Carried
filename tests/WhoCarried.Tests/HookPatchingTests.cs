@@ -3,10 +3,6 @@ using WhoCarried.Core;
 
 namespace WhoCarried.Tests;
 
-/// <summary>
-/// Which content hooks are safe to watch with a patch. The shapes are a mod's: one generic base class doing the work
-/// for several runes, each rune naming the card it looks for.
-/// </summary>
 public static class HookPatchingTests
 {
     public abstract class Model
@@ -44,7 +40,6 @@ public static class HookPatchingTests
     private static MethodInfo Hook(Type type)
     {
         MethodInfo inherited = type.GetMethod(nameof(Model.AfterPlayerTurnStartLate))!;
-        // Where it's declared, as the patchers hand it to Harmony.
         return inherited.DeclaringType!.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
             .Single(m => m.MetadataToken == inherited.MetadataToken);
     }

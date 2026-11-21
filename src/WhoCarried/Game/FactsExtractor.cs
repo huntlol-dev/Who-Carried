@@ -8,10 +8,8 @@ using WhoCarried.Core;
 
 namespace WhoCarried.Game;
 
-/// <summary>Reads hook arguments into a plain <see cref="DamageFacts"/>. Read-only.</summary>
 internal static class FactsExtractor
 {
-    /// <param name="effect">The live content that started this damage (<see cref="EffectSources"/>); null if none was seen.</param>
     public static DamageFacts Extract(PlayerChoiceContext? context, Creature? dealer, DamageResult result,
                                       Creature target, CardModel? cardSource, AbstractModel? effect = null) =>
         new(
@@ -23,16 +21,12 @@ internal static class FactsExtractor
             Pet: dealer is { IsPet: true } ? new SourceCandidate(PetSource(dealer), dealer.PetOwner?.NetId) : null,
             Card: cardSource != null ? Candidate(cardSource) : null,
             StackTop: StackTop(context),
-            // Only used when there's no card and nothing on the stack: poison ticks, and things firing on their own.
             Fallback: dealer == null ? PoisonFallback(target) : dealer.Player != null ? SelfFire.Recent(dealer.Player.NetId) : null,
-            // A dealer already says whose hit it is; what was running only fills in for hits without one.
             Effect: dealer == null && effect != null ? Safe(() => Candidate(effect)) : null,
             TargetHpInfinite: HpInfinite(target));
 
-    /// <summary>Player creature → its player; pet → its owner; anything else → null.</summary>
     public static ulong? PlayerIdOf(Creature? creature) => creature?.Player?.NetId ?? creature?.PetOwner?.NetId;
 
-    /// <summary>The game's infinite health display marks a phase whose HP does not count.</summary>
     public static bool HpInfinite(Creature creature)
     {
         try { return creature.HpDisplay.IsInfinite(); }
@@ -58,10 +52,6 @@ internal static class FactsExtractor
         };
     }
 
-    /// <summary>
-    /// A kind of content the game itself doesn't have (a mod's own): its name from a "Title" and its player from an
-    /// "Owner", if it has them; otherwise a readable form of its id.
-    /// </summary>
     private static SourceCandidate Modded(AbstractModel model, string id)
     {
         Type type = model.GetType();
@@ -76,11 +66,6 @@ internal static class FactsExtractor
         return new SourceCandidate(new SourceRef(SourceKind.Other, id, label), owner);
     }
 
-    /// <summary>
-    /// The model that started this damage: the top of the context's model stack (LastInvolvedModel on every game
-    /// version). Some effects (things that fire when you're hit) run in a hook context that names its model without
-    /// pushing it, so fall back to that.
-    /// </summary>
     public static SourceCandidate? StackTop(PlayerChoiceContext? context)
     {
         AbstractModel? top = Safe(() => context?.LastInvolvedModel)
@@ -88,18 +73,12 @@ internal static class FactsExtractor
         return top == null ? null : Candidate(top);
     }
 
-    /// <summary>Poison deals damage with no dealer and a fresh context; credit its applier.</summary>
     private static SourceCandidate? PoisonFallback(Creature target)
     {
         PoisonPower? poison = target.GetPower<PoisonPower>();
         return poison == null ? null : Candidate(poison);
     }
 
-    /// <summary>
-    /// The Poison pile a hit came from: no dealer, no card and nothing on the stack (so the fallback credited Poison),
-    /// the target has Poison, and nothing else was seen running (Burn ticking on a poisoned enemy isn't Poison). Null
-    /// for any other hit.
-    /// </summary>
     public static PoisonPower? PoisonTick(DamageFacts facts, Creature? dealer, Creature target, AbstractModel? effect)
     {
         PoisonPower? poison = target.GetPower<PoisonPower>();

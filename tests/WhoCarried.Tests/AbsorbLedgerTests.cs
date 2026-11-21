@@ -2,17 +2,12 @@ using WhoCarried.Core;
 
 namespace WhoCarried.Tests;
 
-/// <summary>
-/// What a mod's armour ate on one hit, per creature. The keys stand in for game creatures, so they're compared by
-/// reference: two creatures are never the same entry, however alike they look.
-/// </summary>
 public static class AbsorbLedgerTests
 {
     private sealed class Creature(string name)
     {
         public override string ToString() => name;
 
-        // Two creatures of the same kind must not share an entry.
         public override bool Equals(object? other) => ReferenceEquals(this, other);
 
         public override int GetHashCode() => 0;
@@ -51,7 +46,6 @@ public static class AbsorbLedgerTests
     [Test]
     public static void WholeHpOnly()
     {
-        // HP comes off in whole points, so parts of a point that never became HP aren't counted.
         var ledger = new AbsorbLedger();
         var player = new Creature("player");
         ledger.Add(player, 3.6m);
@@ -62,7 +56,6 @@ public static class AbsorbLedgerTests
     [Test]
     public static void OnlyReductionsCount()
     {
-        // A layer that adds to a hit rather than eating it mustn't cancel out one that ate.
         var ledger = new AbsorbLedger();
         var player = new Creature("player");
         ledger.Add(player, 7m);
@@ -122,7 +115,6 @@ public static class AbsorbLedgerTests
     [Test]
     public static void TheGamesOwnCapsOnAnEnemyArentArmour()
     {
-        // Slippery (1 HP per hit) and Hardened Shell (HP per turn) take HP loss away in the same hook as a mod's armour.
         Check.True(!AbsorbLedger.CountsOn(enemy: true, gameContentActed: true), "a game cap on an enemy");
         Check.True(AbsorbLedger.CountsOn(enemy: true, gameContentActed: false), "a mod's armour on an enemy");
         Check.True(AbsorbLedger.CountsOn(enemy: false, gameContentActed: true), "Buffer or Tungsten Rod on a player");

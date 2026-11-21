@@ -3,7 +3,6 @@ using WhoCarried.Core;
 
 namespace WhoCarried.Tests;
 
-/// <summary>The bitmap Windows gets on the clipboard: its header, its colour order and its row order.</summary>
 public static class DibTests
 {
     private static int Int(byte[] bytes, int at) => BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(at));
@@ -35,7 +34,6 @@ public static class DibTests
     [Test]
     public static void RowsAreStoredBottomUp()
     {
-        // 3×2: the top row red, the bottom row blue.
         byte[] rgba = new byte[3 * 2 * 4];
         for (int x = 0; x < 3; x++)
         {

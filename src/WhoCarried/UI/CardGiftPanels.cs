@@ -3,10 +3,6 @@ using WhoCarried.Core;
 
 namespace WhoCarried.UI;
 
-/// <summary>
-/// The cards each player made for their teammates, with a bar against the card they gave most. Shared by the recap and
-/// the exported image.
-/// </summary>
 internal static class CardGiftPanels
 {
     public static Control Create(Kit k, RecapView view, float width, Live? live, bool compact = false)
@@ -43,7 +39,6 @@ internal static class CardGiftPanels
         who.AddChild(name);
         body.AddChild(who);
 
-        // A card's name, a bar in the player's colour against the card they gave most, and how many they gave.
         var rows = new KeyedRows<(GivenCard Card, int Most)>(body, c => c.Card.Key, c =>
         {
             HBoxContainer line = k.Row(gap);

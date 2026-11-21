@@ -3,10 +3,6 @@ using System.Text.Json;
 
 namespace WhoCarried.Core;
 
-/// <summary>
-/// What a run history list needs from a run, saved as summary.json in its folder: the outcome, the run's facts, and
-/// each player's damage, defense totals and deck. Written by the tracker; a reader never needs the game to show it.
-/// </summary>
 public sealed class RunSummary
 {
     public const int CurrentFormat = 1;
@@ -19,7 +15,6 @@ public sealed class RunSummary
     public int Ascension { get; set; }
     public long Seconds { get; set; }
 
-    /// <summary>Keyed by player id, written in invariant digits.</summary>
     public Dictionary<string, PlayerSummary> Players { get; set; } = new();
 
     public sealed class PlayerSummary
@@ -33,7 +28,6 @@ public sealed class RunSummary
         public List<CardSummary> Deck { get; set; } = new();
     }
 
-    /// <summary>One card id at one upgrade level, and how many copies.</summary>
     public sealed class CardSummary
     {
         public string Id { get; set; } = "";
@@ -93,7 +87,6 @@ public sealed class RunSummary
         return result;
     }
 
-    /// <summary>Each player's deck with every card repeated Count times, in saved order.</summary>
     public IReadOnlyDictionary<ulong, IReadOnlyList<DeckCard>> Decks()
     {
         var result = new Dictionary<ulong, IReadOnlyList<DeckCard>>();
@@ -120,7 +113,6 @@ public sealed class RunSummary
         File.Move(tmp, path, overwrite: true);
     }
 
-    /// <summary>The saved summary, or null if missing or unreadable.</summary>
     public static RunSummary? Load(string path)
     {
         try

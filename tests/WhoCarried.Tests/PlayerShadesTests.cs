@@ -3,10 +3,6 @@ using static WhoCarried.Core.ColourMath;
 
 namespace WhoCarried.Tests;
 
-/// <summary>
-/// Players who share a colour get shades of it. The palette stands in for the game's colours and a few awkward
-/// modded ones; the limits are what the design promises, and tuning the constants must stay inside them.
-/// </summary>
 public static class PlayerShadesTests
 {
     private const string Red = "d85a30", Pink = "e46fd6", LightBlue = "5ec2e0", DeepBlue = "3040ff", Orange = "ffa518",
@@ -19,7 +15,6 @@ public static class PlayerShadesTests
 
     private static Rgb Shown(PlayerInfo p) => Readable(Parse(p.ColorHex)!.Value);
 
-    /// <summary>The smallest ΔE from a shaded player to anyone else in the run, as the recap draws them.</summary>
     private static double ClosestToAShade(IReadOnlyList<PlayerInfo> before, IReadOnlyList<PlayerInfo> after)
     {
         double closest = double.MaxValue;
@@ -87,7 +82,6 @@ public static class PlayerShadesTests
         }
     }
 
-    /// <summary>Where this colour becomes readable, found the long way for the test.</summary>
     private static double Floor(string hex)
     {
         (double h, double s, _) = ToHsl(Readable(Parse(hex)!.Value));

@@ -4,9 +4,6 @@ using WhoCarried.Game;
 
 namespace WhoCarried.UI;
 
-/// <summary>
-/// The key that opens the recap. Core stores only its enum name so the setting remains engine-independent.
-/// </summary>
 internal static class HotkeyBinding
 {
     private static Key _bound = Key.F8;
@@ -18,7 +15,6 @@ internal static class HotkeyBinding
 
     public static string? Name => _bound == Key.None ? null : _bound.ToString();
 
-    /// <summary>Returns whether the hotkey is held, except for the press that just captured it.</summary>
     public static bool IsDown()
     {
         if (_bound == Key.None) return false;
@@ -30,7 +26,6 @@ internal static class HotkeyBinding
         return Input.IsKeyPressed(_bound);
     }
 
-    /// <summary>Reads the current setting, falling back to F8 for an invalid value.</summary>
     public static void Load(string dataDir)
     {
         _dataDir = dataDir;
@@ -50,7 +45,6 @@ internal static class HotkeyBinding
         }
     }
 
-    /// <summary>Binds a key (or none), saves it, and absorbs the press until its release.</summary>
     public static void Set(Key key)
     {
         _bound = key;
@@ -58,7 +52,6 @@ internal static class HotkeyBinding
         try
         {
             if (!_loaded) return;
-            // Keep whatever else is in the file (settings made by hand).
             Settings saved = Settings.Load(_dataDir).Settings;
             string? error = Settings.Save(saved.WithHotkey(key == Key.None ? "" : key.ToString()), _dataDir);
             Tracker.Note(error == null ? $"hotkey set to {Name ?? "none"}" : $"hotkey set to {Name ?? "none"} but not saved: {error}");

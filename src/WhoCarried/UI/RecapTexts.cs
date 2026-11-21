@@ -5,20 +5,16 @@ using WhoCarried.Localization;
 
 namespace WhoCarried.UI;
 
-/// <summary>Wording and small lookups shared by the tabs and the saved image.</summary>
 internal static class RecapTexts
 {
-    /// <summary>The mod's name as players see it: in the title bar and on the saved image.</summary>
     public static string ModName => Loc.Text("WHO_CARRIED.name");
 
-    /// <summary>"Moth · The Tailor" → "Moth".</summary>
     public static string Name(string label) => label == RecapBuilder.UnattributedLabel
         ? Loc.Text("WHO_CARRIED.sources.unattributed") : Split(label).Name;
 
     public static string SourceLabel(BarRow row) => IsOther(row)
         ? Loc.Text("WHO_CARRIED.sources.other_count", row.Label[(row.Label.IndexOf('(') + 1)..^1]) : row.Label;
 
-    /// <summary>"Moth · The Tailor" → ("Moth", "The Tailor").</summary>
     public static (string Name, string Character) Split(string label)
     {
         int dot = label.IndexOf(" · ", StringComparison.Ordinal);
@@ -27,17 +23,14 @@ internal static class RecapTexts
 
     public static bool IsOther(BarRow r) => r.Label.StartsWith(RecapBuilder.OtherPrefix + " (", StringComparison.Ordinal);
 
-    /// <summary>Source rows keep their identity across refreshes; "Other (n)" keeps one key as n changes.</summary>
     public static string SourceKey(BarRow r) => IsOther(r) ? "other" : $"{r.SubLabel}:{r.Label}";
 
     public static string? PortraitKey(string? characterId) => string.IsNullOrEmpty(characterId) ? null : GameReader.PortraitPrefix + characterId;
 
-    /// <summary>The character's round top-bar icon, from any run (not only the one being played).</summary>
     public static string? RoundIconKey(string? characterId) => string.IsNullOrEmpty(characterId) ? null : GameReader.RoundIconPrefix + characterId;
 
     public static string? EnergyKey(string? characterId) => string.IsNullOrEmpty(characterId) ? null : GameReader.EnergyPrefix + characterId;
 
-    /// <summary>The word after "Who Carried? ·": Victory, Defeat, or the act while the run is still going.</summary>
     public static (string Text, Color Color) Result(RecapView view) => view.Victory switch
     {
         true => (Loc.Text("WHO_CARRIED.result.victory"), RecapTheme.Gold),
@@ -45,7 +38,6 @@ internal static class RecapTexts
         null => (Loc.Text("WHO_CARRIED.timeline.act", view.Facts is { Act: > 0 } facts ? facts.Act : view.FightPoints.LastOrDefault()?.Act ?? 1), RecapTheme.Muted),
     };
 
-    /// <summary>Play time as the game's timer shows it: 1:21:39, or 42:05 under an hour.</summary>
     public static string Duration(long seconds)
     {
         if (seconds <= 0) return "";
@@ -53,23 +45,16 @@ internal static class RecapTexts
         return time.TotalHours >= 1 ? $"{(int)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}" : $"{time.Minutes}:{time.Seconds:00}";
     }
 
-    /// <summary>The floor reached: from the run facts, or read off the header ("Victory on floor 51").</summary>
     public static int Floor(RecapView view)
     {
         if (view.Facts is RunFacts f && f.Floor > 0) return f.Floor;
         if (view.FightPoints.LastOrDefault() is FightPoint point) return point.Floor;
-        // Legacy callers may only supply a header. Digits need not be at the end in translated text.
         string digits = new(view.Header.Reverse().SkipWhile(c => !char.IsDigit(c)).TakeWhile(char.IsDigit).Reverse().ToArray());
         return int.TryParse(digits, out int floor) ? floor : 0;
     }
 
     public static int TeamDamage(RecapView view) => view.Overview.Where(r => r.Share != null).Sum(r => r.Value);
 
-    /// <summary>
-    /// The picture for each of the recap's own awards, from the game's icons. Each award has its own, and none is a
-    /// heading's or a Support card's, so a picture never stands for two things on the same page. Enabler, Protector and
-    /// Clutch share theirs with the debuffs and the HP they're for.
-    /// </summary>
     public static Texture2D? AwardArt(Kit k, Award award) => AwardArt(k, award.Title);
 
     public static Texture2D? AwardArt(Kit k, string title) => title switch
@@ -95,10 +80,6 @@ internal static class RecapTexts
         _ => GameArt.Get(GameArt.Trophy),
     };
 
-    /// <summary>
-    /// A lone player's run in four lines: how it ended, the hardest fight, the closest call and the card of the run,
-    /// each with a small picture. Lines without data are left out.
-    /// </summary>
     public static List<(Control Art, string Text)> Story(Kit k, RecapView view)
     {
         var lines = new List<(Control, string)>();

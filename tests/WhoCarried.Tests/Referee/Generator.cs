@@ -1,15 +1,11 @@
 namespace WhoCarried.Tests.Referee;
 
-/// <summary>Seeded random fights and a shrinker. Only <c>new Random(seed)</c> is random, so a seed means the same fight everywhere.</summary>
 public static class Generator
 {
-    /// <summary>The whole space: mixed enemies, block kept between rounds, block gained mid-turn, what-if deaths.</summary>
     public static Scenario Open(int seed) => Build(seed);
 
-    /// <summary>Where the mod must be right: since the per-turn rule, the whole space (<see cref="Open"/>).</summary>
     public static Scenario MustHold(int seed) => Open(seed);
 
-    /// <summary>The conditions <see cref="MustHold"/> guarantees, as a test on any scenario: none any more.</summary>
     public static bool IsMustHold(Scenario scenario) => true;
 
     private static Scenario Build(int seed)
@@ -22,7 +18,6 @@ public static class Generator
         bool keepsBlock = rng.Next(4) == 0;
         bool mixed = rng.Next(3) == 0;
 
-        // Enemies: either alike in kind or (sometimes) mixed.
         bool allWeak = rng.Next(2) == 0;
         bool allRemoved = rng.Next(2) == 0;
         var enemies = new SimEnemy[enemyCount];
@@ -68,7 +63,6 @@ public static class Generator
 
     private static int OneAttackTotal(Random rng) => rng.Next(1, 31) * rng.Next(1, 8);
 
-    /// <summary>The smallest scenario still failing <paramref name="fails"/>: greedy, one change at a time.</summary>
     public static Scenario Shrink(Scenario scenario, Func<Scenario, bool> fails)
     {
         bool progress = true;
@@ -88,12 +82,10 @@ public static class Generator
 
     private static IEnumerable<Scenario> Candidates(Scenario s)
     {
-        // Drop a round.
         if (s.Rounds.Count > 1)
             for (int r = 0; r < s.Rounds.Count; r++)
                 yield return s with { Rounds = Minus(s.Rounds, r) };
 
-        // Drop an attack.
         for (int r = 0; r < s.Rounds.Count; r++)
             if (s.Rounds[r].Attacks.Count > 1)
                 for (int a = 0; a < s.Rounds[r].Attacks.Count; a++)
@@ -103,7 +95,6 @@ public static class Generator
                     yield return s with { Rounds = Replace(s.Rounds, r, KeepAttacks(s.Rounds[r], kept)) };
                 }
 
-        // Drop a mid-turn gain.
         for (int r = 0; r < s.Rounds.Count; r++)
             if (s.Rounds[r].MidTurn is { Count: > 0 } mid)
                 for (int g = 0; g < mid.Count; g++)
@@ -112,7 +103,6 @@ public static class Generator
                     yield return s with { Rounds = Replace(s.Rounds, r, s.Rounds[r] with { MidTurn = rest.Count > 0 ? rest : null }) };
                 }
 
-        // Drop a player, and the attacks on them.
         if (s.Players.Count > 1)
             for (int p = 0; p < s.Players.Count; p++)
             {
@@ -120,7 +110,6 @@ public static class Generator
                 if (dropped != null) yield return dropped;
             }
 
-        // Drop an enemy, and its attacks.
         if (s.Enemies.Count > 1)
             for (int e = 0; e < s.Enemies.Count; e++)
             {
@@ -128,11 +117,9 @@ public static class Generator
                 if (dropped != null) yield return dropped;
             }
 
-        // Hits: to 1, then one fewer.
         foreach (Scenario c in EachAttack(s, a => a.Hits > 1 ? new[] { a with { Hits = 1 } } : Array.Empty<SimAttack>())) yield return c;
         foreach (Scenario c in EachAttack(s, a => a.Hits > 2 ? new[] { a with { Hits = a.Hits - 1 } } : Array.Empty<SimAttack>())) yield return c;
 
-        // Turn things off.
         for (int e = 0; e < s.Enemies.Count; e++)
         {
             SimEnemy enemy = s.Enemies[e];
@@ -148,7 +135,6 @@ public static class Generator
             if (player.KeepsBlock) yield return s with { Players = Replace(s.Players, p, player with { KeepsBlock = false }) };
         }
 
-        // Block gains to 0.
         for (int r = 0; r < s.Rounds.Count; r++)
             for (int p = 0; p < s.Rounds[r].BlockGained.Count; p++)
                 if (s.Rounds[r].BlockGained[p] != 0)
@@ -158,7 +144,6 @@ public static class Generator
                     yield return s with { Rounds = Replace(s.Rounds, r, s.Rounds[r] with { BlockGained = gained }) };
                 }
 
-        // Numbers: halve, then take one off.
         foreach (Func<int, int> step in new Func<int, int>[] { n => n / 2, n => n - 1 })
         {
             foreach (Scenario c in EachAttack(s, a => a.Base > 1 && step(a.Base) >= 1 ? new[] { a with { Base = step(a.Base) } } : Array.Empty<SimAttack>())) yield return c;
@@ -181,7 +166,6 @@ public static class Generator
         }
     }
 
-    /// <summary>The round with only the attacks at <paramref name="kept"/> (old indexes, in order); a mid-turn gain after a dropped attack goes too.</summary>
     private static SimRound KeepAttacks(SimRound round, IReadOnlyList<int> kept)
     {
         var attacks = kept.Select(i => round.Attacks[i]).ToList();

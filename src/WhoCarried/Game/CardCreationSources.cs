@@ -6,7 +6,6 @@ using WhoCarried.Core;
 
 namespace WhoCarried.Game;
 
-/// <summary>Observes only card-generation reactions, independently of damage and other support effects.</summary>
 internal static class CardCreationSources
 {
     private const BindingFlags Instance = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
@@ -22,7 +21,6 @@ internal static class CardCreationSources
         Install(Models.Types(), Tracker.Note);
     }
 
-    // Also used by the standalone integration checks against the real game assemblies.
     internal static int Install(IEnumerable<Type> types, Action<string> log)
     {
         var methods = new HashSet<MethodInfo>();
@@ -45,10 +43,8 @@ internal static class CardCreationSources
                 if (hook == null || hook.IsAbstract || !hook.IsVirtual || hook.ContainsGenericParameters ||
                     hook.ReturnType != typeof(Task) || hook.DeclaringType == typeof(AbstractModel) ||
                     hook.GetBaseDefinition() != baseHook) continue;
-                // Harmony must receive the declaring class's MethodInfo, not an inherited reflection wrapper.
                 MethodInfo declared = hook.DeclaringType!.GetMethods(Instance | BindingFlags.DeclaredOnly)
                     .Single(m => m.MetadataToken == hook.MetadataToken);
-                // A generic class's hook can't be patched without breaking it (see HookPatching).
                 (HookPatching.CanWatch(declared) ? methods : generic).Add(declared);
             }
             catch (Exception e)
@@ -84,7 +80,6 @@ internal static class CardCreationSources
         {
             return effect switch
             {
-                // A recipient is not proof of who supplied a buff.
                 PowerModel power => FactsExtractor.PlayerIdOf(power.Applier),
                 CardModel card => GameCompat.CardOwner(card)?.NetId,
                 RelicModel relic => relic.Owner?.NetId,

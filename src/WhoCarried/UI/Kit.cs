@@ -4,14 +4,8 @@ using WhoCarried.Core;
 
 namespace WhoCarried.UI;
 
-/// <summary>How a label is inked: plain, a thin dark outline, or the heavy outline and drop the game uses on numbers.</summary>
 internal enum Ink { None, Soft, Strong }
 
-/// <summary>
-/// Builds the recap's controls at one scale. Layout is written in "design pixels" (the 1600×900 mockups); the kit
-/// multiplies them by <see cref="S"/>, so a bigger screen gets bigger, still-sharp text rather than a stretched image.
-/// Every size a kit method takes is in design pixels.
-/// </summary>
 internal sealed class Kit
 {
     private readonly Func<string?, Texture2D?> _icons;
@@ -30,7 +24,6 @@ internal sealed class Kit
 
     public Vector2 V(float x, float y) => new(x * S, y * S);
 
-    /// <summary>A font size or line width: scaled and rounded, at least 1.</summary>
     public int F(float px) => Math.Max(1, (int)MathF.Round(px * S));
 
     public Texture2D? Icon(string? key)
@@ -39,14 +32,10 @@ internal sealed class Kit
         catch (Exception) { return null; }
     }
 
-    /// <summary>The picture, or null if the game has disposed it (it frees a fight's pictures when the fight ends).</summary>
     public static Texture2D? Alive(Texture2D? texture) => texture != null && GodotObject.IsInstanceValid(texture) ? texture : null;
 
     public static string Num(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
 
-    // ------------------------------------------------------------------ text
-
-    /// <param name="tracking">Extra space between letters, for small capitals.</param>
     public Label Text(string text, float size, Color color, bool bold = false, Ink ink = Ink.None, float tracking = 0)
     {
         var label = new Label { Text = text, MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -57,10 +46,8 @@ internal sealed class Kit
         return label;
     }
 
-    /// <summary>Bold text with the heavy outline: names, numbers, headings.</summary>
     public Label Strong(string text, float size, Color? color = null) => Text(text, size, color ?? RecapTheme.Text, true, Ink.Strong);
 
-    /// <summary>Small capitals with letter spacing ("DAMAGE DEALT", "ACT 2").</summary>
     public Label Caps(string text, float size, Color color, float tracking, bool bold = false) =>
         Text(text.ToUpperInvariant(), size, color, bold, Ink.None, tracking);
 
@@ -77,7 +64,6 @@ internal sealed class Kit
         label.AddThemeConstantOverride("shadow_outline_size", size);
     }
 
-    /// <summary>Shrinks the label's font until its text fits (long player names), then trims with an ellipsis.</summary>
     public Label Fit(Label label, float maxWidth, float minSize) => FitScaled(label, U(maxWidth), F(minSize));
 
     public static Label FitScaled(Label label, float maxWidth, int minSize)
@@ -89,12 +75,10 @@ internal sealed class Kit
             label.AddThemeFontSizeOverride("font_size", size);
         }
         label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        // Trimming lets a label shrink to nothing; keep the room the text needs (up to the limit).
         label.CustomMinimumSize = new Vector2(Math.Min(maxWidth, Measure(label) + 2), label.CustomMinimumSize.Y);
         return label;
     }
 
-    /// <summary>Width of a label's text in its own font (a label only knows its size once it's on screen).</summary>
     public static float Measure(Label label)
     {
         Font? font = label.GetThemeFont("font");
@@ -103,10 +87,6 @@ internal sealed class Kit
         return (font == null ? label.Text.Length * size * 0.5f : font.GetStringSize(label.Text, HorizontalAlignment.Left, -1, size).X) + outline;
     }
 
-    /// <summary>
-    /// A label cropped to its digits' height: the font's line box is much taller than the numerals, which would leave
-    /// big gaps round huge numbers.
-    /// </summary>
     public static Control Tight(Label label)
     {
         var holder = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -127,8 +107,6 @@ internal sealed class Kit
         holder.CustomMinimumSize = new Vector2(width, capHeight + size * 0.14f);
         label.Position = new Vector2(0, capHeight - ascent);
     }
-
-    // ------------------------------------------------------------------ layout
 
     public HBoxContainer Row(float gap)
     {
@@ -156,7 +134,6 @@ internal sealed class Kit
         return control;
     }
 
-    /// <summary>Places a control at design coordinates inside an absolutely laid-out parent.</summary>
     public T At<T>(T control, float x, float y, float width = -1, float height = -1) where T : Control
     {
         control.Position = V(x, y);
@@ -169,16 +146,11 @@ internal sealed class Kit
         return control;
     }
 
-    /// <summary>An empty control of a fixed design size, for absolute layouts.</summary>
     public Control Box(float width, float height) =>
         new() { Size = V(width, height), CustomMinimumSize = V(width, height), MouseFilter = Control.MouseFilterEnum.Ignore };
 
-    // ------------------------------------------------------------------ pictures
-
-    /// <summary>A texture fitted inside a box, keeping its shape; an empty box when there's no texture.</summary>
     public TextureRect Pic(Texture2D? texture, float width, float height, Color? tint = null)
     {
-        // Ignore the texture's own size before sizing: otherwise the rect can't be made smaller than the texture.
         var rect = new TextureRect
         {
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
@@ -192,7 +164,6 @@ internal sealed class Kit
         return rect;
     }
 
-    /// <summary>A texture stretched to exactly fill a box (card frames, banners, the top bar).</summary>
     public TextureRect Stretch(Texture2D? texture, float width, float height, Color? tint = null)
     {
         TextureRect rect = Pic(texture, width, height, tint);
@@ -202,11 +173,6 @@ internal sealed class Kit
 
     private static Shader? _tintShader;
 
-    /// <summary>
-    /// A texture stretched to a box and dyed with a colour the way the mockups did it (a multiply layer masked by
-    /// the texture): solid parts multiply, and half-see-through dark parts (a card's text box) pick up a dark wash
-    /// of the colour instead of staying black.
-    /// </summary>
     public TextureRect Dyed(Texture2D? texture, float width, float height, Color color)
     {
         _tintShader ??= new Shader
@@ -230,18 +196,11 @@ internal sealed class Kit
         return rect;
     }
 
-    /// <summary>
-    /// A texture cropped to cover a box, like CSS object-fit: cover; <paramref name="focusY"/> picks the band kept.
-    /// <paramref name="zoom"/> below 1 shows more of the picture (0: all of it, like contain); the strips that leaves
-    /// either side are filled by stretching the picture's outer parts (<see cref="PictureFit.Spread"/>).
-    /// </summary>
     public Control Cover(Texture2D? texture, float width, float height, float focusY = 0.5f, float zoom = 1)
     {
         Control box = Box(width, height);
         texture = Alive(texture);
         if (texture == null) return box;
-        // Held by a hidden picture node and read back at each draw: the game may dispose our handle to the texture
-        // after a fight, but the node keeps the picture itself alive and hands out a fresh handle.
         var keep = new TextureRect { Texture = texture, Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
         box.AddChild(keep);
         box.Draw += () =>
@@ -260,11 +219,6 @@ internal sealed class Kit
 
     private static Shader? _cutShader;
 
-    /// <summary>
-    /// Cuts the corners off whatever a control draws itself (not its children) at 45°, like the game's card parts;
-    /// returns the control. <paramref name="top"/> and <paramref name="bottom"/> are how far each cut reaches along
-    /// an edge, in design pixels; 0 keeps those corners square.
-    /// </summary>
     public T Cut<T>(T control, float top, float bottom) where T : Control
     {
         _cutShader ??= new Shader
@@ -292,11 +246,6 @@ internal sealed class Kit
         return control;
     }
 
-    /// <summary>
-    /// Glowing lines along a path, the cards' neon outlines: a thin line of <paramref name="line"/> over two wider,
-    /// fainter ones. Points are design pixels in the returned control's space, which is the size of the box they span.
-    /// <paramref name="fill"/> fills the shape first (closed paths only).
-    /// </summary>
     public Control Neon(IReadOnlyList<Vector2> points, bool closed, Color line, float width, Color? fill = null, bool glow = true)
     {
         Control holder = Box(0, 0);
@@ -312,14 +261,12 @@ internal sealed class Kit
         return holder;
     }
 
-    /// <summary>One antialiased line along points already in screen units.</summary>
     public static Line2D Stroke(Vector2[] points, bool closed, Color color, float width) => new()
     {
         Points = points, Closed = closed, DefaultColor = color, Width = width, Antialiased = true,
         JointMode = Line2D.LineJointMode.Round, BeginCapMode = Line2D.LineCapMode.Round, EndCapMode = Line2D.LineCapMode.Round,
     };
 
-    /// <summary>A box's outline with its corners cut at 45° by <paramref name="cut"/> (0 for a square corner), clockwise from the top left.</summary>
     public static Vector2[] CutBox(float x, float y, float w, float h, float top, float bottom)
     {
         var p = new List<Vector2>();
@@ -335,7 +282,6 @@ internal sealed class Kit
         return p.ToArray();
     }
 
-    /// <summary>A rounded box's outline, clockwise from the top left, each corner an arc of a few points.</summary>
     public static Vector2[] RoundBox(float x, float y, float w, float h, float radius, int steps = 6)
     {
         var p = new List<Vector2>();
@@ -356,10 +302,6 @@ internal sealed class Kit
 
     private static Shader? _lumaShader;
 
-    /// <summary>
-    /// A texture stretched to a box and recoloured: its brightness times <paramref name="color"/> times
-    /// <paramref name="gain"/>. For the game's coloured card parts (the cyan card ribbon), which a multiply would turn black.
-    /// </summary>
     public TextureRect Tinted(Texture2D? texture, float width, float height, Color color, float gain = 1)
     {
         _lumaShader ??= new Shader
@@ -383,7 +325,6 @@ internal sealed class Kit
         return rect;
     }
 
-    /// <summary>A soft radial glow of a colour: behind award icons, the table's spotlight.</summary>
     public TextureRect Glow(Color inner, Color outer, float width, float height, Vector2? center = null)
     {
         var gradient = new Gradient();
@@ -405,7 +346,6 @@ internal sealed class Kit
         };
     }
 
-    /// <summary>A game badge as its end screen draws it: the picture in its gold, silver or bronze holder.</summary>
     public Control Medal(BadgeInfo badge, float size)
     {
         Control holder = Box(size, size);
@@ -420,10 +360,6 @@ internal sealed class Kit
         return holder;
     }
 
-    /// <summary>
-    /// A damage source's picture in a small rounded frame of its type's colour: a card's portrait fills it, an icon
-    /// sits in the middle. Without a picture, the stats screen's cards icon, dimmed.
-    /// </summary>
     public Control Thumb(string? artKey, string kind, float width, float height, float ring = 2.5f)
     {
         Texture2D? art = Icon(artKey);
@@ -431,7 +367,6 @@ internal sealed class Kit
         return ThumbOf(art, portrait, RecapTheme.SourceColor(kind), width, height, ring);
     }
 
-    /// <summary>A picture in a small rounded frame: <paramref name="cover"/> fills it (card art), otherwise it sits inside.</summary>
     public Control ThumbOf(Texture2D? art, bool cover, Color ring, float width, float height, float ringWidth = 2.5f)
     {
         var frame = new Panel { CustomMinimumSize = V(width, height), Size = V(width, height), MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -457,9 +392,6 @@ internal sealed class Kit
         return swatch;
     }
 
-    // ------------------------------------------------------------------ panels
-
-    /// <summary>The game's hover-tip look: a dark blue panel with a slate border.</summary>
     public StyleBoxFlat TipBox(float padX = 16, float padY = 12, Color? edge = null, float alpha = 0.92f)
     {
         StyleBoxFlat box = RecapTheme.Box(new Color(RecapTheme.Tip, alpha), U(10), edge ?? RecapTheme.TipEdge, U(2), U(padX), U(padY));
@@ -476,7 +408,6 @@ internal sealed class Kit
         return tip;
     }
 
-    /// <summary>A section heading: an icon, the title, and an optional muted note after it.</summary>
     public HBoxContainer Heading(string title, Texture2D? icon, string? note = null, float size = 22)
     {
         HBoxContainer row = Row(10);
@@ -486,7 +417,6 @@ internal sealed class Kit
         return row;
     }
 
-    /// <summary>A player's name in their colour with their character icon in front.</summary>
     public HBoxContainer Who(string name, string? iconKey, Color color, float size = 17)
     {
         HBoxContainer row = Row(8);

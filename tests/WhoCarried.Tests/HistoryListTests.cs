@@ -17,7 +17,6 @@ public static class HistoryListTests
     private static RunPlayer Ash => P("300", "Ash");
     private static RunPlayer Pim => P("400", "Pim");
 
-    // Newest first. Solo: r03 r05. Unreadable: r08.
     private static IReadOnlyList<RunEntry> Runs() => new[]
     {
         Run("r01", 1, RunResult.Victory, Me, Jo, Sam),
@@ -193,7 +192,6 @@ public static class HistoryListTests
     [Test]
     public static void TopDealerIsMatchedByPositionNotValue()
     {
-        // Two players equal by value; the later one is not the top (MaxBy keeps the first of a tie).
         var run = Run("x", 1, RunResult.Victory, P("1", "Me", 100), P("2", "A", 200), P("9", "Twin", 900), P("4", "C", 250), P("9", "Twin", 900));
         var slots = HistoryList.Slots(run);
         Check.Equal(2, slots.Shown.Count, "shown");
@@ -255,10 +253,10 @@ public static class HistoryListTests
             new(name, name, day.AddDays(days), day.AddDays(days), RunResult.Defeat, players, 10, null, 100, true, true, "", "", "", 0);
         var runs = new[]
         {
-            Team("big", 0, P("1", "A", 600), P("2", "B", 400)),       // 1000, top 60%
-            Team("carried", 1, P("1", "A", 90), P("2", "B", 10)),     // 100, top 90%
-            Team("solo", 2, P("1", "A", 5000)),                         // 5000, no top
-            Team("none", 3),                                            // 0, no top
+            Team("big", 0, P("1", "A", 600), P("2", "B", 400)),
+            Team("carried", 1, P("1", "A", 90), P("2", "B", 10)),
+            Team("solo", 2, P("1", "A", 5000)),
+            Team("none", 3),
         };
         Check.Equal("solo,big,carried,none", Names(HistoryList.Sort(runs, HistorySort.TeamDamage, true)), "team high first");
         Check.Equal("none,carried,big,solo", Names(HistoryList.Sort(runs, HistorySort.TeamDamage, false)), "team low first");

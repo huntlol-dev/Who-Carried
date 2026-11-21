@@ -2,7 +2,6 @@ using WhoCarried.Core;
 
 namespace WhoCarried.Tests;
 
-/// <summary>The recap's own button stone: a chamfered, nine-sliceable tile drawn in whole pixels.</summary>
 public static class HewnStoneArtTests
 {
     private static HewnStoneArt.Rgba At(HewnStoneArt.Result tile, int x, int y)

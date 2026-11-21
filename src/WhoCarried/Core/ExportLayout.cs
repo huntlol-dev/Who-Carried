@@ -1,6 +1,5 @@
 namespace WhoCarried.Core;
 
-/// <summary>Viewport-sized slices covering the entire exported page, without a height cap or overlap.</summary>
 public static class ExportLayout
 {
     public const int TileHeight = 4096;

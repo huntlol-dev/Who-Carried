@@ -2,10 +2,6 @@ using WhoCarried.Core;
 
 namespace WhoCarried.Tests;
 
-/// <summary>
-/// The scope rules the game patches rely on, with the patches' work done by hand: <see cref="Hook"/> is what the
-/// prefix and finalizer do around a model's hook, <see cref="Damage"/> what they do around the damage command.
-/// </summary>
 public static class EffectScopesTests
 {
     private sealed class Effect(string name)
@@ -13,7 +9,6 @@ public static class EffectScopesTests
         public override string ToString() => name;
     }
 
-    /// <summary>Enter as the hook is called; leave as it returns its Task (or throws), like a Harmony finalizer.</summary>
     private static Task Hook(EffectScopes s, object effect, Func<Task> body)
     {
         EffectScopes.Frame frame = s.EnterEffect(effect);
@@ -22,7 +17,6 @@ public static class EffectScopesTests
         finally { s.LeaveEffect(frame, task); }
     }
 
-    /// <summary>A damage command: notes what its hit is credited to at the end, where AfterDamageGiven fires.</summary>
     private static Task Damage(EffectScopes s, List<object?> hits, Task? pause = null, Func<Task>? listener = null)
     {
         EffectScopes.Frame frame = s.EnterDamage();
@@ -239,14 +233,12 @@ public static class EffectScopesTests
     [Test]
     public static void LeavingWithoutEnteringDoesNothing()
     {
-        // Another mod's prefix can skip the original before ours runs; the finalizer still does.
         var s = new EffectScopes();
         s.LeaveEffect(null, null);
         s.LeaveDamage(null, null);
         Same(null, s.Effect, "still nothing");
     }
 
-    /// <summary>A direct kill: notes what it counts for as it starts, the way the kill command's prefix does.</summary>
     private static Task Kill(EffectScopes s, List<object?> kills, Task? pause = null, Func<Task>? inside = null)
     {
         EffectScopes.Frame frame = s.EnterKill(out object? effect);
@@ -298,7 +290,6 @@ public static class EffectScopesTests
     [Test]
     public static void KillsOneAfterAnotherEachCount() => Run(async () =>
     {
-        // Doom kills its creatures one at a time, each waited for.
         var s = new EffectScopes();
         var doom = new Effect("doom");
         var kills = new List<object?>();

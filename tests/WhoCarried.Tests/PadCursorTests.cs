@@ -2,7 +2,6 @@ using WhoCarried.Core;
 
 namespace WhoCarried.Tests;
 
-/// <summary>What the controller selects in a tab: docs/design/specs/2026-09-13-controller-support-design.md.</summary>
 public static class PadCursorTests
 {
     private static PadRowShape[] Rows(params (int Count, int Start)[] rows) => rows.Select(r => new PadRowShape(r.Count, r.Start)).ToArray();

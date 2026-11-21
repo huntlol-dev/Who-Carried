@@ -13,7 +13,6 @@ public static class LocalizationTests
         var english = Loc.Read("eng");
         var chinese = Loc.Read("zhs");
         Check.True(english.Count > 100, "embedded English catalog");
-        // Simplified Chinese is kept complete: new English text comes with its Chinese in the same change.
         Check.Equal("", string.Join(", ", english.Keys.Except(chinese.Keys).Order()), "in eng.json but not zhs.json");
         Check.Equal("", string.Join(", ", chinese.Keys.Except(english.Keys).Order()), "in zhs.json but not eng.json");
         foreach (var (key, text) in english)
@@ -29,7 +28,6 @@ public static class LocalizationTests
         }
     }
 
-    /// <summary>A key the code asks for but the catalog lacks shows players "[WHO_CARRIED.…]"; one nothing asks for is dead weight.</summary>
     [Test]
     public static void EveryKeyTheCodeUsesExistsAndNoneAreLeftOver()
     {
@@ -40,7 +38,6 @@ public static class LocalizationTests
             .ToHashSet();
         HashSet<string> english = Loc.Read("eng").Keys.ToHashSet();
         Check.Equal("", string.Join(", ", used.Except(english).Order()), "used but missing from eng.json");
-        // HistoryText builds the month and weekday keys from their numbers: they're checked below instead.
         Check.Equal("", string.Join(", ", english.Except(used).Where(k => !DateNameFamilies.Any(k.StartsWith)).Order()), "in eng.json but never used");
     }
 
@@ -50,7 +47,6 @@ public static class LocalizationTests
         "WHO_CARRIED.history.weekday.", "WHO_CARRIED.history.weekday_short.",
     };
 
-    /// <summary>The names HistoryText looks up by number: every month 1–12 and weekday 0–6 (Sunday first), long and short, and no others.</summary>
     [Test]
     public static void EveryMonthAndWeekdayNameIsInBothCatalogs()
     {
@@ -68,7 +64,6 @@ public static class LocalizationTests
     [Test]
     public static void NoCatalogListsAKeyTwice()
     {
-        // Loading keeps one of the two quietly, so a duplicate would hide a stale translation.
         foreach (string file in Directory.EnumerateFiles(Path.Combine(RepoRoot(), "src", "WhoCarried", "Localization"), "*.json"))
         {
             using JsonDocument catalog = JsonDocument.Parse(File.ReadAllText(file));

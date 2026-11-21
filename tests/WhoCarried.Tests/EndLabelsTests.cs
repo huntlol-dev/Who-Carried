@@ -2,7 +2,6 @@ using WhoCarried.Core;
 
 namespace WhoCarried.Tests;
 
-/// <summary>The Timeline's names at its lines' ends: apart, in order, inside the plot.</summary>
 public static class EndLabelsTests
 {
     [Test]

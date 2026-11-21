@@ -4,27 +4,16 @@ using WhoCarried.Localization;
 
 namespace WhoCarried.UI;
 
-/// <summary>
-/// "The climb": every fight as a stack of the players' damage standing on its map room icon, along a dotted path
-/// like the map's, with act labels and the biggest fight named in the heading. Live: stacks grow and new fights slide
-/// in. When interactive, hovering a fight shows who dealt what.
-/// </summary>
 internal static class Climb
 {
-    /// <summary>Set while the dev preview or a replay takes screenshots, so an idle cursor can't open a readout.</summary>
     public static bool IgnoreHover { get; set; }
 
-    /// <summary>The gap between two players' segments in a stack, in design pixels.</summary>
     private const float SegmentGap = 2;
 
-    /// <param name="width">Design width of the whole strip.</param>
-    /// <param name="height">Design height, heading included.</param>
-    /// <param name="barMax">Design height of the tallest stack.</param>
     public static Control Create(Kit k, RecapView view, float width, float height, float barMax, bool interactive, Live? live,
                                  PadTab? pad = null)
     {
         Control box = k.Box(width, height);
-        // A map route heads the climb and a flag on a peak marks its biggest fight: the fights below wear their rooms' icons.
         HBoxContainer heading = k.Heading(Loc.Text("WHO_CARRIED.timeline.climb"), GameArt.Get(GameArt.MapMarker));
         Label summary = k.Text("", 15, RecapTheme.Muted);
         heading.AddChild(Kit.Center(summary));
@@ -40,7 +29,6 @@ internal static class Climb
         Label empty = k.Text(Loc.Text("WHO_CARRIED.empty.climb"), 16, RecapTheme.Muted);
         box.AddChild(k.At(empty, 0, 60));
 
-        // Geometry, in design pixels relative to the strip, as in the mockup.
         float baseY = height - 30, node = 32, bossNode = 42, colW = 26;
         Control chart = k.Box(width, height);
         chart.MouseFilter = interactive ? Control.MouseFilterEnum.Pass : Control.MouseFilterEnum.Ignore;
@@ -52,8 +40,7 @@ internal static class Climb
         float fromMax = 1, toMax = 1, t = 1;
         Tween? tween = null;
         Color[] colors = Array.Empty<Color>();
-        int[] order = Array.Empty<int>(); // series in scoreboard order, the leader at the bottom of each stack
-        // Fonts and pictures are looked up at each draw: the game can dispose ones kept from earlier.
+        int[] order = Array.Empty<int>();
         Font? Caps() => RecapTheme.Tracked(true, k.F(1));
 
         float X(int i) => fights <= 1 ? width / 2 : 20 + i * (width - 40) / (fights - 1);
@@ -63,7 +50,6 @@ internal static class Climb
         chart.Draw += () =>
         {
             if (fights == 0) return;
-            // Pictures are looked up at each draw: the game can dispose a handle kept from earlier.
             if (GameArt.Get(GameArt.Dot) is Texture2D dot)
             {
                 Vector2 size = dot.GetSize();
@@ -84,7 +70,6 @@ internal static class Climb
                     {
                         float segment = Value(i, s) / total * stack;
                         if (segment <= 0) continue;
-                        // Every segment above the bottom one leaves a gap under it, so two players of one colour don't merge.
                         float gap = bottom ? 0 : ChartMath.SegmentGap(segment, SegmentGap);
                         chart.DrawRect(new Rect2(k.V(X(i) - colW / 2, y - segment), k.V(colW, segment - gap)), colors[s]);
                         y -= segment;
@@ -132,7 +117,6 @@ internal static class Climb
             tip.Visible = true;
         }
 
-        // Points at fight i (-1: none), from the mouse or the controller.
         void Point(int i)
         {
             if (i == hovered) return;
@@ -143,7 +127,6 @@ internal static class Climb
 
         void Set(RecapView v, bool animate)
         {
-            // Series follow the scoreboard: timeline series are in join order, the stacks put the leader at the bottom.
             List<string> ranked = v.Overview.Where(r => r.Share != null).Select(r => r.Label).ToList();
             int series = v.Timeline.Count;
             float[][] shown = Enumerable.Range(0, fights).Select(i => Enumerable.Range(0, Math.Min(series, colors.Length)).Select(s => Value(i, s))
@@ -221,14 +204,13 @@ internal static class Climb
     }
 }
 
-/// <summary>The hover readout for one fight: floor and name, then each player's damage, biggest first, and the team total.</summary>
 internal static class FightTip
 {
     public static void Fill(Kit k, VBoxContainer rows, RecapView view, int fight)
     {
         foreach (Node child in rows.GetChildren())
         {
-            rows.RemoveChild(child); // out of the tree now, so the tip's size excludes it
+            rows.RemoveChild(child);
             child.QueueFree();
         }
         FightPoint point = view.FightPoints[fight];

@@ -84,7 +84,6 @@ public static class RecapBuilderTests
     [Test]
     public static void DefenseShowsWhatEachPlayersPetTankedApartFromTheirOwnDamageTaken()
     {
-        // A 12 hit: 2 into Alice's block, 7 into Osty, the last 3 spill over to Alice.
         var s = new RunStats();
         s.RecordBlocked(1, 2);
         s.RecordPetTanked(1, 7);

@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Machine-specific settings (e.g. GameDir) live in the untracked local.props at the repo root. -->
   <Import Project="..\..\local.props" Condition="Exists('..\..\local.props')" />
   <PropertyGroup>
     <TargetFramework>net9.0</TargetFramework>
@@ -11,13 +10,10 @@
     <GenerateDependencyFile>false</GenerateDependencyFile>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <DebugType>portable</DebugType>
-    <!-- Pass -p:GameData=<folder of the game's DLLs> to build against another game version's files. -->
     <GameData Condition="'$(GameData)' == ''">$(GameDir)\data_sts2_windows_x86_64</GameData>
-    <!-- The version lives in WhoCarried.json, the manifest the game reads; the assembly (and the mod's log) take it from there. -->
     <Version>$([System.Text.RegularExpressions.Regex]::Replace($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)WhoCarried.json')), '(?s)^.*?"version"\s*:\s*"([^"]+)".*$', '$1'))</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
-  <!-- The game's DLLs are referenced in place, so the build has to know where the game is installed. -->
   <Target Name="CheckGameDir" BeforeTargets="ResolveAssemblyReferences" Condition="!Exists('$(GameData)\sts2.dll')">
     <Error Text="Can't find the game's DLLs in '$(GameData)'. Set GameDir in local.props (copy local.props.example) or pass -p:GameDir=&lt;your Slay the Spire 2 folder&gt;." />
   </Target>

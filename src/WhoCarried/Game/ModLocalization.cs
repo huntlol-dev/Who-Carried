@@ -3,7 +3,6 @@ using WhoCarried.Localization;
 
 namespace WhoCarried.Game;
 
-/// <summary>Registers embedded resources through the game's public localization API.</summary>
 internal static class ModLocalization
 {
     private const string Table = "main_menu_ui";
@@ -20,7 +19,6 @@ internal static class ModLocalization
         LocManager? manager = LocManager.Instance;
         if (manager == null) return null;
         LocTable table = manager.GetTable(Table);
-        // SetLanguage replaces tables. Register lazily, including after a language switch.
         if (!ReferenceEquals(table, _registered))
         {
             table.MergeWith(Loc.Read("eng"));

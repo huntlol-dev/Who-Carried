@@ -5,14 +5,8 @@ using WhoCarried.Localization;
 
 namespace WhoCarried.UI;
 
-/// <summary>
-/// Each player's deck: a banner tab per player, the deck's size and type counts, then the deck as the game's own
-/// cards, with copies and upgrades in the corner and the damage each card dealt on a gold plaque.
-/// Live: damage updates in place; the grid is rebuilt only when the deck itself changes.
-/// </summary>
 internal static class DecksTab
 {
-    /// <summary>Card width on the table, in design pixels (the game's card is 300 wide).</summary>
     private const float CardW = 126, Gap = 12;
 
     public static Control Create(Kit k, RecapView view, CardVisuals? cards, Live live, PadTab? pad = null)
@@ -64,7 +58,6 @@ internal static class DecksTab
             {
                 counts.AddChild(k.Gap(6, 0));
                 HBoxContainer gold = k.Row(5);
-                // The game's coin is a white text glyph, tinted by the text around it.
                 gold.AddChild(Kit.Center(k.Pic(GameArt.Get(GameArt.Gold), 22, 22, RecapTheme.Gold)));
                 gold.AddChild(Kit.Center(k.Text(Loc.Text("WHO_CARRIED.decks.gold", Kit.Num(deck.Gold)), 18, RecapTheme.Gold, true, Ink.Soft)));
                 counts.AddChild(Kit.Center(gold));
@@ -148,7 +141,6 @@ internal static class DecksTab
 
         if (pad != null)
         {
-            // The banners: stepping to one shows that deck straight away; the first press lands on the one shown.
             pad.Rows.Add(new PadRow(() => tabs.Count, () => Math.Max(0, tabs.FindIndex(t => t.Player == shownPlayer)),
                 i => { if (i >= 0 && i < tabs.Count && tabs[i].Player != shownPlayer) ShowDeck(tabs[i].Player); },
                 () => { }));
@@ -157,10 +149,8 @@ internal static class DecksTab
         return tab;
     }
 
-    /// <summary>The chosen player's banner is bright; the others are dimmed.</summary>
     private static void Mark(Control banner, bool on) => banner.Modulate = new Color(1, 1, 1, on ? 1 : 0.5f);
 
-    /// <summary>A player's name on the card banner in their colour; clickable.</summary>
     public static Control Banner(Kit k, string name, Color color, float width, float height, Action? onPress)
     {
         var button = new Button { Flat = true, FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = k.V(width, height), MouseFilter = Control.MouseFilterEnum.Stop };
@@ -176,7 +166,6 @@ internal static class DecksTab
         return button;
     }
 
-    /// <summary>"● Attacks 6": a type's count in a pill ringed with the type's colour.</summary>
     private static Control TypeChip(Kit k, string type, int count)
     {
         Color color = RecapTheme.TypeColor(type);
@@ -201,7 +190,6 @@ internal static class DecksTab
 
     private static string Plural(string group) => group == "Other" ? Loc.Text("WHO_CARRIED.sources.other") : GameText.CardType(group);
 
-    /// <summary>A deck card (real or text) with a copies badge and a damage plaque; both update in place.</summary>
     private static (Control Slot, Action<DeckEntry> Update) Slot(Kit k, DeckView deck, DeckEntry entry, CardVisuals? cards, float scale)
     {
         Control slot = cards?.Slot(deck.PlayerId, entry, scale) ?? CardVisuals.TextSlot(entry, scale);
@@ -242,7 +230,6 @@ internal static class DecksTab
         return (slot, Apply);
     }
 
-    /// <summary>The saved image's deck: rarity-coloured names grouped by type, with copies, upgrades and damage.</summary>
     public static Control List(Kit k, DeckView deck, float width)
     {
         Color accent = RecapTheme.Accent(deck.ColorHex);

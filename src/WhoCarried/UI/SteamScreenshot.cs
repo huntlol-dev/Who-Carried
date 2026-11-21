@@ -5,10 +5,6 @@ using WhoCarried.Game;
 
 namespace WhoCarried.UI;
 
-/// <summary>
-/// Puts exported images in the player's Steam screenshot library, the way the game's own map Share button does. Works
-/// the same on every OS, and on a Steam Deck the image shows up in Game Mode's screenshots.
-/// </summary>
 internal static class SteamScreenshot
 {
     private const double AnswerTimeout = 15;
@@ -16,15 +12,8 @@ internal static class SteamScreenshot
     private static Callback<ScreenshotReady_t>? _ready;
     private static readonly Dictionary<ScreenshotHandle, Action<string?>> Waiting = new();
 
-    /// <summary>True when the game is running on Steam (it isn't when started without Steam).</summary>
     public static bool Available => PlatformUtil.PrimaryPlatform == PlatformType.Steam;
 
-    /// <summary>
-    /// Hands Steam the raw pixels, as the game's map Share button does. Steam stores its own JPEG (it re-encodes a PNG
-    /// given as a file too, to the byte, so there's nothing to gain from writing one first).
-    /// </summary>
-    /// <param name="caption">Shown with the screenshot in Steam.</param>
-    /// <param name="onDone">Called with null once Steam has it, or an error message.</param>
     public static void Write(Image image, string caption, Action<string?> onDone)
     {
         try

@@ -2,28 +2,16 @@ using System.Globalization;
 
 namespace WhoCarried.Core;
 
-/// <summary>
-/// One player's share of one debuff, the extra damage teammates dealt thanks to it (Vulnerable), and the HP it kept
-/// off the team (Weak, Strength loss).
-/// </summary>
 public sealed record DebuffBar(string PlayerLabel, string ColorHex, string? IconKey, int Amount, double Fraction,
                                int Bonus = 0, int Prevented = 0);
 
-/// <summary>
-/// A debuff applied to enemies this run, with a bar for each player who used it (fractions relative to this
-/// debuff's leader).
-/// </summary>
 public sealed record DebuffGroup(string Label, string IconKey, int Total, IReadOnlyList<DebuffBar> Bars, int BonusTotal = 0,
                                  int PreventedTotal = 0);
 
-/// <summary>Debuff stacks enemies put on one player, and the most common ones.</summary>
 public sealed record DebuffReceivedRow(string Label, string ColorHex, string? IconKey, int Total, string Top);
 
-/// <summary>One thing an enemy debuff cost a player: "Vulnerable: 84 extra damage taken".</summary>
-/// <param name="Effect"><see cref="RunStats.CostTaken"/>, <see cref="RunStats.CostDealt"/> or <see cref="RunStats.CostBlock"/>.</param>
 public sealed record CostLine(string Debuff, string Effect, int Amount);
 
-/// <summary>What enemy debuffs cost one player, biggest first.</summary>
 public sealed record DebuffCostRow(string Label, string ColorHex, string? IconKey, IReadOnlyList<CostLine> Lines);
 
 public sealed record DebuffsView(IReadOnlyList<DebuffGroup> Applied, int MoreApplied, IReadOnlyList<DebuffReceivedRow> Received,
@@ -32,14 +20,11 @@ public sealed record DebuffsView(IReadOnlyList<DebuffGroup> Applied, int MoreApp
     public IReadOnlyList<DebuffCostRow> Costs => CostRows ?? Array.Empty<DebuffCostRow>();
 }
 
-/// <summary>Turns counted debuff stacks into the Debuffs tab and export section. No game or Godot types.</summary>
 public static class DebuffBuilder
 {
-    /// <summary>Every debuff is shown; kept so a cap can come back if runs get very debuff-heavy.</summary>
     public const int TopDebuffs = int.MaxValue;
     public const int TopReceived = 3;
 
-    /// <summary>Icon keys for debuffs are "power:" + the power id; character icon keys have no prefix.</summary>
     public const string IconPrefix = "power:";
 
     public static DebuffsView Build(RunStats stats, IReadOnlyList<PlayerInfo> players)
@@ -48,7 +33,6 @@ public static class DebuffBuilder
         int BonusOf(PlayerInfo p, string key) => stats.Get(p.NetId)?.DebuffBonus.GetValueOrDefault(key)?.Amount ?? 0;
         int PreventedOf(PlayerInfo p, string key) => stats.Get(p.NetId)?.DebuffPrevented.GetValueOrDefault(key)?.Amount ?? 0;
 
-        // A debuff shows if anyone applied it, or it did something (bonus damage, damage kept off).
         var debuffs = players
             .SelectMany(p => stats.Get(p.NetId) is PlayerTotals t
                 ? t.DebuffsApplied.Concat(t.DebuffBonus).Concat(t.DebuffPrevented)
@@ -93,7 +77,6 @@ public static class DebuffBuilder
         return new DebuffsView(applied, Math.Max(0, debuffs.Count - applied.Count), received, costs);
     }
 
-    /// <summary>"Power:VULNERABLE_POWER" -> "VULNERABLE_POWER".</summary>
     private static string IdOf(string sourceKey)
     {
         int colon = sourceKey.IndexOf(':');

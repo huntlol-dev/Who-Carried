@@ -5,17 +5,11 @@ using WhoCarried.Localization;
 
 namespace WhoCarried.UI;
 
-/// <summary>
-/// The shareable image in the "Dealt" style: one tall page, 1200 wide, that reads top to bottom like the recap. The
-/// game's top bar with the date, the hand, awards as condensed tiles, relics of the run, top sources, the climb,
-/// debuffs, defense, the decks as lists, and the seed at the foot. Drawn at scale 1.
-/// </summary>
 internal static class SummaryCard
 {
     public const int Width = 1200;
     private const float Pad = 48, Inner = Width - 2 * Pad;
 
-    /// <param name="date">The run's date (defaults to today, for a run just played).</param>
     public static Control Create(RecapView view, Func<string?, Texture2D?> icons, DateTime? date = null)
     {
         var k = new Kit(1, icons);
@@ -57,7 +51,6 @@ internal static class SummaryCard
         if (view.Debuffs.Applied.Count > 0)
             body.AddChild(Section(k, Loc.Text("WHO_CARRIED.tab.debuffs"), GameArt.Get(GameArt.DebuffIntent),
                 DebuffsTab.Applied(k, view, Inner, 3, null), Loc.Text("WHO_CARRIED.debuffs.hint")));
-        // Headed "Given to teammates", like the tab: small cards, as many across as there are kinds given, up to a row's worth.
         if (view.HasSupport)
             body.AddChild(Section(k, Loc.Text("WHO_CARRIED.support.heading"), SupportTab.HeadingArt(),
                 SupportTab.Cards(k, view, Inner, ShareLayout.CompactSupportColumns(SupportTab.KindsGiven(view)), null, compact: true),
@@ -74,7 +67,6 @@ internal static class SummaryCard
         return page;
     }
 
-    /// <summary>The table for the page: a dark blue-grey fall with a soft spotlight behind the hand.</summary>
     private static Control Backdrop()
     {
         var holder = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -106,9 +98,6 @@ internal static class SummaryCard
         return rect;
     }
 
-    /// <summary>The game's top bar: "Who Carried? · Victory", floor, time, ascension, team damage, and the date.</summary>
-    /// <param name="width">The bar's design width: the exported image's, or the copied picture's.</param>
-    /// <param name="party">The party's coins after the numbers, as the recap's own bar has them (the copied picture).</param>
     internal static Control TopBar(Kit k, RecapView view, DateTime date, float width = Width, bool party = false)
     {
         Control bar = k.Box(width, 78);
@@ -146,13 +135,11 @@ internal static class SummaryCard
         return bar;
     }
 
-    /// <summary>The party as a fanned hand of cards, like the scoreboard; a lone player's card has their run beside it.</summary>
     private static Control Hand(Kit k, RecapView view)
     {
         List<BarRow> players = ScoreboardTab.Players(view);
         int n = players.Count;
         float w = n <= 2 ? 272 : 250;
-        // Tall enough for the lowest card (the outer ones drop) and the badges along its bottom edge.
         Control hand = k.Box(Inner, n == 0 ? 0 : 22 + 26 + w * CardFace.Aspect + 34);
         if (n == 0) return hand;
         float step = n == 1 ? 0 : n == 2 ? 360 : n <= 4 ? 262 : (Inner - 40 - w) / (n - 1);
@@ -191,7 +178,6 @@ internal static class SummaryCard
         Loc.Text(count == 1 ? "WHO_CARRIED.awards.one" : party ? "WHO_CARRIED.awards.team_count" : "WHO_CARRIED.awards.count", count);
 
 
-    /// <summary>A section: its heading, then its content.</summary>
     private static Control Section(Kit k, string title, Texture2D? icon, Control content, string? note = null)
     {
         VBoxContainer section = k.Column(14);
@@ -200,7 +186,6 @@ internal static class SummaryCard
         return section;
     }
 
-    /// <summary>Moves a control up (negative) or down inside a column.</summary>
     private static Control Pull(Control child, int by)
     {
         var margin = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -209,10 +194,6 @@ internal static class SummaryCard
         return margin;
     }
 
-    /// <summary>
-    /// Awards condensed to one tile each, two columns: the award's art on the winner's colour with their face in
-    /// their gem, the title and winner, the number, and what it means.
-    /// </summary>
     private static Control Awards(Kit k, RecapView view)
     {
         var grid = new GridContainer { Columns = 2, MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -275,7 +256,6 @@ internal static class SummaryCard
         return grid;
     }
 
-    /// <summary>Each player's game badges on one line: name, medals, then the badges' names.</summary>
     private static Control Relics(Kit k, RecapView view)
     {
         var grid = new GridContainer { Columns = 2, MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -310,12 +290,10 @@ internal static class SummaryCard
         return grid;
     }
 
-    /// <summary>Each player's top five sources with their art, on one shared scale.</summary>
     private static Control Sources(Kit k, RecapView view)
     {
         List<SourcesView> sources = view.Sources.Where(s => s.PlayerLabel != RecapBuilder.UnattributedLabel).ToList();
         int n = Math.Max(1, sources.Count);
-        // Never wider than half the page: a lone player's list would otherwise stretch its bars across it.
         float colW = Math.Min((Inner - 18) / 2, (Inner - 18 * (n - 1)) / n);
         HBoxContainer row = k.Row(18);
         int max = sources.SelectMany(s => s.Rows).Where(r => !RecapTexts.IsOther(r)).Select(r => r.Value).DefaultIfEmpty(1).Max();
@@ -355,7 +333,6 @@ internal static class SummaryCard
         return row;
     }
 
-    /// <summary>Every deck as a list, side by side.</summary>
     private static Control Decks(Kit k, RecapView view)
     {
         int n = Math.Max(1, view.Decks.Count);
@@ -365,7 +342,6 @@ internal static class SummaryCard
         return row;
     }
 
-    /// <summary>The seed and who played on the left, the mod's name on the right.</summary>
     internal static Control Footer(Kit k, RecapView view)
     {
         HBoxContainer row = k.Row(12);

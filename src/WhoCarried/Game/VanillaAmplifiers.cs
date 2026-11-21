@@ -7,10 +7,6 @@ using WhoCarried.Core;
 
 namespace WhoCarried.Game;
 
-/// <summary>
-/// Vulnerable's and Weak's multipliers taken apart into who they belong to, by calling the game's own amplifier methods
-/// in the game's order. A part with no power is the hitter's or victim's own and isn't credited to anyone.
-/// </summary>
 internal static class VanillaAmplifiers
 {
     public static IReadOnlyList<(PowerModel? Power, decimal Weight)>? Parts(PowerModel power, Creature target, decimal amount,

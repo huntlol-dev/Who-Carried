@@ -9,16 +9,10 @@ using WhoCarried.Localization;
 
 namespace WhoCarried.UI;
 
-/// <summary>
-/// Developer-only visual check. If preview.flag exists in the mod's data folder (<see cref="Tracker.DataDir"/>), opens
-/// the panel with sample data shortly after start-up, saves a screenshot of each tab plus the exported card beside it,
-/// then closes. Inert otherwise.
-/// </summary>
 internal static class DevPreview
 {
     private static readonly string[] TabNames = { "scoreboard", "awards", "sources", "debuffs", "support", "timeline", "defense", "decks" };
 
-    /// <summary>A Steam name near the 32-character limit, for the copy check: it must trim beside the gold.</summary>
     private const string LongName = "Ashenvale_the_Unyielding_1987";
 
     public static void StartIfFlagged(string dataDir)
@@ -27,21 +21,16 @@ internal static class DevPreview
         Later.Run(10, () => Run(dataDir));
     }
 
-    /// <param name="Advance">Adds a new fight to the sample run (an Act 4 heart fight) and returns the updated view.</param>
     private sealed record Sample(RecapView View, Func<string?, Texture2D?> Icons, Func<ulong, string, CardModel?> CardFor,
                                  Func<RecapView> Advance);
 
     private static void Run(string dataDir)
     {
-        // The flag can hold a party size (1–4) to check the hand's other layouts, "m1", "m2"… for the installed
-        // modded characters four at a time (to check their art), or a comma-separated list of up to five character
-        // ids ("IRONCLAD,IRONCLAD,REGENT") to check players who share a character; four base characters otherwise.
         string wanted = "";
         try { wanted = File.ReadAllText(Path.Combine(dataDir, "preview.flag")).Trim(); }
         catch (Exception) { }
         string[] options = wanted.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         wanted = options.FirstOrDefault() ?? "";
-        // The history check puts the language back afterwards; read only when the flag changes it.
         string startLanguage = options.Length > 1 ? LocManager.Instance.Language : "";
         if (options.Length > 1 && LocManager.Languages.Contains(options[1]))
             LocManager.Instance.SetLanguage(options[1]);
@@ -68,7 +57,6 @@ internal static class DevPreview
             characters = all.Take(int.TryParse(wanted, out int count) ? Math.Clamp(count, 1, 4) : 4).ToArray();
         }
         if (characters.Length == 0) characters = all.Take(4).ToArray();
-        // The copy check's first player has a long name, to see it trimmed beside their gold.
         Sample sample = BuildSample(characters, wanted == "copy" ? LongName : null);
         string? giftsCase = options.FirstOrDefault(o => o.StartsWith("gifts-", StringComparison.Ordinal));
         if (giftsCase != null)
@@ -102,9 +90,6 @@ internal static class DevPreview
         }
         if (wanted == "history")
         {
-            // "history eng 2560x1080": the page in a borderless window of that size, scaled the way the game's "Auto"
-            // aspect setting would (NGlobalUi.OnWindowChange). Nothing is saved: the game writes its window size only
-            // when it quits normally, and the preview run is killed.
             if (options.Skip(1).Select(WindowSize).FirstOrDefault(s => s != null) is Vector2I size)
             {
                 Window gameWindow = ((SceneTree)Engine.GetMainLoop()).Root;
@@ -130,18 +115,15 @@ internal static class DevPreview
             else CheckHistory(dataDir, sample, characters, startLanguage);
             return;
         }
-        // The game's canvas for this display setup (the aspect ratio setting picks the content size and how it fits).
         Window window = ((SceneTree)Engine.GetMainLoop()).Root;
         Tracker.Note($"preview screen: canvas {window.GetVisibleRect().Size}, window {window.Size}, " +
                      $"content {window.ContentScaleSize} {window.ContentScaleAspect}");
         TimelineTab.PreviewDiagnostics = true;
         Climb.IgnoreHover = true;
-        // With the Run history stone, as the recap of a live run has it.
         RecapUi.ShowView(sample.View, sample.Icons, new CardVisuals(sample.CardFor),
             new RecapChrome(OnHistory: () => Tracker.Note("preview: Run history pressed")));
         CaptureTab(0);
 
-        // Live check: push a newer view into the open recap and capture the scoreboard after the transitions settle.
         void CaptureLive()
         {
             if (RecapUi.Open is not PanelHandle handle) return;
@@ -167,8 +149,7 @@ internal static class DevPreview
 
         void CaptureTab(int index)
         {
-            // A resize replaces the recap, so look it up each time.
-            if (RecapUi.Open is not PanelHandle handle) return; // someone closed the preview: stop quietly
+            if (RecapUi.Open is not PanelHandle handle) return;
             if (index >= TabNames.Length)
             {
                 CaptureLive();
@@ -181,7 +162,6 @@ internal static class DevPreview
                 {
                     if (RecapUi.Open is PanelHandle open) SimulateHover(open.Tabs);
                 });
-                // The idle real cursor can take hover back a frame later; open the readout directly for the screenshot.
                 Later.Run(0.75, () => TimelineTab.PreviewShowFight?.Invoke(sample.View.FightPoints.Count * 2 / 3));
             }
             Later.Run(0.9, () =>
@@ -193,7 +173,6 @@ internal static class DevPreview
         }
     }
 
-    /// <summary>Checks timer text and neighboring geometry in the real recap, only for the timer preview flag.</summary>
     private static async void CheckTimer(string dataDir, Sample sample)
     {
         PanelHandle? handle = null;
@@ -238,13 +217,13 @@ internal static class DevPreview
             ((SceneTree)Engine.GetMainLoop()).Root.GetTexture().GetImage()
                 .SavePng(Path.Combine(dataDir, "preview-timer-normal.png"));
 
-            Vector2 expanded = await Read(360000); // 100:00:00: one growth is allowed
+            Vector2 expanded = await Read(360000);
             if (expanded.X + 0.5f < baseline.X)
                 throw new InvalidOperationException("timer width shrank on hour expansion");
             foreach (long seconds in new long[] { 360001, 360008, 360059, 360060, 60, 61 })
                 RequireTimerStable(expanded, await Read(seconds), seconds);
 
-            await Read(0); // visibility transitions are deliberately outside the stability assertion
+            await Read(0);
             RecapUi.Apply(sample.View with { Facts = null });
             await SettleTimer(handle.Root, label, team);
             if (timer.Visible) throw new InvalidOperationException("missing facts must hide timer");
@@ -271,7 +250,6 @@ internal static class DevPreview
 
     private static async Task<Vector2> SettleTimer(Control root, Label label, Control team)
     {
-        // ShowView attaches its first CanvasLayer deferred, so the panel may not have a tree until the next frame.
         var tree = (SceneTree)Engine.GetMainLoop();
         Vector2 previous = new(float.NaN, float.NaN);
         int stable = 0;
@@ -288,11 +266,6 @@ internal static class DevPreview
         throw new InvalidOperationException("timer layout did not settle within 30 frames");
     }
 
-    /// <summary>
-    /// The game's real top bar with the recap button added the way a run adds it, at rest and hovered. The bar isn't set
-    /// up for a run here, so its labels show placeholders, and its own start-up logs an error when it can't find the
-    /// run's screens (the buttons are ready before that).
-    /// </summary>
     private static void CaptureTopBar(string dataDir, Action done)
     {
         Window root = ((SceneTree)Engine.GetMainLoop()).Root;
@@ -326,12 +299,6 @@ internal static class DevPreview
         });
     }
 
-    /// <summary>
-    /// Presses controller buttons the way a pad would (raw joypad events, through the game's bindings): RB to the next
-    /// tab, the d-pad on the scoreboard's cards, a held left on the Timeline, B to close, then the podium selected on
-    /// the top bar. Logs what each press did and whether the game is in controller mode (it only switches while the
-    /// game window has focus).
-    /// </summary>
     private static void CapturePad(string dataDir, Sample sample, Action done)
     {
         Window root = ((SceneTree)Engine.GetMainLoop()).Root;
@@ -345,11 +312,10 @@ internal static class DevPreview
         }
         void Shot(string name) => root.GetTexture().GetImage().SavePng(Path.Combine(dataDir, name));
 
-        // Injected presses are handled on the next frame, so each step reports the previous one's result.
         Later.Run(1.0, () =>
         {
-            Tap(JoyButton.DpadDown); // the first press after the mouse switches the game to controller mode
-            Tap(JoyButton.RightShoulder); // in the same frame: must still reach the recap
+            Tap(JoyButton.DpadDown);
+            Tap(JoyButton.RightShoulder);
         });
         Later.Run(2.0, () =>
         {
@@ -364,11 +330,10 @@ internal static class DevPreview
         {
             Tracker.Note($"preview pad: after LB tab {handle.Tabs.CurrentTab} (0 expected), last {PadInput.LastCommand}");
             Shot("preview-13-pad-card.png");
-            handle.Tabs.CurrentTab = 5; // Timeline (Support now sits at 4)
-            // Timed from here, not from the start: saving a screenshot takes a noticeable part of a second.
+            handle.Tabs.CurrentTab = 5;
             Later.Run(0.3, () =>
             {
-                Press(JoyButton.DpadLeft); // held: the press selects the latest fight, then repeats from 400 ms
+                Press(JoyButton.DpadLeft);
                 Later.Run(0.7, () => Press(JoyButton.DpadLeft, down: false));
                 Later.Run(1.3, () =>
                 {
@@ -384,7 +349,6 @@ internal static class DevPreview
         });
     }
 
-    /// <summary>The podium selected with the controller: grown, brightened, with its tooltip.</summary>
     private static void CapturePodiumFocus(string dataDir, Action done)
     {
         Window root = ((SceneTree)Engine.GetMainLoop()).Root;
@@ -408,11 +372,6 @@ internal static class DevPreview
         });
     }
 
-    /// <summary>
-    /// "close" in the flag: in English and then Chinese, hovers the hotkey cap and the close key's cap with a pushed
-    /// mouse, requires both to light gold the same way, then clicks the close key's cap and requires the recap to close.
-    /// Saves preview-close-{language}.png with the Esc cap hovered. The game's language is put back afterwards.
-    /// </summary>
     private static async void CheckCloseKey(string dataDir, Sample sample)
     {
         var tree = (SceneTree)Engine.GetMainLoop();
@@ -424,11 +383,9 @@ internal static class DevPreview
         void Push(Viewport viewport, InputEvent input) => viewport.PushInput(input, inLocalCoords: true);
         void Move(Viewport viewport, Vector2 at) =>
             Push(viewport, new InputEventMouseMotion { Position = at, GlobalPosition = at });
-        // Gold text pixels inside the cap: its idle text is pale or faint, never gold.
         int GoldPixels(Control cap)
         {
             Image screen = tree.Root.GetTexture().GetImage();
-            // The screenshot is in window pixels; the cap's rect is in the scaled canvas.
             Transform2D toScreen = tree.Root.GetFinalTransform() * cap.GetGlobalTransformWithCanvas();
             Vector2 from = toScreen * Vector2.Zero, to = toScreen * cap.Size;
             int gold = 0;
@@ -495,10 +452,6 @@ internal static class DevPreview
         Tracker.Note($"close preview {(passed ? "PASS" : "FAIL")}");
     }
 
-    /// <summary>
-    /// "steam" in the flag: keeps the rendered card as steam-reference.png (to compare with Steam's copy), then
-    /// presses the recap's own Save and screenshots its status. Adds one screenshot to the Steam library per run.
-    /// </summary>
     private static void CheckSteam(string dataDir, Sample sample)
     {
         Tracker.Note($"preview steam: available {SteamScreenshot.Available}");
@@ -508,9 +461,6 @@ internal static class DevPreview
                 Tracker.Note($"preview steam: reference {error ?? "saved"}");
                 PanelHandle handle = RecapUi.ShowView(sample.View, sample.Icons, new CardVisuals(sample.CardFor));
                 handle.Save();
-                // Two shots: the message while it is up, and the bar once it has reverted. The message clears after
-                // four seconds, so a single shot at six only ever caught the empty bar — and the message's own
-                // placement, clear of Close, is the thing worth looking at.
                 Later.Run(2, () =>
                 {
                     ((SceneTree)Engine.GetMainLoop()).Root.GetTexture().GetImage().SavePng(Path.Combine(dataDir, "preview-steam-message.png"));
@@ -526,7 +476,6 @@ internal static class DevPreview
             });
     }
 
-    /// <summary>Renders the Copy to clipboard picture into the data folder and logs its size, then carries on.</summary>
     private static void SaveShare(string dataDir, string file, RecapView view, Func<string?, Texture2D?> icons, Action then)
     {
         try
@@ -548,20 +497,12 @@ internal static class DevPreview
         }
         catch (Exception e)
         {
-            // Never lets a broken picture stop the rest of the preview: log it and carry on.
             Tracker.LogError("preview share", e);
             Tracker.Note($"preview share: {file} failed: {e.Message}");
             then();
         }
     }
 
-    /// <summary>
-    /// "copy" in the flag: Copy to clipboard for real, on a sample whose first player has a long name. Saves the picture
-    /// (preview-copy-share.png, and a mid-run one as preview-share-midrun.png). Clicks the button and closes the recap
-    /// straight away, which must not throw; then opens it again and double-clicks, which must copy once. Screenshots the
-    /// Copied button and the status line (preview-copy.png), and reads the clipboard back. Then puts a failed copy's
-    /// message in the status line and screenshots the bar again (preview-copy-failed.png). Overwrites the clipboard.
-    /// </summary>
     private static void CheckCopy(string dataDir, Sample sample)
     {
         SaveShare(dataDir, "preview-share-midrun.png", sample.View with { Victory = null }, sample.Icons, () =>
@@ -573,17 +514,13 @@ internal static class DevPreview
                 {
                     PanelHandle handle = RecapUi.ShowView(sample.View, sample.Icons, new CardVisuals(sample.CardFor));
                     handle.Copy();
-                    handle.Copy(); // a double-click: mod.log gains one copy line for the two
-                    // A copy takes about half a second; "Copied" then shows for two, the status line for four.
+                    handle.Copy();
                     Later.Run(1.5, () =>
                     {
                         Window root = ((SceneTree)Engine.GetMainLoop()).Root;
                         root.GetTexture().GetImage().SavePng(Path.Combine(dataDir, "preview-copy.png"));
                         Tracker.Note($"preview copy: status '{handle.Status.Text}'");
                         ReadBack();
-                        // The failure message, as a failed copy shows it: the longest thing the status line says, and
-                        // the one a working clipboard never shows. Laid out, it must read whole, clear of the bar's
-                        // other words.
                         handle.Status.Text = RecapUi.CopyFailedMessage();
                         Later.Run(0.3, () =>
                         {
@@ -596,7 +533,6 @@ internal static class DevPreview
             }));
     }
 
-    /// <summary>What's on the clipboard now: its formats (on Windows), and the size of the picture Godot reads from it.</summary>
     private static void ReadBack()
     {
         Tracker.Note($"preview copy: formats {ImageClipboard.Describe()}");
@@ -604,20 +540,6 @@ internal static class DevPreview
         Tracker.Note($"preview copy: read back {(back == null ? "nothing" : $"{back.GetWidth()}×{back.GetHeight()}")}");
     }
 
-    // ------------------------------------------------------------------ run history ("history", or "history zhs")
-
-    /// <summary>
-    /// "history" in the flag: the run history page on about 46 made-up runs held in memory (nothing is read or written
-    /// but the screenshots), driven the way a click or the controller would. Saves preview-history-1-list.png to
-    /// preview-history-10-old-run.png and logs the filter counts, each filter's x before and after a change (PASS when
-    /// none moved) and the older run's top row. The game's language is put back afterwards.
-    /// </summary>
-    /// <summary>
-    /// "history pad": the controller pass, with raw joypad presses through the player's bindings, as a pad sends them.
-    /// On the page: down twice, RB onto the filters and along them, Y on Co-op, RB to More and Y to open it, down and
-    /// Y to pick, B to put the mark away, then Y to open the chosen run and B to go back. Then an older run's recap:
-    /// X for Run history and View for Back to latest run. Saves preview-pad-1 … 6 and logs each step with PASS/FAIL.
-    /// </summary>
     private static async void CheckHistoryPad(string dataDir, Sample sample, CharacterModel[] characters, string startLanguage)
     {
         var tree = (SceneTree)Engine.GetMainLoop();
@@ -657,7 +579,6 @@ internal static class DevPreview
             await Wait(1.0);
             IReadOnlyList<RunEntry> Order() => HistoryList.Sort(HistoryList.Filter(view.Runs, view.Filter), view.Sort, view.Descending);
 
-            // Rows: the first press only switches the game to controller mode (the game swallows it); two more move twice.
             await Tap(JoyButton.DpadDown);
             int start = Order().ToList().FindIndex(r => r.Name == view.Selected);
             await Tap(JoyButton.DpadDown);
@@ -666,7 +587,6 @@ internal static class DevPreview
             Check("down twice", at == start + 2, $"controller mode {PadInput.ControllerMode}, focus on {root.GuiGetFocusOwner()?.Name}, selected row {at}");
             Shot("preview-pad-1-rows.png");
 
-            // Filters: RB puts the mark on the first, RB again steps to Co-op, Y presses it.
             await Tap(JoyButton.RightShoulder);
             await Tap(JoyButton.RightShoulder);
             Shot("preview-pad-2-filter-mark.png");
@@ -674,7 +594,6 @@ internal static class DevPreview
             await Wait(0.4);
             Check("Y on the second filter", view.Filter.Who == WhoFilter.Coop, $"filter [{view.Filter}]");
 
-            // More: RB along to it (All, Co-op, Solo, Victories, Defeats, three teammates, More), Y opens it.
             for (int i = 0; i < 7; i++) await Tap(JoyButton.RightShoulder);
             await Tap(JoyButton.Y);
             await Wait(0.4);
@@ -687,7 +606,6 @@ internal static class DevPreview
             Check("Y in the menu", !HistoryFilters.MenuOpen && view.Filter.MateId != null, $"menu open {HistoryFilters.MenuOpen}, filter [{view.Filter}]");
             Shot("preview-pad-4-picked.png");
 
-            // B puts the mark away; Y then opens the chosen run; B again goes back.
             await Tap(JoyButton.B);
             await Tap(JoyButton.DpadDown);
             string? chosen = view.Selected;
@@ -699,14 +617,13 @@ internal static class DevPreview
             layer = null;
             await Wait(0.3);
 
-            // An older run's recap: the two stones show their buttons; X and View press them.
             DateTime started = today.AddDays(-5).AddHours(22).AddMinutes(5);
             string title = Loc.Text("WHO_CARRIED.history.title_old", RecapTexts.Result(sample.View).Text,
                 HistoryText.Day(started, today), HistoryText.Time(started));
             PanelHandle recap = RecapUi.ShowView(sample.View, sample.Icons, new CardVisuals(sample.CardFor),
                 new RecapChrome(() => said.Add("history"), () => said.Add("latest"), title, Loc.Text("WHO_CARRIED.history.note.no_summary")), started);
             await Wait(1.5);
-            await Tap(JoyButton.DpadDown); // controller mode, if the mouse took it back
+            await Tap(JoyButton.DpadDown);
             await Wait(0.3);
             Tracker.Note($"pad preview: recap in controller mode {PadInput.ControllerMode}");
             Shot("preview-pad-5-recap-buttons.png");
@@ -734,7 +651,6 @@ internal static class DevPreview
         }
     }
 
-    /// <summary>"1920x1080" → that size; anything else → null.</summary>
     private static Vector2I? WindowSize(string option)
     {
         string[] parts = option.Split('x');
@@ -789,7 +705,6 @@ internal static class DevPreview
                 Tracker.Note($"history preview: filters {when} [{view.Filter}] showing {HistoryList.Count(view.Runs, view.Filter)} " +
                              $"of {view.Runs.Count}: {string.Join(" | ", entries)}");
             }
-            // A click on a filter (its Pressed signal, as the mouse sends it), then each entry's x before and after.
             async Task<bool> PressFilter(string word, string what)
             {
                 List<Button> before = FilterButtons();
@@ -800,7 +715,7 @@ internal static class DevPreview
                 }
                 float[] xs = before.Select(X).ToArray();
                 target.EmitSignal(BaseButton.SignalName.Pressed);
-                await Frames(3); // the row is rebuilt after the click
+                await Frames(3);
                 await Wait(0.5);
                 CompareX(what, xs, FilterButtons().Select(X).ToArray());
                 LogFilters("after " + what);
@@ -812,7 +727,6 @@ internal static class DevPreview
             CheckHistoryRows(page.Root, "at the start");
             CheckSixPlayers(page.Root);
 
-            // 2: Co-op, Victories and the top teammate.
             await PressFilter(Loc.Text("WHO_CARRIED.history.who.coop"), "Co-op");
             await PressFilter(Loc.Text("WHO_CARRIED.history.result.victories"), "Victories");
             List<Mate> top = mates.Take(HistoryList.TopMates).ToList();
@@ -826,7 +740,6 @@ internal static class DevPreview
             else Tracker.Note("history preview: every top-three teammate is dimmed under Co-op + Victories FAIL");
             Shot("preview-history-2-filtered.png");
 
-            // 3: filters cleared, a teammate chosen from "More", then the menu opened again on them.
             string clear = Loc.Text("WHO_CARRIED.history.clear");
             await PressFilter(clear, "Clear filters");
             string moreWord = Loc.Text("WHO_CARRIED.history.more");
@@ -838,7 +751,7 @@ internal static class DevPreview
                          $"of {Math.Max(0, mates.Count - HistoryList.TopMates)}");
             IReadOnlyList<FilterEntry> menu = HistoryFilters.MenuEntries;
             string? pickedKey = menu.Count == 0 ? null : menu[Math.Min(2, menu.Count - 1)].Key;
-            for (int i = 0; i < 3; i++) page.Command(PadCommand.Down); // the controller's way: the third teammate marked
+            for (int i = 0; i < 3; i++) page.Command(PadCommand.Down);
             page.Command(PadCommand.Save);
             await Frames(3);
             await Wait(0.5);
@@ -854,7 +767,6 @@ internal static class DevPreview
             HistoryFilters.CloseMenu();
             await Frames(2);
 
-            // 4: sorted by Floor, then back to Started with two date groups collapsed.
             await PressFilter(clear, "Clear filters again");
             Click(HeadingCell(page.Root, Loc.Text("WHO_CARRIED.history.col.floor")), "the Floor heading");
             await Wait(0.5);
@@ -873,7 +785,6 @@ internal static class DevPreview
             Tracker.Note($"history preview: collapsed {string.Join(", ", view.Collapsed.Select(g => g.Kind))}");
             Shot("preview-history-4-collapsed.png");
 
-            // 5: hovering the long name (the tooltip shows when a name is cut).
             view.Collapsed.Clear();
             page.Refresh();
             await Wait(0.4);
@@ -891,7 +802,6 @@ internal static class DevPreview
                 await Wait(0.4);
                 longName.EmitSignal(Control.SignalName.MouseEntered);
                 await Frames(2);
-                // The idle real cursor can take hover back a frame later: say it again just before the screenshot.
                 longName.EmitSignal(Control.SignalName.MouseEntered);
                 await Frames(2);
                 PanelContainer? tipBox = page.Root.GetChildren().OfType<PanelContainer>().FirstOrDefault(p => p.ZIndex == 10);
@@ -901,7 +811,6 @@ internal static class DevPreview
             Shot("preview-history-5-tooltip.png");
             longName?.EmitSignal(Control.SignalName.MouseExited);
 
-            // 5b: hovering a crowned player's label (the share shows under the name).
             Label? crowned = Descendants<Control>(page.Root)
                 .Where(c => c.Name.ToString() == "Crown" && c.IsVisibleInTree() && Ancestor<ScrollContainer>(c) != null)
                 .Select(c => c.GetParent().GetParent().GetChildren().OfType<Label>().FirstOrDefault())
@@ -924,7 +833,6 @@ internal static class DevPreview
             Shot("preview-history-5b-crown.png");
             crowned?.EmitSignal(Control.SignalName.MouseExited);
 
-            // 6 and 7: the run with no run.json, and the one that can't be read, chosen as the controller would.
             async Task Choose(Func<RunEntry, bool> which, string what, string file)
             {
                 IReadOnlyList<RunEntry> order = HistoryList.Sort(HistoryList.Filter(view.Runs, view.Filter), view.Sort, view.Descending);
@@ -944,7 +852,6 @@ internal static class DevPreview
             await Choose(r => !r.HasInfo && r.Result != RunResult.Unreadable, "no-details", "preview-history-6-nodetails.png");
             await Choose(r => r.Result == RunResult.Unreadable, "unreadable", "preview-history-7-unreadable.png");
 
-            // 8 and 9: one run kept, and none.
             view.Runs = new[] { runs[0] };
             view.Filter = new HistoryFilter();
             view.Selected = null;
@@ -963,7 +870,6 @@ internal static class DevPreview
             layer = null;
             await Frames(3);
 
-            // 10: the sample recap opened as an older run is (both buttons, the older run's title, the no-details note).
             DateTime started = today.AddDays(-5).AddHours(22).AddMinutes(5);
             string title = Loc.Text("WHO_CARRIED.history.title_old", RecapTexts.Result(sample.View).Text,
                 HistoryText.Day(started, today), HistoryText.Time(started));
@@ -989,7 +895,6 @@ internal static class DevPreview
         }
     }
 
-    /// <summary>Logs each filter's x before and after a change, and PASS when none of the entries there before moved.</summary>
     private static void CompareX(string what, float[] before, float[] after)
     {
         int shared = Math.Min(before.Length, after.Length);
@@ -999,7 +904,6 @@ internal static class DevPreview
                      $"({before.Length} -> {after.Length} entries) {(same ? "PASS" : "FAIL")}");
     }
 
-    /// <summary>A click on a heading or a date group, as the mouse sends it to the control's own input.</summary>
     private static void Click(Control? control, string what)
     {
         if (control == null)
@@ -1010,10 +914,6 @@ internal static class DevPreview
         control.EmitSignal(Control.SignalName.GuiInput, new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true });
     }
 
-    /// <summary>
-    /// The rows' grid, on every row that shows: portraits one size on one centre line, equal gaps between slots, labels
-    /// on one line, the first portrait under the "Who played" heading, and at most one crown, always on a portrait.
-    /// </summary>
     private static void CheckHistoryRows(Control page, string when)
     {
         int rows = 0, failed = 0;
@@ -1050,7 +950,6 @@ internal static class DevPreview
         Tracker.Note($"history preview: rows {when}: {rows} rows checked, {failed} problems {(rows > 0 && failed == 0 ? "PASS" : "FAIL")}");
     }
 
-    /// <summary>The six-player sample row: its top dealer (Ash, fifth) has a slot and the crown; Sam gave up the slot.</summary>
     private static void CheckSixPlayers(Control page)
     {
         HBoxContainer? crowded = Descendants<HBoxContainer>(page)
@@ -1062,7 +961,6 @@ internal static class DevPreview
                      $"({(crownedName == "Ash" && !shown.Contains("Sam") ? "PASS" : "FAIL")})");
     }
 
-    /// <summary>A sorting heading's clickable cell, found by its word (the headings are in capitals).</summary>
     private static Control? HeadingCell(Control page, string word)
     {
         Label? label = Descendants<Label>(page).FirstOrDefault(l => string.Equals(l.Text, word, StringComparison.OrdinalIgnoreCase));
@@ -1071,7 +969,6 @@ internal static class DevPreview
         return null;
     }
 
-    /// <summary>The older run's top row: where each stone sits against the stage, the note, and where the tab's content begins.</summary>
     private static void LogOlderRunTop(PanelHandle recap, string note)
     {
         if (recap.Root.FindChild("RecapLatestRun", true, false) is not Button latest || latest.GetParent() is not Control nav
@@ -1106,7 +1003,6 @@ internal static class DevPreview
                      $"on one line {noteLabel?.Size.Y < 30}");
     }
 
-    /// <summary>Every descendant of a type, in tree order (controls made in code have no owner, so FindChildren misses them).</summary>
     private static IEnumerable<T> Descendants<T>(Node node) where T : Node
     {
         foreach (Node child in node.GetChildren())
@@ -1123,11 +1019,6 @@ internal static class DevPreview
         return null;
     }
 
-    /// <summary>
-    /// About 46 made-up runs, newest first, as the mockup has them: the four base characters, a long name, a teammate
-    /// renamed (Sammich, now Sam), a character whose mod is off, a run with no run.json, one that can't be read, a six-player lobby, and
-    /// thirty older runs with 36 more teammates (40 named teammates in all). Ids and names are made up.
-    /// </summary>
     private static IReadOnlyList<RunEntry> HistoryRuns(CharacterModel[] characters, DateTime today)
     {
         var looks = new Dictionary<char, (string Id, string Name, string Hex)>();
@@ -1136,10 +1027,9 @@ internal static class DevPreview
             CharacterModel c = characters[i % characters.Length];
             looks["gpor"[i]] = (c.Id.Entry, GameReader.CharacterName(c), GameReader.CharacterHex(c, i));
         }
-        looks['?'] = ("WHOCARRIED_PREVIEW_MISSING", "Missing Hero", "8d99a9"); // a modded character whose mod is off
-        looks['-'] = ("", "", "");                                             // no run.json: characters not saved
+        looks['?'] = ("WHOCARRIED_PREVIEW_MISSING", "Missing Hero", "8d99a9");
+        looks['-'] = ("", "", "");
 
-        // One made-up Steam id per person; Sammich is Sam's old name, so they share one.
         var ids = new Dictionary<string, string>();
         string IdOf(string who)
         {
@@ -1156,7 +1046,7 @@ internal static class DevPreview
             DateTime started = today.AddDays(-daysAgo) + TimeSpan.Parse(time, System.Globalization.CultureInfo.InvariantCulture);
             string seed = $"PREVIEW{runs.Count:D2}";
             string name = started.ToString("yyyy-MM-dd_HHmm", System.Globalization.CultureInfo.InvariantCulture) + "_" + seed;
-            string folder = Path.Combine("preview", name); // never read: the page only shows its name
+            string folder = Path.Combine("preview", name);
             if (result == 'X')
             {
                 runs.Add(new RunEntry(folder, name, started, started, RunResult.Unreadable, new List<RunPlayer>(), 0, null, null,
@@ -1177,13 +1067,11 @@ internal static class DevPreview
                 !noInfo, true, seed, noInfo ? "" : ModEntry.GameVersion(), noInfo ? "" : ModEntry.Version, noInfo ? 0 : 2));
         }
 
-        IdOf("Mika"); // you, first in every party
-        // The latest run is the recap sample's run: the same characters as there (Ash has the first, Mika the second).
+        IdOf("Mika");
         Add(0, "20:14", 'V', 43, "1:21:39", 6, new[] { ("Mika", 'p'), ("Jo", 'r'), ("Sam", 'o'), ("Ash", 'g') }, new[] { 3578, 3185, 3145, 2462 });
         Add(0, "18:02", 'D', 17, "0:34:10", 6, new[] { ("Mika", 'o') }, new[] { 2104 });
         Add(1, "21:40", 'D', 31, "0:58:02", 5, new[] { ("Mika", 'p'), ("Jo", 'g') }, new[] { 3902, 3510 });
         Add(2, "22:05", 'V', 43, "1:30:12", 5, new[] { ("Mika", 'r'), ("Sam", 'g'), ("Ash", 'o'), ("Jo", 'p') }, new[] { 2877, 4120, 3301, 2790 });
-        // A six-player lobby whose top dealer (Ash) is fifth: they take a slot, and "+N" never wears the crown.
         Add(3, "21:17", 'D', 8, "0:19:26", 10, new[] { ("Mika", 'g'), ("Centurion_X", 'r'), ("Jo", 'p'), ("Sam", 'o'), ("Ash", 'r'), ("Pim", 'g') },
             new[] { 610, 940, 702, 655, 1188, 590 });
         Add(4, "15:48", 'D', 9, "0:12:40", 0, new[] { ("Mika", 'g') }, new[] { 612 });
@@ -1195,12 +1083,10 @@ internal static class DevPreview
         Add(27, "18:36", 'D', 12, "0:17:55", 3, new[] { ("Mika", 'p'), ("Sammich", 'o') }, new[] { 1012, 878 });
         Add(29, "18:37", 'D', 26, "0:49:30", 3, new[] { ("Mika", 'r'), ("Jo", 'g') }, new[] { 2790, 3315 });
         Add(30, "21:02", 'V', 43, "1:19:08", 2, new[] { ("Mika", 'g'), ("Sammich", 'r') }, new[] { 6480, 5122 });
-        // No run.json: the numbers are there, the characters aren't, and a name shows only if that id is in another run.
         Add(31, "20:41", 'D', 29, "0:52:16", null, new[] { ("Mika", '-'), ("Jo", '-'), (Unknown, '-') }, new[] { 2644, 2380, 2105 }, noInfo: true);
         Add(33, "19:22", 'X', 0, "0:00:00", null, Array.Empty<(string, char)>(), Array.Empty<int>());
         Add(36, "10:32", 'D', 20, "0:38:44", 2, new[] { ("Mika", 'o') }, new[] { 2933 });
 
-        // Thirty older runs with 36 more teammates, for a long list and a long "More" menu.
         string[] pool =
         {
             "Pim", "Dax", "Noodle", "Quill", "Vex", "Tamsin", "Orrin", "Bex", "Kito", "Lune", "Marrow", "Fenn", "Zuzu", "Ibis", "Corvo", "Wren",
@@ -1227,7 +1113,6 @@ internal static class DevPreview
         return runs.OrderByDescending(r => r.Started).ThenByDescending(r => r.Name, StringComparer.Ordinal).ToList();
     }
 
-    /// <summary>Moves a virtual mouse over the chart so the screenshot shows the hover readout.</summary>
     private static void SimulateHover(Node tabs)
     {
         if (tabs.FindChild(TimelineTab.HoverLayerName, recursive: true, owned: false) is not Control layer)
@@ -1243,7 +1128,6 @@ internal static class DevPreview
                      $"pushed {motion.Position}, hovered before {under?.Name}, after {layer.GetViewport().GuiGetHoveredControl()?.Name}");
     }
 
-    /// <summary>A sample debuff named the way the game names it (falls back to the given label).</summary>
     private static SourceRef Debuff(string id, string fallback)
     {
         string label = fallback;
@@ -1254,7 +1138,6 @@ internal static class DevPreview
         }
         catch (Exception)
         {
-            // keep the fallback
         }
         return new SourceRef(SourceKind.Power, id, label);
     }
@@ -1275,13 +1158,12 @@ internal static class DevPreview
                 .ToList();
         }
 
-        // Sample roles wrap round a smaller party (a lone player gets everyone's debuffs).
         PlayerInfo P(int i) => players[i % players.Count];
         var stats = new RunStats();
         var rng = new Random(7);
-        var help = new Random(11); // its own stream, so the other sample numbers don't change
-        var given = new Random(13); // 1.4.0's kinds of help: their own stream, so the older ones keep their numbers
-        var gifted = new Random(17); // Strength given: its own stream too, so nothing above changes
+        var help = new Random(11);
+        var given = new Random(13);
+        var gifted = new Random(17);
         SourceRef vulnerable = Debuff("VULNERABLE_POWER", GameText.Native("powers", "VULNERABLE_POWER.title", "VULNERABLE_POWER"));
         SourceRef weak = Debuff("WEAK_POWER", GameText.Native("powers", "WEAK_POWER.title", "WEAK_POWER"));
         SourceRef poison = Debuff("POISON_POWER", GameText.Native("powers", "POISON_POWER.title", "POISON_POWER"));
@@ -1313,7 +1195,7 @@ internal static class DevPreview
                 if (fight % 2 == 1)
                     stats.RecordDamage(P(2).NetId, new SourceRef(SourceKind.Power, "DOOM_POWER", GameText.Native("powers", "DOOM_POWER.title", "DOOM_POWER")),
                         rng.Next(20, 60) * act);
-                stats.RecordPetTanked(P(2).NetId, rng.Next(0, 12) * act); // Osty soaking hits
+                stats.RecordPetTanked(P(2).NetId, rng.Next(0, 12) * act);
                 stats.RecordDamage(P(3).NetId, new SourceRef(SourceKind.Orb, "LIGHTNING_ORB", GameText.Native("orbs", "LIGHTNING_ORB.title", "LIGHTNING_ORB")), rng.Next(6, 24) * act);
 
                 stats.RecordDebuffApplied(P(0).NetId, vulnerable, rng.Next(2, 5));
@@ -1351,10 +1233,6 @@ internal static class DevPreview
                 stats.RecordCardGeneration(P(2).NetId, P(2).NetId, soul, 2);
                 stats.RecordCardGeneration(P(2).NetId, P(3).NetId, soul, 2);
                 if (fight % 2 == 0) stats.RecordCardCreated(P(2).NetId, new SourceRef(SourceKind.Card, "SOVEREIGN_BLADE", GameText.Native("cards", "SOVEREIGN_BLADE.title", "SOVEREIGN_BLADE")));
-                // Co-op help: everyone gives the next player round a bit of everything, each leaning on one kind so
-                // every support award has a clear winner. Cards are made for the teammate, as in the game, so Cards
-                // given adds up to each player's Cards. In a solo preview these are gifts to yourself, which don't
-                // count, so Support says what it's for instead.
                 for (int i = 0; i < 4; i++)
                 {
                     ulong from = P(i).NetId, to = P(i + 1).NetId;
@@ -1370,9 +1248,7 @@ internal static class DevPreview
             }
         }
 
-        // A close call for "Clutch", and the game's badges as a finished run would have them.
         stats.RecordHp(P(2).NetId, 6, 72);
-        // Co-op deaths: two for one player, one for another, none for the rest (so both card layouts show).
         if (players.Count > 1) stats.RecordDeath(P(1).NetId, 2);
         if (players.Count > 3) stats.RecordDeath(P(3).NetId);
         stats.RecordHpCut(P(0).NetId, new SourceRef(SourceKind.Relic, "FUR_COAT", "Fur Coat"), 312);
@@ -1384,7 +1260,6 @@ internal static class DevPreview
         if (players.Count > 2) stats.SetBadges(P(2).NetId, Array.Empty<EarnedBadge>());
         if (players.Count > 3) stats.SetBadges(P(3).NetId, new[] { B("ELITE", "bronze"), B("SPEEDY", "silver") });
 
-        // Gold has its own random stream, so the other sample numbers don't change.
         var purse = new Random(13);
         Dictionary<ulong, DefenseTotals> defense = players.ToDictionary(
             p => p.NetId, _ => new DefenseTotals(rng.Next(150, 400), rng.Next(60, 200), Gold: purse.Next(450, 1100)));

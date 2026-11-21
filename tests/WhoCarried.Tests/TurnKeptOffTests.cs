@@ -24,7 +24,6 @@ public static class TurnKeptOffTests
         var kept = new TurnKeptOff<string>();
         TurnKept hit = kept.Hit("A", "A", block: 0, hp: 50,
             HitSizes.FromFigures(12m, new[] { 0.75m }, 4m, 0.75m, Array.Empty<decimal>()));
-        // Exact 4.5 and 3.5: the tie goes to Weak.
         Credits(5, 3, 0, hit, "20 damage cut to 12");
         Check.True(hit.Counted, "every size known");
     }
@@ -32,7 +31,6 @@ public static class TurnKeptOffTests
     [Test]
     public static void ThreeKindsAddUpToTheBareHit()
     {
-        // 21 base, Weak, 5 Strength taken off, Guarded ×0.5. Exact 23/6, 17/6, 50/6.
         var kept = new TurnKeptOff<string>();
         TurnKept hit = kept.Hit("A", "A", 0, 100, S(6m, 8m, 7.875m, 10.5m, 12m, 16m, 15.75m, 21m));
         Credits(4, 3, 8, hit, "21 cut to 6");
@@ -54,7 +52,6 @@ public static class TurnKeptOffTests
         var kept = new TurnKeptOff<string>();
         decimal?[] sizes = WeakOn(3m, 4m);
         Credits(1, 0, 0, kept.Hit("A", "A", 3, 1, sizes), "dead without Weak, alive really");
-        // Really: 3 block gone, the last HP goes now. Without Weak they were already dead.
         Credits(-1, 0, 0, kept.Hit("A", "A", 0, 1, sizes), "dead either way");
     }
 
@@ -63,7 +60,6 @@ public static class TurnKeptOffTests
     {
         var kept = new TurnKeptOff<string>();
         Credits(0, 0, 0, kept.Hit("A", "A", 10, 50, WeakOn(6m, 8m)), "both blocked");
-        // Real: 8 into 4 → 4. Without Weak: 8 into 2 → 6.
         TurnKept second = kept.Hit("A", "A", 4, 50, All(8m));
         Credits(2, 0, 0, second, "an unweakened enemy");
         Check.Equal(2, second.WeakBlock, "the block the Weak version had");
@@ -75,7 +71,6 @@ public static class TurnKeptOffTests
     {
         var kept = new TurnKeptOff<string>();
         kept.Hit("A", "A", 10, 50, WeakOn(6m, 8m));
-        // Real 4 + 10 gained: real 6 into 14, without Weak 8 into 12.
         TurnKept second = kept.Hit("A", "A", 14, 50, WeakOn(6m, 8m));
         Credits(0, 0, 0, second, "both blocked");
         Check.Equal(12, second.WeakBlock, "the gain reached the Weak version");
@@ -100,7 +95,6 @@ public static class TurnKeptOffTests
         TurnKept first = kept.Hit("A", "A", 10, 50, S(6m, 8m, null, 8m, 6m, 8m, null, 8m));
         Credits(0, 0, 0, first, "not counted");
         Check.True(!first.Counted, "a size was unknown");
-        // Version 2 took the real 6, so it has 4 block like the real one; the Weak versions have 2.
         TurnKept second = kept.Hit("A", "A", 4, 50, All(8m));
         Credits(2, 0, 0, second, "measured from the moved versions");
         Check.Equal(4, second.StrengthBlock, "version 2 took the real size");
@@ -111,7 +105,6 @@ public static class TurnKeptOffTests
     public static void AnUnknownSizeLeavesTheRunningTotalsAlone()
     {
         var kept = new TurnKeptOff<string>();
-        // Would be Weak 4.5 / Strength 3.5 if counted.
         decimal?[] unknown = S(12m, 16m, 15m, 20m, 12m, 16m, 15m, null);
         Credits(0, 0, 0, kept.Hit("A", "A", 0, 1000, unknown), "not counted");
         kept.TurnStarted();
@@ -124,7 +117,6 @@ public static class TurnKeptOffTests
     {
         var kept = new TurnKeptOff<string>();
         Credits(0, 0, 0, kept.Hit("A", "pet", 10, 20, WeakOn(6m, 8m)), "the pet's hit blocked");
-        // The owner's hit meets the block the pet's versions left: 8 into 4 really, into 2 without Weak.
         Credits(2, 0, 0, kept.Hit("A", "A", 4, 50, All(8m)), "the owner's hit");
     }
 
@@ -132,7 +124,6 @@ public static class TurnKeptOffTests
     public static void APetsHpIsItsOwn()
     {
         var kept = new TurnKeptOff<string>();
-        // The pet dies without Weak; the owner's HP is untouched there.
         kept.Hit("A", "pet", 0, 5, WeakOn(4m, 6m));
         Credits(2, 0, 0, kept.Hit("A", "A", 0, 50, WeakOn(4m, 6m)), "the owner alive in every version");
     }
@@ -144,7 +135,6 @@ public static class TurnKeptOffTests
         TurnKept pets = kept.Hit("A", "pet", 10, 20, S(6m, null, 6m, null, 6m, null, 6m, null));
         Credits(0, 0, 0, pets, "not counted");
         Check.True(!pets.Counted, "the Weak versions' size was unknown");
-        // Every version took the real 6 off the owner's block, so the owner's hit meets 4 everywhere.
         TurnKept owners = kept.Hit("A", "A", 4, 50, All(8m));
         Credits(0, 0, 0, owners, "the owner's hit");
         Check.Equal(4, owners.WeakBlock, "the Weak version's block moved by the real hit");
@@ -155,9 +145,7 @@ public static class TurnKeptOffTests
     public static void ADeadVersionStaysDeadWhenTheRealHpRises()
     {
         var kept = new TurnKeptOff<string>();
-        // 5 HP: really 3 off; without Weak, 6 kills.
         Credits(2, 0, 0, kept.Hit("A", "A", 0, 5, WeakOn(3m, 6m)), "dead without Weak");
-        // Healed to 20 before the next hit: the version without Weak is still dead and loses nothing.
         Credits(-4, 0, 0, kept.Hit("A", "A", 0, 20, All(4m)), "the dead version takes nothing");
         kept.TurnStarted();
         Credits(3, 0, 0, kept.Hit("A", "A", 0, 16, WeakOn(3m, 6m)), "alive again next turn");

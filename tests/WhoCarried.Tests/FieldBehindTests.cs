@@ -2,16 +2,10 @@ using WhoCarried.Core;
 
 namespace WhoCarried.Tests;
 
-/// <summary>
-/// A card's real owner is the game's private field behind CardModel.Owner. Another mod can patch the getter to name
-/// someone else for a while (Guard Allies names the teammate a card is aimed at while it plays), so credit reads the
-/// field. In the game itself the getter only returns the field, so both must agree there.
-/// </summary>
 public static class FieldBehindTests
 {
     private sealed class Person(string name) { public string Name { get; } = name; }
 
-    /// <summary>Shaped like the game's card: a private field, and a getter that asserts before returning it.</summary>
     private class Card
     {
         private Person? _owner;
@@ -20,7 +14,6 @@ public static class FieldBehindTests
 
         public Card(Person? owner) => _owner = owner;
 
-        // What another mod's postfix on the getter amounts to: a different answer while the card is "lent".
         public Person? Owner
         {
             get
@@ -33,10 +26,8 @@ public static class FieldBehindTests
 
     private sealed class CharacterCard(Person? owner) : Card(owner);
 
-    /// <summary>A game version where the field got another name: only the property is left.</summary>
     private sealed class Renamed(Person owner) { private readonly Person _holder = owner; public Person Owner => _holder; }
 
-    /// <summary>A field of the right name but not the property's type.</summary>
     private sealed class WrongType(Person owner)
     {
         private readonly string _owner = "not a person";
@@ -74,7 +65,6 @@ public static class FieldBehindTests
     [Test]
     public static void ACardThePropertyRefusesHasTheFieldsNullNotAnError()
     {
-        // The game's getter asserts the card is mutable; canonical cards have no owner either way.
         Func<Card, Person?> owner = FieldBehind.Reader<Card, Person>("Owner", "_owner");
         Check.Equal(null, owner(new Card(null) { Immutable = true }), "canonical card");
     }

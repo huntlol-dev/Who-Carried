@@ -2,7 +2,6 @@ using WhoCarried.Core;
 
 namespace WhoCarried.Tests;
 
-/// <summary>The scoreboard's hand of cards must never reach up into the panel's tabs, at rest or hovered.</summary>
 public static class HandLayoutTests
 {
     private static float Highest(int n, float top, bool hovered)
@@ -16,9 +15,6 @@ public static class HandLayoutTests
     [Test]
     public static void ReachMatchesWhereTheCardsWereMeasuredOnScreen()
     {
-        // Preview at 2560x1440 (1.6 screen pixels per design pixel), four players, cards at rest: the third card's
-        // gem topped out at about 200 screen pixels, just under the line below the tabs (124 design = 198 screen): 127.4
-        // design. The gem was raised 0.5 em on 2026-11-15 to clear the picture's corner, which puts it at 119.2.
         (float w, HandLayout.Slot[] slots) = HandLayout.Layout(4, 1200, HandLayout.PreferredTop);
         Check.Near(119.2, HandLayout.Reach(w, slots[2], hovered: false), "third card's gem", tolerance: 0.5);
     }
@@ -57,8 +53,6 @@ public static class HandLayoutTests
     [Test]
     public static void OneAndTwoPlayerHandsBarelyMove()
     {
-        // Their cards sit low already. Since the gem was raised clear of the picture's corner (2026-11-15) both hands drop
-        // about 12; the previews showed the solo badges clear of the climb and the 2-player badges clear of the note.
         Check.True(HandLayout.TopClearOfTabs(1, 1200) - HandLayout.PreferredTop < 13, "1 player");
         Check.True(HandLayout.TopClearOfTabs(2, 1200) - HandLayout.PreferredTop < 13, "2 players");
     }
@@ -94,7 +88,6 @@ public static class HandLayoutTests
     {
         (float w, HandLayout.Slot[] slots) = HandLayout.Layout(4, 1200, 148);
         Check.Equal(292f, w, "card width");
-        // Three steps of 256 plus a card is 1060 wide, centred in 1200: the hand starts at 70.
         Check.Equal(new HandLayout.Slot(70f, 162f, -5f, 1.06f), slots[0], "the leader: tilted, raised, bigger");
         Check.Equal(new HandLayout.Slot(582f, 152f, 1.7f, 1f), slots[2], "third card");
     }

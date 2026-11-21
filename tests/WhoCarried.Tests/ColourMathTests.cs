@@ -3,7 +3,6 @@ using static WhoCarried.Core.ColourMath;
 
 namespace WhoCarried.Tests;
 
-/// <summary>Hex, the readability rule, HSL and ΔE: the numbers the player shades are built on.</summary>
 public static class ColourMathTests
 {
     [Test]
@@ -21,7 +20,6 @@ public static class ColourMathTests
     [Test]
     public static void ReadableMatchesTheRecapsOldAccentRule()
     {
-        // Accent mixed 15% toward white until luminance reached 0.45. Ironclad's red sits just under it: one mix.
         Rgb red = Parse("d85a30")!.Value;
         Check.True(Luminance(red) < ReadableLuminance, "Ironclad starts under the line");
         Check.Equal("de734f", Readable("d85a30"), "one mix toward white");

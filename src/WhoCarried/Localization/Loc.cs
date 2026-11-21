@@ -3,7 +3,6 @@ using System.Text.Json;
 
 namespace WhoCarried.Localization;
 
-/// <summary>Small, game-independent formatting boundary. The game supplies lookup and culture.</summary>
 public static class Loc
 {
     public static Func<string, string?>? Lookup { get; set; }
@@ -23,12 +22,12 @@ public static class Loc
     {
         string? translated = null;
         try { translated = Lookup?.Invoke(key); }
-        catch (Exception) { /* Game tables may not be ready during startup. */ }
+        catch (Exception) { }
         foreach (string? template in new[] { translated, English.GetValueOrDefault(key) })
         {
             if (string.IsNullOrWhiteSpace(template)) continue;
             try { return string.Format(Culture, template, args); }
-            catch (FormatException) { /* A broken translation must not hide the panel. */ }
+            catch (FormatException) { }
         }
         return $"[{key}]";
     }

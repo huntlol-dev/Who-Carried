@@ -2,7 +2,6 @@ using WhoCarried.Core;
 
 namespace WhoCarried.Tests;
 
-/// <summary>The copied picture's size, and the rows and columns its parts get.</summary>
 public static class ShareLayoutTests
 {
     [Test]

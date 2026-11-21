@@ -9,12 +9,10 @@ public sealed record HistoryFilter(WhoFilter Who = WhoFilter.All, RunResult? Res
 {
     public bool Any => Who != WhoFilter.All || Result != null || MateId != null;
 
-    /// <summary>Solo has no teammates, so it clears the chosen mate.</summary>
     public HistoryFilter WithWho(WhoFilter who) => this with { Who = who, MateId = who == WhoFilter.Solo ? null : MateId };
 
     public HistoryFilter ToggleResult(RunResult result) => this with { Result = Result == result ? null : result };
 
-    /// <summary>Choosing a mate while Solo switches to All; choosing the same mate again clears it.</summary>
     public HistoryFilter ToggleMate(string id) => MateId == id
         ? this with { MateId = null }
         : this with { MateId = id, Who = Who == WhoFilter.Solo ? WhoFilter.All : Who };
@@ -30,7 +28,6 @@ public sealed record HistoryFilter(WhoFilter Who = WhoFilter.All, RunResult? Res
     }
 }
 
-/// <summary>Name comes from their most recently played run; "" if never known.</summary>
 public sealed record Mate(string Id, string Name, int Runs);
 
 public sealed record RowSlots(IReadOnlyList<RunPlayer> Shown, IReadOnlyList<RunPlayer> Hidden);
@@ -45,7 +42,6 @@ public static class HistoryList
 
     public static int Count(IReadOnlyList<RunEntry> runs, HistoryFilter filter) => runs.Count(filter.Matches);
 
-    /// <summary>Everyone you've played with, most runs together first, then by name. Counts ignore the current filter.</summary>
     public static IReadOnlyList<Mate> Mates(IReadOnlyList<RunEntry> runs)
     {
         var counts = new Dictionary<string, int>();
@@ -70,7 +66,6 @@ public static class HistoryList
             .ToList();
     }
 
-    /// <summary>The name a player goes by now, or null when the given name is already it or none is known.</summary>
     public static string? RenamedTo(IReadOnlyList<Mate> mates, RunPlayer player)
     {
         if (player.Id.Length == 0) return null;
@@ -79,11 +74,6 @@ public static class HistoryList
         return mate.Name;
     }
 
-    /// <summary>
-    /// Teammates for a row: all of them up to three; past three, two shown and the rest hidden. Whoever dealt the most
-    /// (<see cref="RunEntry.Top"/>) is never hidden: if they'd be past the shown two, they take the second slot. They
-    /// are matched by position, since two players can be equal by value.
-    /// </summary>
     public static RowSlots Slots(RunEntry run)
     {
         var mates = run.Players.Skip(1).ToList();
@@ -96,9 +86,6 @@ public static class HistoryList
             Enumerable.Range(0, mates.Count).Where(i => !shown.Contains(i)).Select(i => mates[i]).ToList());
     }
 
-    /// <summary>
-    /// Runs with no value for the chosen column (unreadable, floor unknown, ascension not saved) always come last.
-    /// </summary>
     public static IReadOnlyList<RunEntry> Sort(IReadOnlyList<RunEntry> runs, HistorySort by, bool descending)
     {
         if (by == HistorySort.Started)
@@ -122,7 +109,6 @@ public static class HistoryList
         return ordered.Concat(runs.Where(r => Value(r) == null).OrderByDescending(r => r.Started)).ToList();
     }
 
-    /// <summary>Calendar dates, not 24-hour spans. A start after <paramref name="today"/> (a clock set forward) counts as today.</summary>
     public static DateGroup GroupOf(DateTime started, DateTime today)
     {
         int daysAgo = (today.Date - started.Date).Days;
@@ -132,7 +118,6 @@ public static class HistoryList
         return new DateGroup(DateGroupKind.Month, started.Year, started.Month);
     }
 
-    /// <summary>The selection after the visible rows changed: kept if still visible, otherwise the first visible, otherwise null.</summary>
     public static string? Select(IReadOnlyList<RunEntry> visible, string? selected)
     {
         if (selected != null && visible.Any(r => r.Name == selected)) return selected;

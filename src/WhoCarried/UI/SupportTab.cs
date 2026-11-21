@@ -4,9 +4,6 @@ using WhoCarried.Localization;
 
 namespace WhoCarried.UI;
 
-/// <summary>
-/// What each player gave their teammates, kind by kind, then the cards they made for them.
-/// </summary>
 internal static class SupportTab
 {
     public static Control Create(Kit k, RecapView view, Live live, PadTab? pad = null)
@@ -45,7 +42,6 @@ internal static class SupportTab
         {
             shown.Visible = v.HasSupport;
             cardsGiven.Visible = v.HasCardGifts;
-            // A solo player has no one to give to, so say what Support is rather than "nothing yet".
             empty.Visible = !v.HasSupport;
             empty.Text = v.Support.Count > 1 ? Loc.Text("WHO_CARRIED.empty.support") : Loc.Text("WHO_CARRIED.support.solo");
         }
@@ -54,20 +50,14 @@ internal static class SupportTab
         return tab;
     }
 
-    /// <summary>
-    /// One kind of help: its name, colour, value and picture (given the top giver), and the award its leader can win;
-    /// and the name it goes by on the copied picture, when that differs. The award has a picture of its own.
-    /// </summary>
     private sealed record Kind(string Words, Color Tone, Func<SupportRow, int> Value, Func<Kit, SupportRow, Texture2D?> Art,
                                string Award, string? GivenWords = null);
 
     private static readonly Kind[] Kinds =
     {
-        // Energy wears the gem of whoever gave the most; the colourless one is a grey orb.
         new("WHO_CARRIED.support.energy", RecapTheme.Gold, r => r.Energy,
             (k, top) => k.Icon(RecapTexts.EnergyKey(top.IconKey)) ?? GameArt.Get(GameArt.Energy), AwardBuilder.Battery),
         new("WHO_CARRIED.support.cards", RecapTheme.Text, r => r.Cards, (_, _) => GameArt.Get(GameArt.Cards), AwardBuilder.CarePackage),
-        // On the copied picture the scoreboard cards' own Block chip (enemy block knocked off) sits just above.
         new("WHO_CARRIED.support.block", RecapTheme.Blocked, r => r.Block, (_, _) => GameArt.Get(GameArt.Block), AwardBuilder.Bodyguard,
             "WHO_CARRIED.support.block_given"),
         new("WHO_CARRIED.support.protection", RecapTheme.Relic, r => r.Protection, (_, _) => GameArt.Get(GameArt.Covered),
@@ -79,21 +69,13 @@ internal static class SupportTab
         new("WHO_CARRIED.support.draws", RecapTheme.Teal, r => r.Draws, (_, _) => GameArt.Get(GameArt.DrawPile), AwardBuilder.Playmaker),
     };
 
-    /// <summary>A high five, heading what players gave their teammates: the kinds of help below each have their own picture.</summary>
     public static Texture2D? HeadingArt() => GameArt.Get(GameArt.HighFive);
 
-    /// <summary>How many kinds of help anyone gave: the number of cards <see cref="Cards"/> shows.</summary>
     public static int KindsGiven(RecapView view) => Kinds.Count(kind => Givers(view, kind).Count > 0);
 
-    /// <summary>The players who gave this kind of help, most first.</summary>
     private static List<SupportRow> Givers(RecapView view, Kind kind) =>
         view.Support.Where(r => kind.Value(r) > 0).OrderByDescending(kind.Value).ToList();
 
-    /// <summary>
-    /// The cards in a grid, in the order of <see cref="Kinds"/>. Compact (the saved image) drops the award line and uses
-    /// small cards, a row's worth across. The copied picture keeps the tab's sizes, but drops the award line
-    /// (<paramref name="showAwards"/>) and names a kind as given where that reads better (<paramref name="givenTitles"/>).
-    /// </summary>
     public static Control Cards(Kit k, RecapView view, float width, int columns, Live? live, bool compact = false,
                                 bool showAwards = true, bool givenTitles = false)
     {
@@ -104,7 +86,6 @@ internal static class SupportTab
         float cardW = (width - gap * (columns - 1)) / columns;
         string built = "";
 
-        // Rebuilt only when which kinds show, or who gave them in what order, changes; otherwise the numbers just move.
         static string Signature(RecapView v) =>
             string.Join("|", Kinds.Select(kind => string.Join(",", Givers(v, kind).Select(r => r.Label))));
 
@@ -157,8 +138,6 @@ internal static class SupportTab
         title.AddChild(Kit.Center(total));
         column.AddChild(title);
 
-        // Whoever gave the most won this kind's award, if they gave enough for it. Built only when it's shown: a
-        // never-parented row and its two labels would leak three nodes per card otherwise.
         HBoxContainer? awardLine = null;
         Label? awardName = null, awardWinner = null;
         if (!compact && showAwards)

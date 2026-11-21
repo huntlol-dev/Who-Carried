@@ -4,7 +4,6 @@ namespace WhoCarried.Core;
 
 public enum RunResult { Victory, Defeat, Unfinished, Unreadable }
 
-/// <summary>Name is "" when not known. CharacterId is "" when not saved.</summary>
 public sealed record RunPlayer(string Id, string Name, string CharacterId, string CharacterName, string ColorHex, int Damage);
 
 public sealed record RunEntry(
@@ -26,14 +25,10 @@ public sealed record RunEntry(
     public bool Solo => Players.Count == 1;
 }
 
-/// <summary>Reads the kept run folders into entries for the history page. Reading never writes, and never throws.</summary>
 public static class RunLibrary
 {
     private const int PrefixLength = 16;
 
-    /// <summary>Every run, newest start first. Names missing from one run are borrowed from the most recent other run with that id.</summary>
-    /// <param name="skip">A folder name not to read or list (the run being played: its files are being written, and
-    /// <see cref="WithNames"/> adds it from memory).</param>
     public static IReadOnlyList<RunEntry> Read(RunFolders runs, string? skip = null)
     {
         var entries = new List<RunEntry>();
@@ -43,7 +38,6 @@ public static class RunLibrary
         return WithNames(entries);
     }
 
-    /// <summary>The entries newest start first, each name missing from one run borrowed from the most recent other run with that id.</summary>
     public static IReadOnlyList<RunEntry> WithNames(IEnumerable<RunEntry> runs)
     {
         List<RunEntry> entries = runs.ToList();
@@ -78,7 +72,6 @@ public static class RunLibrary
         catch (Exception) { return Entry(folder, lastPlayed, null, null, null); }
     }
 
-    /// <summary>The same entry from parts already in memory (the run being played). <paramref name="lastPlayed"/> is local time.</summary>
     public static RunEntry Entry(string folder, DateTime lastPlayed, RunStats? stats, RunInfo? info, RunSummary? summary)
     {
         string name = Path.GetFileName(folder.TrimEnd('\\', '/'));
@@ -123,7 +116,6 @@ public static class RunLibrary
             info != null, summary != null, runKeySeed.Length > 0 ? runKeySeed : nameSeed, gameBuild, modVersion, mods);
     }
 
-    /// <summary>Trims; newlines and tabs become spaces; "" for blank. Markup is left as typed.</summary>
     public static string CleanName(string? name)
     {
         if (string.IsNullOrWhiteSpace(name)) return "";

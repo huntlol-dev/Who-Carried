@@ -5,13 +5,8 @@ using WhoCarried.Localization;
 
 namespace WhoCarried.UI;
 
-/// <summary>
-/// The scoreboard: the party as a hand of cards (the leader first, bigger and foil), each player's top sources down
-/// the right, and the climb along the bottom. A lone player gets one big card and a "Your run" panel beside it.
-/// </summary>
 internal static class ScoreboardTab
 {
-    /// <param name="savedNote">An older run's "weren't saved" note, put on the line under the cards with the others.</param>
     public static Control Create(Kit k, RecapView view, Live live, bool deal, PadTab? pad = null, string? savedNote = null)
     {
         Control tab = k.Box(RecapPanel.DesignW, RecapPanel.DesignH);
@@ -23,7 +18,7 @@ internal static class ScoreboardTab
 
         Label note = k.Text("", 14, RecapTheme.Muted);
         note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        tab.AddChild(k.At(note, 40, 648, 1120, -1)); // under the lowest badges of a 2-card hand
+        tab.AddChild(k.At(note, 40, 648, 1120, -1));
         void Note(RecapView v)
         {
             BarRow? unattributed = v.Overview.FirstOrDefault(r => r.Share == null);
@@ -44,17 +39,12 @@ internal static class ScoreboardTab
 
     public static List<BarRow> Players(RecapView view) => view.Overview.Where(r => r.Share != null).ToList();
 
-    /// <summary>
-    /// The player cards. Live: numbers count up, and when the ranking changes the cards glide to their new places
-    /// (the new leader turns foil).
-    /// </summary>
     private sealed class Hand
     {
         private readonly Kit _k;
         private readonly Control _table;
         private readonly Dictionary<string, PlayerCard> _cards = new();
 
-        /// <summary>The cards in scoreboard order, as the controller steps through them.</summary>
         private readonly List<PlayerCard> _order = new();
 
         private bool _deal;
@@ -71,9 +61,7 @@ internal static class ScoreboardTab
             List<BarRow> players = Players(view);
             int n = players.Count;
             if (n == 0) return;
-            // Low enough that no card, even hovered, reaches up into the tabs.
             (float w, HandLayout.Slot[] slots) = HandLayout.Layout(n, 1200, HandLayout.TopClearOfTabs(n, 1200));
-            // A different party size (a player joined mid-run) re-deals the hand at the new size.
             if (_cards.Count > 0 && (_cards.Count != n || _cards.Values.Any(c => Math.Abs(c.Width - w) > 0.1f) || players.Any(p => !_cards.ContainsKey(p.Label))))
             {
                 foreach (PlayerCard old in _cards.Values) old.Face.Root.QueueFree();
@@ -98,13 +86,11 @@ internal static class ScoreboardTab
             _deal = false;
         }
 
-        /// <summary>The cards for the controller: selecting one lifts it as hover does and sets the others down.</summary>
         public PadRow Row() => new(() => _order.Count, () => 0,
             i => { for (int j = 0; j < _order.Count; j++) _order[j].Face.SetLifted(j == i); },
             () => { foreach (PlayerCard card in _order) card.Face.SetLifted(false); });
     }
 
-    /// <summary>One player's card on the scoreboard (and in the saved image).</summary>
     internal sealed class PlayerCard
     {
         private readonly Kit _k;
@@ -114,14 +100,12 @@ internal static class ScoreboardTab
         private readonly TextureRect _blockIcon;
         private readonly bool _solo;
 
-        /// <param name="foilAt">Holds the leader's foil still (the saved image); -1 animates it.</param>
         public PlayerCard(Kit k, RecapView view, BarRow row, float width, int n, float foilAt = -1)
         {
             _k = k;
             _solo = n == 1;
             Width = width;
             Color color = RecapTheme.FromHex(row.ColorHex);
-            // A modded character without select-screen art shows its icon on a glow of its colour instead.
             Texture2D? portrait = k.Icon(RecapTexts.PortraitKey(row.IconKey));
             Face = new CardFace(k, new CardSpec(width, color, row.Label,
                 Portrait: portrait, Art: portrait == null ? k.Icon(row.IconKey) : null, Gem: k.Icon(RecapTexts.EnergyKey(row.IconKey)),
@@ -130,7 +114,6 @@ internal static class ScoreboardTab
             VBoxContainer body = Face.Body;
 
             _number = new LiveNumber(k.Strong("", em * 3.2f), row.Value, tight: true, maxWidth: k.U(width * 0.76f), minSize: k.F(em * 2));
-            // Room above the number: the lines below carry their font's space under the text, so a centred block sits high.
             body.AddChild(Pad(_number.Control, em * 0.6f));
             Label caption = k.Caps(Loc.Text("WHO_CARRIED.stat.damage"), em * 0.72f, RecapTheme.Caption, em * 0.16f);
             caption.HorizontalAlignment = HorizontalAlignment.Center;
@@ -175,13 +158,11 @@ internal static class ScoreboardTab
             _number.Set(row.Value);
             Face.SetGemText((rank + 1).ToString());
             Face.SetPlaque(row.Award.Length == 0 ? "" : Loc.Text(row.Award));
-            // Deaths as a skull and a count on the picture, so the text box below stays the same with or without them.
             Face.SetTally(GameArt.Get(GameArt.Skull), row.Deaths > 0 ? Kit.Num(row.Deaths) : "");
             Face.SetBadges(row.BadgeList);
             _share.Text = row.Share is double s ? $"{Math.Round(s * 100):0}%" : "";
             _shareChip.Visible = n > 1;
             _block.Text = Loc.Text("WHO_CARRIED.stat.block_amount", Kit.Num(row.BlockRemoved), GameText.Block);
-            // No block knocked off: greyed, so the eye goes to the numbers that happened. It keeps its place.
             bool none = row.BlockRemoved == 0;
             _block.AddThemeColorOverride("font_color", none ? RecapTheme.Faint : RecapTheme.Green);
             _blockIcon.Modulate = none ? new Color(0.6f, 0.6f, 0.6f, 0.55f) : Colors.White;
@@ -208,7 +189,6 @@ internal static class ScoreboardTab
             Placed = true;
         }
 
-        /// <summary>Deals the card in from below the table, one after another (once the card is on screen).</summary>
         public void DealIn(int index)
         {
             Control root = Face.Root;
@@ -229,7 +209,6 @@ internal static class ScoreboardTab
             root.Modulate = new Color(1, 1, 1, 0);
             Tween tween = root.CreateTween().SetParallel().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Back);
             double delay = 0.06 + index * 0.08;
-            // No overshoot on the way up: a bounce would carry the card over the tabs.
             tween.TweenProperty(root, "position", target, 0.5).SetDelay(delay).SetTrans(Tween.TransitionType.Quint);
             tween.TweenProperty(root, "rotation", rotation, 0.5).SetDelay(delay);
             tween.TweenProperty(root, "modulate", Colors.White, 0.25).SetDelay(delay).SetTrans(Tween.TransitionType.Linear);
@@ -264,12 +243,9 @@ internal static class ScoreboardTab
             return margin;
         }
 
-        /// <summary>Shows or hides a line but keeps its room, so every card's number sits at the same height.</summary>
         private static void Hold(Control line, bool shown) => line.Modulate = shown ? Colors.White : Colors.Transparent;
     }
 
-    /// <summary>Each player's top few damage sources with their art, on one shared scale.</summary>
-    /// <param name="gold">Each player's gold earned beside their name, as the copied picture shows it.</param>
     public static Control TopSources(Kit k, RecapView view, int rows, Live? live, bool gold = false)
     {
         VBoxContainer box = k.Column(11);
@@ -314,18 +290,14 @@ internal static class ScoreboardTab
             panel.AddThemeStyleboxOverride("panel", style);
             VBoxContainer group = k.Column(7);
             HBoxContainer who = k.Who(RecapTexts.Name(item.Source.PlayerLabel), item.Source.IconKey, color);
-            // Built only when gold is on: a never-parented row and label would leak two nodes per player otherwise.
             HBoxContainer? coin = null;
             Label? earned = null;
             if (gold)
             {
-                // The name gives way to the gold: it trims with "…" before the two can touch. It's found as Who's label,
-                // not by its place in the row, so something added to Who can't break every copy.
                 Label name = who.GetChildren().OfType<Label>().Last();
                 name.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
                 name.CustomMinimumSize = k.V(24, 0);
-                // The game's coin is a white text glyph, tinted like the words beside it, as in the Decks tab.
                 coin = k.Row(5);
                 earned = k.Text("", 15, RecapTheme.Gold, true, Ink.Soft);
                 coin.AddChild(Kit.Center(k.Pic(GameArt.Get(GameArt.Gold), 18, 18, RecapTheme.Gold)));
@@ -353,7 +325,6 @@ internal static class ScoreboardTab
         void Sync(RecapView v)
         {
             int max = v.Sources.SelectMany(s => s.Rows).Where(r => !RecapTexts.IsOther(r)).Select(r => r.Value).DefaultIfEmpty(1).Max();
-            // Sources and Decks label a player the same way, "name · character".
             groups.Sync(v.Sources.Where(s => s.PlayerLabel != RecapBuilder.UnattributedLabel)
                 .Select(s => (s, max, v.Decks.FirstOrDefault(d => d.PlayerLabel == s.PlayerLabel)?.Gold ?? 0)));
         }
@@ -362,7 +333,6 @@ internal static class ScoreboardTab
         return box;
     }
 
-    /// <summary>For a lone player: the run told in four lines beside their card.</summary>
     public static Control Story(Kit k, RecapView view, Live? live, float width = 520)
     {
         PanelContainer tip = k.Tip(22, 18);

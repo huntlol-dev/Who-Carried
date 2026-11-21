@@ -1,19 +1,9 @@
 namespace WhoCarried.Core;
 
-/// <summary>
-/// Hard-edged pixel art from a big smooth render: each block of pixels becomes the one colour that covers most of it.
-/// Unlike averaging, it never blends two colours into a new one, so edges come out stepped like hand-placed pixels.
-/// </summary>
 public static class HardPixels
 {
     public readonly record struct Result(byte[] Pixels, int Width, int Height);
 
-    /// <summary>
-    /// Shrinks <paramref name="rgba"/> (RGBA8, <paramref name="width"/>×<paramref name="height"/>) by
-    /// <paramref name="block"/> in each direction; rows and columns that don't fill a whole block are dropped. Fully
-    /// transparent pixels count as one colour whatever RGB they carry. On a tie, the colour that reached the top count
-    /// first in reading order wins.
-    /// </summary>
     public static Result Majority(byte[] rgba, int width, int height, int block)
     {
         if (width <= 0 || height <= 0 || block <= 0 || rgba.Length != width * height * 4)

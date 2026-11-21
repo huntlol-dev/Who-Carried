@@ -2,7 +2,6 @@ using System.Text.Json.Serialization;
 
 namespace WhoCarried.Core;
 
-/// <summary>One generated output, with its contributor and recipient; replay counts its gift subset once.</summary>
 public sealed class CardGenerationEvent
 {
     [JsonPropertyName("v")] public int Version { get; set; }

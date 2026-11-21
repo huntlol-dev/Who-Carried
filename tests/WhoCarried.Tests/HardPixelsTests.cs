@@ -2,12 +2,10 @@ using WhoCarried.Core;
 
 namespace WhoCarried.Tests;
 
-/// <summary>Turning a big smooth render into hard pixels: each block becomes its most common colour.</summary>
 public static class HardPixelsTests
 {
     private static readonly byte[] Red = { 200, 40, 30, 255 }, Blue = { 30, 60, 200, 255 }, Clear = { 0, 0, 0, 0 };
 
-    /// <summary>An image from rows of pixels, each pixel 4 bytes.</summary>
     private static byte[] Image(params byte[][] pixels) => pixels.SelectMany(p => p).ToArray();
 
     private static byte[] Pixel(HardPixels.Result r, int x, int y) => r.Pixels.Skip((y * r.Width + x) * 4).Take(4).ToArray();
@@ -48,7 +46,6 @@ public static class HardPixelsTests
     [Test]
     public static void SeeThroughPixelsVoteTogetherWhateverColourTheyCarry()
     {
-        // Renderers leave junk RGB in fully transparent pixels. Counted apart, the blue would win this tie on order.
         byte[] junk1 = { 9, 9, 9, 0 }, junk2 = { 200, 0, 0, 0 }, junk3 = { 0, 0, 77, 0 };
         HardPixels.Result r = HardPixels.Majority(Image(Blue, junk1, junk2, junk3), 2, 2, 2);
         Check.True(Pixel(r, 0, 0).SequenceEqual(Clear), "three see-through pixels win, as plain transparent");
@@ -67,7 +64,6 @@ public static class HardPixelsTests
     [Test]
     public static void ATieGoesToTheColourThatReachedTheTopCountFirst()
     {
-        // Reading order red, blue, blue, red: blue gets to two first.
         HardPixels.Result r = HardPixels.Majority(Image(Red, Blue, Blue, Red), 2, 2, 2);
         Check.True(Pixel(r, 0, 0).SequenceEqual(Blue), "blue");
     }

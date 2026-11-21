@@ -1,27 +1,13 @@
-// The game's rules this plays by, read from the decompiled game (v0.113):
-//  - Each hit of a multi-hit attack is worked out and applied on its own; a target at 0 HP is skipped
-//    (CreatureCmd.Damage).
-//  - Damage: base, plus additive modifiers (Strength), times every multiplier, floored at zero. It stays
-//    a decimal, 11.25 and not 11 (Hook.ModifyDamage).
-//  - Block: blocked = min(block, damage); block goes down by (int)blocked, so 11.25 into 12 block leaves 1
-//    (Creature.DamageBlockInternal).
-//  - HP: what is left (damage - blocked) is rounded down and taken off HP, never below 0, so 11.25 into
-//    10 block costs 1 HP (Creature.LoseHpInternal).
-// This file is the answer key: it must not use the mod's crediting code.
-
 namespace WhoCarried.Tests.Referee;
 
 [Flags]
 public enum Without { Nothing = 0, Weak = 1, StrengthLoss = 2, Protection = 4, All = 7 }
 
-/// <summary>One hit as it was about to land: the facts the game would give the mod.</summary>
 public sealed record SimHit(int Victim, int Enemy, int Block, int Hp, decimal Amount,
     int Base, int Strength, int StrengthRemoved, decimal Weak, decimal Vulnerable, decimal Protection);
 
-/// <summary>A round (an enemy turn) is about to start its attacks.</summary>
 public sealed record SimTurnStart(int Round);
 
-/// <summary>A block gain, between rounds or mid-turn, in order with the hits.</summary>
 public sealed record SimBlockGain(int Player, int Amount);
 
 public static class Simulator
@@ -29,11 +15,6 @@ public static class Simulator
     private const decimal WeakMultiplier = 0.75m;
     private const decimal VulnerableMultiplier = 1.5m;
 
-    /// <summary>
-    /// HP each player lost over the fight, every round played with <paramref name="without"/> removed.
-    /// <paramref name="seen"/> gets each round's start (SimTurnStart), every hit (SimHit) and block gain
-    /// (SimBlockGain) in order.
-    /// </summary>
     public static int[] Play(Scenario scenario, Without without = Without.Nothing, Action<object>? seen = null)
     {
         (int[] block, int[] hp) = Start(scenario);
@@ -48,10 +29,6 @@ public static class Simulator
         return lost;
     }
 
-    /// <summary>
-    /// HP lost in each round [round][player] when that round alone is played with <paramref name="without"/>
-    /// removed, from the real block and HP at its start: the rounds before it are played as they happened.
-    /// </summary>
     public static int[][] TurnLosses(Scenario scenario, Without without)
     {
         (int[] block, int[] hp) = Start(scenario);
@@ -68,7 +45,6 @@ public static class Simulator
     private static (int[] Block, int[] Hp) Start(Scenario scenario)
         => (scenario.Players.Select(p => p.Block).ToArray(), scenario.Players.Select(p => p.Hp).ToArray());
 
-    /// <summary>Round <paramref name="r"/>'s attacks and mid-turn gains on <paramref name="block"/> and <paramref name="hp"/>; HP lost per player.</summary>
     private static int[] PlayRound(Scenario scenario, int r, Without without, int[] block, int[] hp, Action<object>? seen)
     {
         SimRound round = scenario.Rounds[r];
@@ -108,7 +84,6 @@ public static class Simulator
         return lost;
     }
 
-    /// <summary>After round <paramref name="r"/>: block cleared unless kept, then that round's gains.</summary>
     private static void BetweenRounds(Scenario scenario, int r, int[] block, Action<object>? seen)
     {
         SimRound round = scenario.Rounds[r];

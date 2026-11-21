@@ -7,28 +7,13 @@ using WhoCarried.Localization;
 
 namespace WhoCarried.UI;
 
-/// <summary>The bar's hotkey readout: the cap with the key on it, the words beside it, and the faint prompt hint.</summary>
 internal sealed record HotkeyLine(Button Cap, Label Text, Label Hint, Action<HewnStone.CapLook> Look);
 
-/// <summary>What the recap's chrome shows beyond the view. All null for a recap opened the old way.</summary>
-/// <param name="OnHistory">"Run history", after Export as image.</param>
-/// <param name="OnLatest">"Back to latest run", between Export as image and "Run history" (an older run's recap).</param>
-/// <param name="Title">Shown after "Who Carried? ·" in place of the result word (an older run's result and start).</param>
-/// <param name="Note">A muted line under the tabs (an older run whose details weren't saved).</param>
 internal sealed record RecapChrome(Action? OnHistory = null, Action? OnLatest = null, string? Title = null, string? Note = null);
 
-/// <summary>
-/// What the caller needs to drive an open recap: switch views, show a status message, push live updates, and what the
-/// controller and mouse can do (each view's rows, close, save, copy), and the Copied look on the copy button.
-/// </summary>
 internal sealed record PanelHandle(Control Root, TabContainer Tabs, Label Status, HotkeyLine Hotkey, Live Live, IReadOnlyList<PadTab> Pads,
                                    Action Close, Action Save, Action Copy, Action<bool> ShowCopied);
 
-/// <summary>
-/// The full-screen recap in the "Dealt" style: the card table, the game's top bar with the result and the run's
-/// numbers, brush-underlined tabs, and eight views that update in place while it's open. Laid out at 1600×900 design
-/// pixels and scaled to the screen. The dev preview captures the views by index, in this order.
-/// </summary>
 internal static class RecapPanel
 {
     public const float DesignW = 1600, DesignH = 900;
@@ -54,7 +39,6 @@ internal static class RecapPanel
         root.AddChild(stage);
 
         Label status = k.Text("", 15, RecapTheme.Faint);
-        // Copy to clipboard is the main action, on the bronze stone; Export as image sits beside it on the plain one.
         Button copy = HewnStone.Slab(k, Loc.Text("WHO_CARRIED.action.copy_image"), HewnStone.SlabHeight);
         HoldWidth(copy, Loc.Text("WHO_CARRIED.action.copied"));
         Color copyIdle = copy.GetThemeColor("font_color"), copyHover = copy.GetThemeColor("font_hover_color");
@@ -66,12 +50,8 @@ internal static class RecapPanel
         PanelHandle? handle = null;
         void Save() => onSave(handle!);
         void Copy() => onCopy(handle!);
-        // "Copied", in green, while the status line says how to paste; then the label again.
         void ShowCopied(bool copied)
         {
-            // Hold the width the slab has now before its word changes: a substitute font (Chinese) can widen the label
-            // after HoldWidth's first measure, and the shorter "Copied" would drop the slab back to that narrower hold,
-            // moving Export as image left while it shows.
             copy.CustomMinimumSize = new Vector2(Math.Max(copy.CustomMinimumSize.X, copy.Size.X), copy.CustomMinimumSize.Y);
             copy.Text = Loc.Text(copied ? "WHO_CARRIED.action.copied" : "WHO_CARRIED.action.copy_image");
             copy.AddThemeColorOverride("font_color", copied ? RecapTheme.Green : copyIdle);
@@ -105,7 +85,6 @@ internal static class RecapPanel
         return view;
     }
 
-    /// <summary>One view; if it fails to build, a note in its place so the rest of the recap still opens.</summary>
     private static Control Safe(Kit k, int index, PadTab pad, Func<Control> build)
     {
         try
@@ -115,7 +94,6 @@ internal static class RecapPanel
         catch (Exception e)
         {
             Tracker.LogError($"recap view {Views[index]}", e);
-            // Rows the view added before failing could point at half-built controls.
             pad.Rows.Clear();
             pad.Scroll = null;
             Control failed = k.Box(DesignW, DesignH);
@@ -124,19 +102,12 @@ internal static class RecapPanel
         }
     }
 
-    /// <summary>The visible screen in UI units (the game scales its canvas; this is the size our layout sees).</summary>
     public static Vector2 ScreenSize()
     {
         try { return ((SceneTree)Engine.GetMainLoop()).Root.GetVisibleRect().Size; }
         catch (Exception) { return new Vector2(1920, 1080); }
     }
 
-    /// <summary>
-    /// The game's top bar across the screen: "Who Carried? · Victory", floor, time, ascension and team damage with the
-    /// game's icons, the party, then status. Close stays in the bar while the hotkey and Save image controls sit beside
-    /// the tabs, safely below the opening icon. The bar stays at the top of the screen at the game's bar height; on screens taller than 16:9
-    /// the views sit centred in the space below it.
-    /// </summary>
     private static Control TopBar(Kit k, RecapView view, Label status, Action onClose, Live live, float screenWidth,
                                   float stageLeft, PadHints hints, string? titleText, out HotkeyLine hotkey)
     {
@@ -146,9 +117,6 @@ internal static class RecapPanel
         row.Position = new Vector2(stageLeft + k.U(30), 0);
         row.Size = new Vector2(screenWidth - 2 * (stageLeft + k.U(30)), k.U(68));
         bar.AddChild(row);
-        // Sized properly once Close is placed: see the end of this method. The row's last child is the status label,
-        // which takes the room left and right-aligns to the row's edge — left at full width it runs under Close, and
-        // every export message loses its tail.
 
         HBoxContainer title = k.Row(0);
         title.AddChild(Kit.Center(k.Strong(RecapTexts.ModName + " · ", 30)));
@@ -167,8 +135,6 @@ internal static class RecapPanel
         HBoxContainer party = k.Row(-8);
         row.AddChild(Kit.Center(party));
 
-        // One more of the bar's readouts: it already says floor, time, ascension and damage, so it can say which key
-        // opens the thing. The cap is the control — clicking it starts HotkeyRebind listening.
         HBoxContainer keys = k.Row(10);
         Button cap = HewnStone.Cap(k, HotkeyBinding.Name ?? "—");
         Label keyText = k.Text(HotkeyBinding.Name == null ? Loc.Text("WHO_CARRIED.hotkey.unbound") : Loc.Text("WHO_CARRIED.hotkey.toggle"), 17, RecapTheme.Faint);
@@ -180,24 +146,12 @@ internal static class RecapPanel
         hotkey = new HotkeyLine(cap, keyText, keyHint, look => HewnStone.Dress(cap, k, look));
         if (HotkeyBinding.Name == null) hotkey.Look(HewnStone.CapLook.Unbound);
 
-        // The status fills the room the readouts leave, its words against the row's right edge, and wraps onto a second
-        // line when a message is longer than that room. On one line it had to be as wide as its message, so a long one
-        // (a failed copy's) widened the row past its edge and ran under Close. Wrapped, it needs no width of its own,
-        // and nothing to its left moves.
         status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         status.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         status.HorizontalAlignment = HorizontalAlignment.Right;
         row.AddChild(Kit.Center(status));
 
-        // Close is a word, not a stone: it is the one control nobody hunts for, and the key beside it already does the
-        // job. The cap and the glyph are the same hint for two devices — PadHints shows exactly one of them. The cap
-        // is a button like the hotkey's: clicking it closes too, since that is what it reads as.
         HBoxContainer closing = Closing(k, hints, Loc.Text("WHO_CARRIED.action.close"), onClose);
-        // Close is placed by hand rather than by the row, so it has to centre itself on the row's band the way
-        // Kit.Center does for everything in it — otherwise the key line and Close sit at different heights.
-        // It's placed again whenever its size changes: a substitute font (Chinese) can widen the word after this first
-        // measure, and a right edge fixed from the old width pushed Close off the screen.
-        // The room the row was given: Godot grows a row to its content, so its Size can't say it overflowed.
         float rowRoom = 0;
         void PlaceClosing()
         {
@@ -207,8 +161,6 @@ internal static class RecapPanel
             row.Size = new Vector2(rowRoom, k.U(68));
             FitKeys();
         }
-        // The hotkey line gives way when the row can't hold it (an older run's dated title, in Chinese): otherwise it
-        // runs on under Close.
         void FitKeys()
         {
             if (!GodotObject.IsInstanceValid(keys)) return;
@@ -255,10 +207,6 @@ internal static class RecapPanel
         return bar;
     }
 
-    /// <summary>
-    /// The game's top bar art stretched across the screen at the bar's height, or a plain strip when the art can't be
-    /// loaded. The recap's bar and the history page's header both stand on it.
-    /// </summary>
     public static Control BarBackground(Kit k, float screenWidth)
     {
         var bar = new Control { Size = new Vector2(screenWidth, k.U(74)), MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -274,10 +222,6 @@ internal static class RecapPanel
         return bar;
     }
 
-    /// <summary>
-    /// The bar's way out: the controller's cancel glyph, or the keyboard's cancel key on a cap (PadHints shows one of
-    /// them), then the word. The cap and the word both call <paramref name="onClose"/>.
-    /// </summary>
     public static HBoxContainer Closing(Kit k, PadHints hints, string word, Action onClose)
     {
         HBoxContainer closing = k.Row(9);
@@ -299,10 +243,6 @@ internal static class RecapPanel
         return closing;
     }
 
-    /// <summary>
-    /// The key the game has bound to cancel — the one that already closes the recap through PadInput. Null when the
-    /// binding can't be read, in which case Close says nothing about keys, which is how it behaved before.
-    /// </summary>
     private static string? CloseKeyName()
     {
         try
@@ -317,7 +257,6 @@ internal static class RecapPanel
         return null;
     }
 
-    /// <summary>Leave room for HH:MM:SS from the first tick; longer runs can grow the slot, but never shrink it.</summary>
     private static void ReserveTimerWidth(Kit k, Label label, string duration)
     {
         if (duration.Length == 0) return;
@@ -346,7 +285,6 @@ internal static class RecapPanel
         return (stat, text);
     }
 
-    /// <summary>A character icon in a dark coin ringed with the player's colour (the party in the top bar).</summary>
     public static Control Coin(Kit k, string? iconKey, Color ring, float size)
     {
         var coin = new Panel { CustomMinimumSize = k.V(size, size), Size = k.V(size, size), MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -356,7 +294,6 @@ internal static class RecapPanel
         return coin;
     }
 
-    /// <summary>Keeps a button wide enough for either of its labels, so switching between them moves nothing beside it.</summary>
     private static void HoldWidth(Button button, string other)
     {
         string shown = button.Text;
@@ -368,11 +305,6 @@ internal static class RecapPanel
         button.Size = new Vector2(width, button.Size.Y);
     }
 
-    /// <summary>
-    /// A gold brush stroke under a chosen word (the recap's tabs, the history page's filters): the brush fills
-    /// <paramref name="size"/>, and its clipping box either shows it whole or grows from nothing, left to right, so it
-    /// looks painted on (0.28 s, easing out). Any earlier painting is stopped first.
-    /// </summary>
     internal static void Paint(Control stroke, TextureRect brush, Vector2 size, bool animate, ref Tween? painting)
     {
         brush.Position = Vector2.Zero;
@@ -390,18 +322,12 @@ internal static class RecapPanel
         }
     }
 
-    /// <summary>
-    /// The tabs: plain words; the chosen one is white with a gold brush stroke under it, painted in left to right
-    /// each time a tab is chosen. Stays in sync when the view is switched from code (dev preview).
-    /// </summary>
     private static Control Nav(Kit k, TabContainer tabs, PadHints hints, Button copy, Button save, RecapChrome? chrome)
     {
-        // Where the tabs sit is shared with the scoreboard, whose cards keep clear of them (HandLayout).
         const float top = HandLayout.TabsTop;
         Control nav = k.At(k.Box(1520, 50), 40, top);
         nav.AddChild(k.At(new ColorRect { Color = RecapTheme.Line, MouseFilter = Control.MouseFilterEnum.Ignore }, 0,
             HandLayout.TabLine - top, 1520, 1));
-        // The stroke sits in a clipping box that grows from nothing, so it looks painted on.
         var stroke = new Control { ClipContents = true, MouseFilter = Control.MouseFilterEnum.Ignore };
         TextureRect brush = k.Stretch(GameArt.Get(GameArt.Brush), 0, 16, RecapTheme.Gold);
         stroke.AddChild(brush);
@@ -427,21 +353,14 @@ internal static class RecapPanel
             x += width + 30;
         }
 
-        // Leave space after the measured, translated tabs (including the controller hint): Copy to clipboard, then
-        // Export as image.
         float slabY = HandLayout.TabLine - HewnStone.SlabHeight - HewnStone.ShadowDrop - top;
         copy.Position = k.V(x + 20, slabY);
         Panel copyShadow = HewnStone.Shadow(k, copy);
         nav.AddChild(copyShadow);
         nav.AddChild(copy);
         HewnStone.Lift(copy, k);
-        // No pad button presses Copy, so in controller mode it steps aside and the stones after it move up: with
-        // their button pictures, an older run's four stones ran past the right edge.
         hints.MouseOnly(copy);
         hints.MouseOnly(copyShadow);
-        // Export as image follows Copy, and each stone after it follows the one before. They all move along if a word
-        // comes out wider once it's drawn: a substitute font (Chinese) can widen a word after the first measure, as it
-        // did Close's. An older run's recap adds "Back to latest run" (bronze); the recap adds "Run history" (plain).
         var followers = new List<Button> { save };
         if (chrome?.OnLatest is Action onLatest)
         {
@@ -463,7 +382,6 @@ internal static class RecapPanel
         var rests = new Vector2[followers.Count];
         void PlaceFollowers()
         {
-            // From where each stone rests: a hover lifts it, but only up and down.
             float left = copy.Position.X;
             float width = copy.Visible ? Math.Max(copy.Size.X, copy.GetCombinedMinimumSize().X) : -k.U(16);
             for (int i = 0; i < followers.Count; i++)
@@ -492,7 +410,6 @@ internal static class RecapPanel
             HewnStone.Lift(followers[i], k, () => rests[index]);
         }
 
-        // LB and RB either side of the tabs, in controller mode only.
         float glyphY = (HandLayout.TabsBottom - top - 28) / 2;
         TextureRect previous = k.At(k.Pic(null, 28, 28), -34, glyphY);
         TextureRect next = k.At(k.Pic(null, 28, 28), x - 24, glyphY);
@@ -526,7 +443,6 @@ internal static class RecapPanel
     }
 }
 
-/// <summary>The card table behind everything: a blue-grey spotlight fading to near black at the edges.</summary>
 internal static class Table
 {
     public static Control Backdrop(Kit k)

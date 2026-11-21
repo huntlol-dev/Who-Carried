@@ -19,9 +19,6 @@ using WhoCarried.UI;
 
 namespace WhoCarried.Game;
 
-// Parameter names must match the game's method parameters exactly (Harmony binds by name).
-
-/// <summary>Hook.AfterDamageGiven fires for every damage result, including killing blows.</summary>
 [HarmonyPatch(typeof(Hook), nameof(Hook.AfterDamageGiven))]
 internal static class AfterDamageGivenPatch
 {
@@ -33,10 +30,6 @@ internal static class AfterDamageGivenPatch
     }
 }
 
-/// <summary>
-/// Fires once per target with the hit's final damage, just before block: where Vulnerable's boost and Weak's
-/// reduction are measured.
-/// </summary>
 [HarmonyPatch(typeof(Hook), nameof(Hook.BeforeDamageReceived))]
 internal static class BeforeDamageReceivedPatch
 {
@@ -47,11 +40,6 @@ internal static class BeforeDamageReceivedPatch
     }
 }
 
-/// <summary>
-/// The game's damage calculation, run for previews as well as real hits. For a real hit (every modifier, no preview)
-/// this remembers the damage it started from, which BeforeDamageReceived doesn't pass: the result is floored at zero,
-/// so it's the only way to tell how big a hit was that Strength loss took to nothing.
-/// </summary>
 [HarmonyPatch(typeof(Hook), nameof(Hook.ModifyDamage))]
 internal static class ModifyDamagePatch
 {
@@ -64,11 +52,6 @@ internal static class ModifyDamagePatch
     }
 }
 
-/// <summary>
-/// The game's HP-loss calculation: the one place every layer between block and HP settles, whoever added it. What a
-/// layer ate is the difference between what went in and what came out (see <see cref="AbsorbLayers"/>).
-/// Runs last of all the patches on this method, so it sees what other mods' layers left behind.
-/// </summary>
 [HarmonyPatch(typeof(Hook), nameof(Hook.ModifyHpLost))]
 internal static class ModifyHpLostPatch
 {
@@ -76,15 +59,12 @@ internal static class ModifyHpLostPatch
     private static void Postfix(Creature target, decimal amount, HpLossHookPhase phases, decimal __result,
                                 ref IEnumerable<AbstractModel> modifiers)
     {
-        // Real damage settles one phase at a time; a call naming several is a preview and never removes HP. Checked by
-        // shape, not by name: the phase numbers differ between game versions (see HpLossPhases).
         if (!HpLossPhases.IsSingle((int)phases)) return;
         try { AbsorbLayers.Measured(target, amount, __result, modifiers); }
         catch (Exception e) { Tracker.LogError("ModifyHpLost", e); }
     }
 }
 
-/// <summary>Fires before a creature gains block (real gains only, not previews): where Frail's cost is measured.</summary>
 [HarmonyPatch(typeof(Hook), nameof(Hook.BeforeBlockGained))]
 internal static class BeforeBlockGainedPatch
 {
@@ -95,7 +75,6 @@ internal static class BeforeBlockGainedPatch
     }
 }
 
-/// <summary>After a creature gains block, with the amount after modifiers: where block given to a teammate is counted.</summary>
 [HarmonyPatch(typeof(Hook), nameof(Hook.AfterBlockGained))]
 internal static class AfterBlockGainedPatch
 {
@@ -106,10 +85,6 @@ internal static class AfterBlockGainedPatch
     }
 }
 
-/// <summary>
-/// Where energy lands, after the game's modifiers: PlayerCmd.GainEnergy's only way in. Energy given to a teammate is
-/// counted here.
-/// </summary>
 [HarmonyPatch(typeof(PlayerCombatState), nameof(PlayerCombatState.GainEnergy))]
 internal static class GainEnergyPatch
 {
@@ -120,7 +95,6 @@ internal static class GainEnergyPatch
     }
 }
 
-/// <summary>Every heal, before it lands: what a player or pet actually regains, and who gave it.</summary>
 [HarmonyPatch(typeof(CreatureCmd), nameof(CreatureCmd.Heal))]
 internal static class HealPatch
 {
@@ -131,7 +105,6 @@ internal static class HealPatch
     }
 }
 
-/// <summary>Every card drawn; the hand draw is flagged. Where draws given to a teammate are counted.</summary>
 [HarmonyPatch(typeof(Hook), nameof(Hook.AfterCardDrawn))]
 internal static class AfterCardDrawnPatch
 {
@@ -142,7 +115,6 @@ internal static class AfterCardDrawnPatch
     }
 }
 
-/// <summary>Fires for each card created mid-fight (Souls, Shivs, transformed cards) with the player who made it.</summary>
 [HarmonyPatch(typeof(Hook), nameof(Hook.AfterCardGeneratedForCombat))]
 internal static class CardGeneratedPatch
 {
@@ -153,7 +125,6 @@ internal static class CardGeneratedPatch
     }
 }
 
-/// <summary>Fires after any power's stacks change (new application or stacking), with the amount that actually landed.</summary>
 [HarmonyPatch(typeof(Hook), nameof(Hook.AfterPowerAmountChanged))]
 internal static class AfterPowerAmountChangedPatch
 {
@@ -165,7 +136,6 @@ internal static class AfterPowerAmountChangedPatch
     }
 }
 
-/// <summary>Doom kills never raise AfterDamageGiven: the creature's remaining HP goes with a direct kill.</summary>
 [HarmonyPatch(typeof(DoomPower), nameof(DoomPower.DoomKill))]
 internal static class DoomKillPatch
 {
@@ -176,10 +146,6 @@ internal static class DoomKillPatch
     }
 }
 
-/// <summary>
-/// Every creature's death once the game has decided on it. <c>wasRemovalPrevented</c> is true when something stopped
-/// the death (Fairy in a Bottle); pets and enemies aren't players. What's left is a player dying.
-/// </summary>
 [HarmonyPatch(typeof(Hook), nameof(Hook.AfterDeath))]
 internal static class AfterDeathPatch
 {
@@ -193,7 +159,6 @@ internal static class AfterDeathPatch
     }
 }
 
-/// <summary>Either side's turn is about to start: where the turn that damage kept off is worked out over begins.</summary>
 [HarmonyPatch(typeof(Hook), nameof(Hook.BeforeSideTurnStart))]
 internal static class BeforeSideTurnStartPatch
 {
@@ -224,10 +189,6 @@ internal static class AfterCombatEndPatch
     }
 }
 
-/// <summary>
-/// The run is over. OnEnded returns the saved run up to v0.111 and a result wrapping it from v0.113; Harmony refuses a
-/// __result typed as either on the other game, so take it as object (see <see cref="GameCompat.RunFrom"/>).
-/// </summary>
 [HarmonyPatch(typeof(RunManager), nameof(RunManager.OnEnded))]
 internal static class RunEndedPatch
 {
@@ -238,9 +199,6 @@ internal static class RunEndedPatch
     }
 }
 
-/// <summary>
-/// The game setting up a brand-new run. Runs before RunStarted, where the tracker decides whether to pick up saved stats.
-/// </summary>
 [HarmonyPatch]
 internal static class NewRunSetUpPatch
 {
@@ -257,10 +215,6 @@ internal static class NewRunSetUpPatch
     }
 }
 
-/// <summary>
-/// The game setting up a run loaded from a save: Continue, or joining a co-op run the host reloaded. A co-op guest
-/// takes this path too, even when the public branch leaves its reload count at 0.
-/// </summary>
 [HarmonyPatch]
 internal static class SavedRunSetUpPatch
 {
@@ -287,7 +241,6 @@ internal static class GameOverScreenPatch
     }
 }
 
-/// <summary>The top bar is set up once per run, solo or co-op: add the recap button next to Map.</summary>
 [HarmonyPatch(typeof(NTopBar), nameof(NTopBar.Initialize))]
 internal static class TopBarPatch
 {
@@ -298,7 +251,6 @@ internal static class TopBarPatch
     }
 }
 
-/// <summary>The game relinks the top bar's controller navigation on every change: keep the podium at its end.</summary>
 [HarmonyPatch(typeof(NTopBar), "UpdateNavigation")]
 internal static class TopBarNavigationPatch
 {
@@ -309,7 +261,6 @@ internal static class TopBarNavigationPatch
     }
 }
 
-/// <summary>Block removed without a hit: the beta adds context and remover to the public game's two arguments.</summary>
 [HarmonyPatch(typeof(CreatureCmd), nameof(CreatureCmd.LoseBlock))]
 internal static class LoseBlockPatch
 {
@@ -326,7 +277,6 @@ internal static class LoseBlockPatch
     }
 }
 
-/// <summary>HP set directly rather than by a hit (Fur Coat). Before it changes, so the old HP is still there.</summary>
 [HarmonyPatch(typeof(CreatureCmd), nameof(CreatureCmd.SetCurrentHp))]
 internal static class SetCurrentHpPatch
 {

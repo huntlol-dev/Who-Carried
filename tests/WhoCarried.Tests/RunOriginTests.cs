@@ -14,10 +14,6 @@ public static class RunOriginTests
         Check.True(origin.TakeLoadedFromSave(numReloads: 0), "loaded");
     }
 
-    /// <summary>
-    /// The public branch's guest on a run's first reload: its own clock stamped the new run, the save carries the host's,
-    /// and its reload count is still 0 because only the host bumps it there.
-    /// </summary>
     [Test]
     public static void AGuestsFirstReloadOnThePublicBranchResumes()
     {

@@ -31,7 +31,6 @@ public static class Check
 
 public static class TestRunner
 {
-    /// <summary>Runs every public static [Test] method; returns 0 if all pass (and at least one ran).</summary>
     public static int RunAll(Assembly assembly, string? filter)
     {
         List<MethodInfo> tests = assembly.GetTypes()
