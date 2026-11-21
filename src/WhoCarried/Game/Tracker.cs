@@ -235,7 +235,13 @@ internal static class Tracker
     }
 
     /// <summary>A side's turn starts (players' or enemies'): every what-if version of the turn goes back to the real block and HP.</summary>
-    public static void OnSideTurnStart() => Fight.Now.KeptOff.TurnStarted();
+    public static void OnSideTurnStart()
+    {
+        Fight.Now.KeptOff.TurnStarted();
+        Fight.Now.WeakSplit.TurnStarted();
+        Fight.Now.StrengthSplit.TurnStarted();
+        Fight.Now.ProtectionSplit.TurnStarted();
+    }
 
     /// <summary>Lasting Strength a player took off an enemy (Malaise) is listed as this debuff.</summary>
     private static SourceRef StrengthLoss => new(SourceKind.Power, "STRENGTH_LOSS", WhoCarried.Localization.Loc.Text("WHO_CARRIED.debuffs.strength_loss", GameText.Native("powers", "STRENGTH_POWER.title", "Strength")));
@@ -330,18 +336,26 @@ internal static class Tracker
                         $"{string.Join(", ", kinds)} took it to nothing, and where it started wasn't seen");
         }
 
-        // A kind can earn a share on a hit that doesn't carry it (an earlier hit used up more block in that version);
-        // nobody's debuff or buff is on this hit to give it to.
-        foreach ((KeptKinds kind, int count) in new[] { (KeptKinds.Weak, reducers.Count), (KeptKinds.StrengthLoss, parts.Count), (KeptKinds.Protection, protectors.Count) })
+        // A kind can earn a share on a hit that doesn't carry it (an earlier hit left less block in the version without
+        // it). Such a share goes to whoever applied the kind on the last hit this turn that carried it.
+        Fight fight = Fight.Now;
+        IReadOnlyList<DebuffBonusTracker.Amplifier> weakSplit =
+            fight.WeakSplit.For(target, reducers.Count > 0 ? reducers : null, out bool weakEarlier) ?? Array.Empty<DebuffBonusTracker.Amplifier>();
+        StrengthSplit strengthSplit = fight.StrengthSplit.For(target, parts.Count > 0 ? new StrengthSplit(dealer, parts) : null,
+            out bool strengthEarlier) ?? new StrengthSplit(dealer, parts);
+        IReadOnlyList<(PowerModel Power, ulong Giver, decimal Multiplier)> protectionSplit =
+            fight.ProtectionSplit.For(target, protectors.Count > 0 ? protectors : null, out bool protectionEarlier) ?? protectors;
+        foreach ((KeptKinds kind, int count) in new[] { (KeptKinds.Weak, weakSplit.Count), (KeptKinds.StrengthLoss, strengthSplit.Parts.Count), (KeptKinds.Protection, protectionSplit.Count) })
             if (count == 0 && kept.Of(kind) != 0)
-                _log?.Write($"{Where} kept-off unassigned {kept.Of(kind)} {kind} | {Describe(dealer)} hit {NameOf(victim)} for {amount}: not on this hit");
+                _log?.Write($"{Where} kept-off unassigned {kept.Of(kind)} {kind} | {Describe(dealer)} hit {NameOf(victim)} for {amount}: not on this hit or an earlier one this turn");
 
         // Weak-style debuffs: shared by how much each shrank the hit, then between the owners of each one's parts.
         int[] weakShares = Signed(kept.Weak, n => DebuffBonus.SplitIndexed(n,
-            reducers.Select(r => (decimal)-Math.Log((double)r.Multiplier)).ToList()), reducers.Count);
-        for (int i = 0; i < reducers.Count; i++)
+            weakSplit.Select(r => (decimal)-Math.Log((double)r.Multiplier)).ToList()), weakSplit.Count);
+        string weakNote = weakEarlier ? EarlierSplit : "";
+        for (int i = 0; i < weakSplit.Count; i++)
         {
-            DebuffBonusTracker.Amplifier weak = reducers[i];
+            DebuffBonusTracker.Amplifier weak = weakSplit[i];
             int sign = Math.Sign(weakShares[i]);
             foreach ((PowerModel power, ulong player, int share) in PartShares(weak, Math.Abs(weakShares[i])))
             {
@@ -351,41 +365,54 @@ internal static class Tracker
                 {
                     _stats.RecordDebuffPrevented(player, debuff, share);
                     _log?.Write($"{Where} {NameOf(player)} prevented {share} via {debuff.Id} ({debuff.Label}) | " +
-                                $"{Describe(dealer)} hit {NameOf(victim)} for {amount} (x{weak.Multiplier}, block {BlockNote(block, kept.WeakBlock)})");
+                                $"{Describe(dealer)} hit {NameOf(victim)} for {amount} (x{weak.Multiplier}, block {BlockNote(block, kept.WeakBlock)}){weakNote}");
                 }
-                else TakeBackPrevented(player, debuff, share, dealer, victim, amount);
+                else TakeBackPrevented(player, debuff, share, dealer, victim, amount, weakNote);
             }
         }
 
-        // Strength loss: shared by how much Strength each took; exact ties take turns.
-        int[] strengthShares = Signed(kept.StrengthLoss, n => DebuffBonusTracker.ShareStrengthLoss(dealer, n,
-            parts.Select(p => ((p.Player, p.Debuff.Id), p.Strength)).ToList()), parts.Count);
+        // Strength loss: shared by how much Strength each took; exact ties take turns (per enemy that lost it).
+        IReadOnlyList<(ulong Player, SourceRef Debuff, decimal Strength)> strengthParts = strengthSplit.Parts;
+        int[] strengthShares = Signed(kept.StrengthLoss, n => DebuffBonusTracker.ShareStrengthLoss(strengthSplit.Dealer, n,
+            strengthParts.Select(p => ((p.Player, p.Debuff.Id), p.Strength)).ToList()), strengthParts.Count);
         string restored = amount <= 0m && sizes[(int)KeptKinds.StrengthLoss] is decimal full ? $", {full} without it" : "";
-        for (int i = 0; i < parts.Count; i++)
+        string strengthDetail = strengthEarlier
+            ? $"(block {BlockNote(block, kept.StrengthBlock)}){EarlierSplit}"
+            : $", {removed} Strength removed{restored} (x{multiplier}, block {BlockNote(block, kept.StrengthBlock)})";
+        for (int i = 0; i < strengthParts.Count; i++)
         {
             int share = strengthShares[i];
             if (share > 0)
             {
-                _stats.RecordDebuffPrevented(parts[i].Player, parts[i].Debuff, share);
-                _log?.Write($"{Where} {NameOf(parts[i].Player)} prevented {share} via {parts[i].Debuff.Id} ({parts[i].Debuff.Label}) | " +
-                            $"{Describe(dealer)} hit {NameOf(victim)} for {amount}, {removed} Strength removed{restored} (x{multiplier}, block {BlockNote(block, kept.StrengthBlock)})");
+                _stats.RecordDebuffPrevented(strengthParts[i].Player, strengthParts[i].Debuff, share);
+                _log?.Write($"{Where} {NameOf(strengthParts[i].Player)} prevented {share} via {strengthParts[i].Debuff.Id} ({strengthParts[i].Debuff.Label}) | " +
+                            $"{Describe(dealer)} hit {NameOf(victim)} for {amount}{(strengthEarlier ? " " : "")}{strengthDetail}");
             }
-            else if (share < 0) TakeBackPrevented(parts[i].Player, parts[i].Debuff, -share, dealer, victim, amount);
+            else if (share < 0)
+                TakeBackPrevented(strengthParts[i].Player, strengthParts[i].Debuff, -share, dealer, victim, amount, strengthEarlier ? EarlierSplit : "");
         }
 
         // Teammates' protection: by how much each shrank the hit, or evenly between the ×0 ones.
-        bool anyZero = protectors.Any(p => p.Multiplier <= 0m);
-        List<decimal> weights = protectors
+        bool anyZero = protectionSplit.Any(p => p.Multiplier <= 0m);
+        List<decimal> weights = protectionSplit
             .Select(p => anyZero ? (p.Multiplier <= 0m ? 1m : 0m) : p.Multiplier > 0m ? (decimal)-Math.Log((double)p.Multiplier) : 0m)
             .ToList();
-        int[] protectionShares = Signed(kept.Protection, n => DebuffBonus.SplitIndexed(n, weights), protectors.Count);
-        for (int i = 0; i < protectors.Count; i++)
+        int[] protectionShares = Signed(kept.Protection, n => DebuffBonus.SplitIndexed(n, weights), protectionSplit.Count);
+        string protectionNote = protectionEarlier ? EarlierSplit : "";
+        for (int i = 0; i < protectionSplit.Count; i++)
         {
             int share = protectionShares[i];
-            if (share > 0) Support(protectors[i].Giver, victim, SupportKind.Protection, share, protectors[i].Power.Id.Entry);
-            else if (share < 0) TakeBackSupport(protectors[i].Giver, victim, SupportKind.Protection, -share, protectors[i].Power.Id.Entry);
+            string source = protectionSplit[i].Power.Id.Entry + protectionNote;
+            if (share > 0) Support(protectionSplit[i].Giver, victim, SupportKind.Protection, share, source);
+            else if (share < 0) TakeBackSupport(protectionSplit[i].Giver, victim, SupportKind.Protection, -share, source);
         }
     }
+
+    /// <summary>Who applied Strength loss on a hit, and the enemy that lost it (its exact ties take turns).</summary>
+    internal sealed record StrengthSplit(Creature Dealer, IReadOnlyList<(ulong Player, SourceRef Debuff, decimal Strength)> Parts);
+
+    /// <summary>The note on a kept-off line whose share went to who applied the kind on an earlier hit this turn.</summary>
+    private const string EarlierSplit = ", split as an earlier hit this turn";
 
     /// <summary>Splits a credit that may be negative: the split of its size, with its sign.</summary>
     private static int[] Signed(int credit, Func<int, int[]> split, int count)
@@ -396,11 +423,11 @@ internal static class Tracker
     }
 
     /// <summary>A hit showed that HP credited as prevented earlier this turn wasn't: the player would have died a hit later anyway.</summary>
-    private static void TakeBackPrevented(ulong player, SourceRef debuff, int hp, Creature dealer, ulong victim, decimal amount)
+    private static void TakeBackPrevented(ulong player, SourceRef debuff, int hp, Creature dealer, ulong victim, decimal amount, string note)
     {
         _stats.TakeBackDebuffPrevented(player, debuff, hp);
         _log?.Write($"{Where} {NameOf(player)} took back {hp} via {debuff.Id} ({debuff.Label}) | " +
-                    $"{Describe(dealer)} hit {NameOf(victim)} for {amount}, credited earlier this turn");
+                    $"{Describe(dealer)} hit {NameOf(victim)} for {amount}, credited earlier this turn{note}");
     }
 
     /// <summary>

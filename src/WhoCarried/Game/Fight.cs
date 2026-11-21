@@ -38,6 +38,15 @@ internal sealed class Fight
     /// <summary>HP that Weak, Strength loss and teammates' protection kept off enemy hits, worked out per turn (<see cref="TurnKeptOff{TKey}"/>).</summary>
     public TurnKeptOff<Creature> KeptOff { get; } = new(ReferenceEqualityComparer.Instance);
 
+    /// <summary>Per victim, who applied each kind on its last hit this turn that carried it (<see cref="TurnSplit{TKey, TSplit}"/>).</summary>
+    public TurnSplit<Creature, IReadOnlyList<DebuffBonusTracker.Amplifier>> WeakSplit { get; } = new(ReferenceEqualityComparer.Instance);
+
+    /// <inheritdoc cref="WeakSplit"/>
+    public TurnSplit<Creature, Tracker.StrengthSplit> StrengthSplit { get; } = new(ReferenceEqualityComparer.Instance);
+
+    /// <inheritdoc cref="WeakSplit"/>
+    public TurnSplit<Creature, IReadOnlyList<(PowerModel Power, ulong Giver, decimal Multiplier)>> ProtectionSplit { get; } = new(ReferenceEqualityComparer.Instance);
+
     /// <summary>What mods' armour layers ate on each creature's current hit (<see cref="AbsorbLayers"/>).</summary>
     public AbsorbLedger Absorbed { get; } = new();
 
