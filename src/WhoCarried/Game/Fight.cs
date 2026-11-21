@@ -38,7 +38,7 @@ internal sealed class Fight
     /// <summary>HP that Weak, Strength loss and teammates' protection kept off enemy hits, worked out per turn (<see cref="TurnKeptOff{TKey}"/>).</summary>
     public TurnKeptOff<Creature> KeptOff { get; } = new(ReferenceEqualityComparer.Instance);
 
-    /// <summary>Per victim, who applied each kind on its last hit this turn that carried it (<see cref="TurnSplit{TKey, TSplit}"/>).</summary>
+    /// <summary>Per blocker (a pet shares its owner's), who applied each kind on its last hit this turn that carried it (<see cref="TurnSplit{TKey, TSplit}"/>).</summary>
     public TurnSplit<Creature, IReadOnlyList<DebuffBonusTracker.Amplifier>> WeakSplit { get; } = new(ReferenceEqualityComparer.Instance);
 
     /// <inheritdoc cref="WeakSplit"/>

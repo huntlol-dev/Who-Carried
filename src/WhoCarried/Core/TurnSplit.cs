@@ -3,7 +3,7 @@ namespace WhoCarried.Core;
 /// <summary>
 /// Who a kind of damage kept off goes to when a hit doesn't carry that kind. <see cref="TurnKeptOff{TKey}"/> can give a
 /// kind a share on such a hit: an earlier, weakened hit left more block standing really than in the version without
-/// it, so this plain hit costs more there. Per victim, this keeps the last split of the kind's appliers seen this turn
+/// it, so this plain hit costs more there. Per key (the one whose block is used, so a pet and its owner share one), this keeps the last split of the kind's appliers seen this turn
 /// (one instance per kind), and hands it back for a hit that has none of its own.
 /// </summary>
 public sealed class TurnSplit<TKey, TSplit> where TKey : notnull where TSplit : class

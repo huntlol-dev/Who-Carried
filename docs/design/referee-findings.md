@@ -72,15 +72,27 @@ Edges of the fix itself:
 - **A take-back can land on someone else.** If who applied a kind changes in the middle of an enemy turn, a take-back
   can land on a different player than the one who was credited (floored at 0), so one player can lose a point another
   gained. This is rare and was accepted in the spec.
+- **A heal during an enemy turn can make a kind's turn total negative.** A version that died stays dead while the real
+  HP rises, so the spec's "a turn credit is never below 0" assumes no heals in the middle of a turn. The stat is floored
+  at 0.
+- **A take-back log line shows the amount asked for**, not what was actually removed after the floor at 0. Adding up
+  events.log by hand can therefore come out higher than stats.dat in that case. Replay applies the same floor and
+  matches stats.dat.
 - **A hit whose attacker doesn't carry a kind can still earn that kind a share.** For example, Weak on one enemy left
   more block for the next enemy's plain hit. The mod gives that share to whoever applied that kind on the last hit this
   turn that carried it. Over the 5,000 must-hold fights, 19 HP in 8 fights (Weak 2, Strength loss 17, protection 0) had
-  no earlier carrier that turn and stay unassigned (logged as "kept-off unassigned"). The cause was not traced hit by
-  hit.
+  no earlier carrier that turn and stay unassigned (logged as "kept-off unassigned"). The whole-branch review explained
+  this by reading the code, not by tracing a fight: rounding the fight's totals with largest remainders can move a
+  leftover point from one kind to another. Example, in sixths: Weak has remainder 3, Strength loss 2 and protection 1,
+  and Weak holds the one leftover point. A hit that carries only Strength loss and protection adds 2 and 4, so the
+  remainders become 3, 4 and 5. The leftover points now go to protection and Strength loss, and Weak's rounded total
+  drops by 1 on a hit that may have no Weak carrier this turn, so it is logged as unassigned (the reverse case adds 1).
+  This needs all three kinds present. The same mechanism can print a "took back ... credited earlier this turn" line
+  when nothing was credited this turn.
 - **Pets.** The what-if block is the owner's and the what-if HP is the pet's. A pet's what-if death keeps its owner's
   block, which in a rare case can push a kind's turn credit below 0. The "who applied it earlier" memory is keyed by
-  the creature that was hit, not the owner, so an owner's plain hit after a debuffed hit on the pet can go unassigned.
-  The referee has no pets, so it checks neither.
+  the owner (the blocker), so a pet and its owner share it. The pet's what-if death keeping its owner's block is not
+  tested: the referee has no pets, so it checks neither.
 
 The referee cannot see these, so nothing above says anything about them:
 
@@ -92,7 +104,7 @@ The referee cannot see these, so nothing above says anything about them:
 - more than one debuff, buff or Strength-loss source on one hit, and how a kind's HP is split between the players who
   applied it
 - attacks Strength doesn't apply to (unpowered attacks)
-- hits whose starting damage the mod never saw (it logs "protection not counted" and credits nothing)
+- hits whose starting damage the mod never saw (it logs "kept-off not counted" and credits nothing)
 - buffs a player put on themself (the mod credits only teammates' buffs)
 - bonus damage on players' own hits (Vulnerable, Strength given) and extra HP a Vulnerable player lost: other stats,
   outside this referee

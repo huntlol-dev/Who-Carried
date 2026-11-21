@@ -34,7 +34,7 @@ public static class Report
         "enemies that change target when a player dies",
         "more than one debuff, buff or Strength-loss source on one hit, and how a kind's HP is split between the players who applied it",
         "attacks Strength doesn't apply to (unpowered attacks)",
-        "hits whose starting damage the mod never saw (it logs \"protection not counted\" and credits nothing)",
+        "hits whose starting damage the mod never saw (it logs \"kept-off not counted\" and credits nothing)",
         "buffs a player put on themself (the mod credits only teammates' buffs)",
         "bonus damage on players' own hits (Vulnerable, Strength given) and extra HP a Vulnerable player lost: other stats, outside this referee",
     };

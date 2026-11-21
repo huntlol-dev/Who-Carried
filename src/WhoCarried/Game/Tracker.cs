@@ -340,11 +340,11 @@ internal static class Tracker
         // it). Such a share goes to whoever applied the kind on the last hit this turn that carried it.
         Fight fight = Fight.Now;
         IReadOnlyList<DebuffBonusTracker.Amplifier> weakSplit =
-            fight.WeakSplit.For(target, reducers.Count > 0 ? reducers : null, out bool weakEarlier) ?? Array.Empty<DebuffBonusTracker.Amplifier>();
-        StrengthSplit strengthSplit = fight.StrengthSplit.For(target, parts.Count > 0 ? new StrengthSplit(dealer, parts) : null,
+            fight.WeakSplit.For(blocker, reducers.Count > 0 ? reducers : null, out bool weakEarlier) ?? Array.Empty<DebuffBonusTracker.Amplifier>();
+        StrengthSplit strengthSplit = fight.StrengthSplit.For(blocker, parts.Count > 0 ? new StrengthSplit(dealer, parts) : null,
             out bool strengthEarlier) ?? new StrengthSplit(dealer, parts);
         IReadOnlyList<(PowerModel Power, ulong Giver, decimal Multiplier)> protectionSplit =
-            fight.ProtectionSplit.For(target, protectors.Count > 0 ? protectors : null, out bool protectionEarlier) ?? protectors;
+            fight.ProtectionSplit.For(blocker, protectors.Count > 0 ? protectors : null, out bool protectionEarlier) ?? protectors;
         foreach ((KeptKinds kind, int count) in new[] { (KeptKinds.Weak, weakSplit.Count), (KeptKinds.StrengthLoss, strengthSplit.Parts.Count), (KeptKinds.Protection, protectionSplit.Count) })
             if (count == 0 && kept.Of(kind) != 0)
                 _log?.Write($"{Where} kept-off unassigned {kept.Of(kind)} {kind} | {Describe(dealer)} hit {NameOf(victim)} for {amount}: not on this hit or an earlier one this turn");
