@@ -46,7 +46,7 @@ You need the .NET 9 SDK and a Slay the Spire 2 install; the build references the
 
 1. Copy `local.props.example` to `local.props` and set `GameDir` to your Slay the Spire 2 folder (in Steam: right-click the game → Manage → Browse local files).
 2. Build: `dotnet build src/WhoCarried -c Release`
-3. Test: `dotnet run --project tests/WhoCarried.Tests` (the tests cover `Core/`, which has no game dependencies).
+3. Test: `dotnet run --project tests/WhoCarried.Tests` (the tests cover `Core/`, which has no game dependencies). The code has no comments, and a test fails on new ones: decisions about the code are in [docs/adr](docs/adr/README.md).
 4. Install into the game (close it first; it locks the DLL): `powershell -File tools/deploy.ps1`. This copies `WhoCarried.dll` and `WhoCarried.json` into `<game>/mods/WhoCarried/`.
 
 To build against another game version's DLLs, pass `-p:GameData=<folder with sts2.dll>`.
