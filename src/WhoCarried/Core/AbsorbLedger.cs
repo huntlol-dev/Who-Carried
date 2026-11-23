@@ -31,5 +31,5 @@ public sealed class AbsorbLedger
 
     public void Clear() => _byTarget.Clear();
 
-    public static bool CountsOn(bool enemy, bool gameContentActed) => !(enemy && gameContentActed);
+    public static bool Counts(bool gameContentActed) => !gameContentActed;
 }

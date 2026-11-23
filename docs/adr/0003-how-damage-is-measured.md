@@ -28,9 +28,9 @@ Moved here from code comments on 2026-11-21 (see [ADR 1](0001-no-code-comments.m
   A layer took `amount` off what this creature was about to lose. Anything that added to the hit instead is ignored, so it can't cancel out a layer that did eat some. 
   - `layer`: What ate it, if the game says; only for the log.
 
-- **`public static bool CountsOn(bool enemy, bool gameContentActed) => !(enemy && gameContentActed);`** (`src/WhoCarried/Core/AbsorbLedger.cs`)
+- **`public static bool Counts(bool gameContentActed) => !gameContentActed;`** (`src/WhoCarried/Core/AbsorbLedger.cs`)
 
-  Whether what a layer took off counts as armour. The comment said "The game's own content only caps HP loss on enemies (Slippery, Hardened Shell): that isn't block anyone knocked off. On players every layer counts, as the absorb spec decided." Checked against v0.113 on 2026-11-21, that is not true: Buffer, Intangible, Tungsten Rod and Beating Remnant also cut HP loss, on players, and The Boot changes it too. So on a player those count as damage the player blocked (and towards Wall), which the absorb spec, written about mods' armour, never considered. Not yet seen in a real game.
+  Whether what a layer took off counts as armour (block). Only mods' armour layers do, the case the absorb spec was written for. The game's own HP-loss caps never do, on anyone: on enemies (Slippery, Hardened Shell) no player knocked that off, and on players (Intangible, Buffer, Tungsten Rod, Beating Remnant, The Boot, found in the v0.113 decompile on 2026-11-21) it isn't block, so it must not count as Blocked or towards Wall. Decided by the owner on 2026-11-23; until then caps on players counted. Not yet seen in a real game.
 
 - **`public static class AmplifierParts`** (`src/WhoCarried/Core/AmplifierParts.cs`)
 

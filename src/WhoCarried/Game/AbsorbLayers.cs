@@ -13,9 +13,9 @@ internal static class AbsorbLayers
         decimal eaten = before - after;
         if (eaten <= 0m) return;
         List<AbstractModel> acted = Safe(modifiers);
-        if (!AbsorbLedger.CountsOn(target.IsEnemy, acted.Any(IsGameContent)))
+        if (!AbsorbLedger.Counts(acted.Any(IsGameContent)))
         {
-            Tracker.Note($"caps on {target.Monster?.Id.Entry ?? "?"} ate {(int)eaten} hp ({string.Join(", ", acted.Select(m => m.Id.Entry))}), not counted");
+            Tracker.Note($"caps on {target.Monster?.Id.Entry ?? "a player"} ate {(int)eaten} hp ({string.Join(", ", acted.Select(m => m.Id.Entry))}), not counted");
             return;
         }
         Ledger.Add(target, eaten, Layer(acted));
