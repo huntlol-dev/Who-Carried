@@ -265,11 +265,19 @@ internal sealed class Kit
         return holder;
     }
 
-    public static Line2D Stroke(Vector2[] points, bool closed, Color color, float width) => new()
+    public static Control Stroke(Vector2[] points, bool closed, Color color, float width)
     {
-        Points = points, Closed = closed, DefaultColor = color, Width = width, Antialiased = true,
-        JointMode = Line2D.LineJointMode.Round, BeginCapMode = Line2D.LineCapMode.Round, EndCapMode = Line2D.LineCapMode.Round,
-    };
+        Vector2[] path = closed ? FromMidEdge(points) : points;
+        var stroke = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+        stroke.Draw += () => stroke.DrawPolyline(path, color, width, antialiased: true);
+        return stroke;
+    }
+
+    public static Vector2[] FromMidEdge(IReadOnlyList<Vector2> points)
+    {
+        Vector2 mid = (points[^1] + points[0]) / 2;
+        return points.Prepend(mid).Append(mid).ToArray();
+    }
 
     public static Vector2[] CutBox(float x, float y, float w, float h, float top, float bottom)
     {

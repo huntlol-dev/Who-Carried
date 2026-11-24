@@ -295,7 +295,7 @@ internal sealed class CardFace
                     float d = local.x * 0.8 + local.y * 0.45;
                     float sweep = (still >= 0.0 ? still : fract(TIME * 0.18 + offset)) * 2.6 - 0.7;
                     float band = smoothstep(0.13, 0.0, abs(d - sweep)) * 0.85 + smoothstep(0.08, 0.0, abs(d - sweep - 0.3)) * 0.55;
-                    COLOR = vec4(1.0, 0.9, 0.6, band * a * 0.8);
+                    COLOR = vec4(1.0, 0.9, 0.6, band * a * COLOR.a * 0.8);
                 }
                 """,
         };
@@ -305,7 +305,7 @@ internal sealed class CardFace
         Control sheen = _k.Box(0, 0);
         foreach ((Vector2[] points, bool closed) in lines)
         {
-            Line2D stroke = Kit.Stroke(points.Select(p => _k.V(p.X, p.Y)).ToArray(), closed, Colors.White, _k.U(width * 1.6f));
+            Control stroke = Kit.Stroke(points.Select(p => _k.V(p.X, p.Y)).ToArray(), closed, Colors.White, _k.U(width * 1.6f));
             stroke.Material = material;
             sheen.AddChild(stroke);
         }
