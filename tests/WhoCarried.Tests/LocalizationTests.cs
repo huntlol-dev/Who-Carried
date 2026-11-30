@@ -29,6 +29,23 @@ public static class LocalizationTests
     }
 
     [Test]
+    public static void GermanKeepsEveryPlaceholderAndKnowsNoExtraKeys()
+    {
+        var english = Loc.Read("eng");
+        var german = Loc.Read("deu");
+        Check.Equal("", string.Join(", ", german.Keys.Except(english.Keys).Order()), "in deu.json but not eng.json");
+        object[] values = Enumerable.Range(0, 12).Select(n => (object)n).ToArray();
+        foreach (var (key, text) in german)
+        {
+            Check.True(!string.IsNullOrWhiteSpace(text), key);
+            string Args(string template) => string.Join(",", Regex.Matches(template, @"\{(\d+)(?:[^{}]*)\}")
+                .Select(m => m.Groups[1].Value).Order());
+            Check.Equal(Args(english[key]), Args(text), key + " placeholders");
+            _ = string.Format(CultureInfo.GetCultureInfo("de-DE"), text, values);
+        }
+    }
+
+    [Test]
     public static void EveryKeyTheCodeUsesExistsAndNoneAreLeftOver()
     {
         string src = Path.Combine(RepoRoot(), "src", "WhoCarried");

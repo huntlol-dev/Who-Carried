@@ -38,4 +38,19 @@ public static class HistoryTextTests
         }
         finally { Loc.Lookup = null; }
     }
+
+    [Test]
+    public static void GermanText()
+    {
+        try
+        {
+            var german = Loc.Read("deu");
+            Loc.Lookup = key => german.GetValueOrDefault(key);
+            Check.Equal("Sa., 7. Nov.", HistoryText.Day(new DateTime(2026, 11, 7, 22, 5, 0), Today), "day");
+            Check.Equal("Samstag, 7. November", HistoryText.LongDate(new DateTime(2026, 11, 7, 22, 5, 0)), "long date");
+            Check.Equal("Dezember 2025", HistoryText.Group(new DateGroup(DateGroupKind.Month, 2025, 12), Today), "group");
+            Check.Equal("46 Durchläufe", HistoryText.Runs(46), "many");
+        }
+        finally { Loc.Lookup = null; }
+    }
 }
