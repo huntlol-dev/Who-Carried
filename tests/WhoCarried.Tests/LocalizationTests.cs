@@ -7,41 +7,33 @@ namespace WhoCarried.Tests;
 
 public static class LocalizationTests
 {
+    private static readonly (string Code, string Culture)[] KeptComplete = { ("zhs", "zh-CN"), ("deu", "de-DE") };
+
     [Test]
     public static void CatalogsHaveMatchingKeysAndPlaceholders()
     {
         var english = Loc.Read("eng");
-        var chinese = Loc.Read("zhs");
         Check.True(english.Count > 100, "embedded English catalog");
-        Check.Equal("", string.Join(", ", english.Keys.Except(chinese.Keys).Order()), "in eng.json but not zhs.json");
-        Check.Equal("", string.Join(", ", chinese.Keys.Except(english.Keys).Order()), "in zhs.json but not eng.json");
+        object[] values = Enumerable.Range(0, 12).Select(n => (object)n).ToArray();
+        static string Args(string template) => string.Join(",", Regex.Matches(template, @"\{(\d+)(?:[^{}]*)\}")
+            .Select(m => m.Groups[1].Value).Order());
         foreach (var (key, text) in english)
         {
             Check.True(key.StartsWith("WHO_CARRIED."), key);
-            Check.True(!string.IsNullOrWhiteSpace(chinese[key]), key);
-            string Args(string template) => string.Join(",", Regex.Matches(template, @"\{(\d+)(?:[^{}]*)\}")
-                .Select(m => m.Groups[1].Value).Order());
-            Check.Equal(Args(text), Args(chinese[key]), key + " placeholders");
-            object[] values = Enumerable.Range(0, 12).Select(n => (object)n).ToArray();
             _ = string.Format(CultureInfo.InvariantCulture, text, values);
-            _ = string.Format(CultureInfo.GetCultureInfo("zh-CN"), chinese[key], values);
         }
-    }
-
-    [Test]
-    public static void GermanKeepsEveryPlaceholderAndKnowsNoExtraKeys()
-    {
-        var english = Loc.Read("eng");
-        var german = Loc.Read("deu");
-        Check.Equal("", string.Join(", ", german.Keys.Except(english.Keys).Order()), "in deu.json but not eng.json");
-        object[] values = Enumerable.Range(0, 12).Select(n => (object)n).ToArray();
-        foreach (var (key, text) in german)
+        foreach (var (code, culture) in KeptComplete)
         {
-            Check.True(!string.IsNullOrWhiteSpace(text), key);
-            string Args(string template) => string.Join(",", Regex.Matches(template, @"\{(\d+)(?:[^{}]*)\}")
-                .Select(m => m.Groups[1].Value).Order());
-            Check.Equal(Args(english[key]), Args(text), key + " placeholders");
-            _ = string.Format(CultureInfo.GetCultureInfo("de-DE"), text, values);
+            var other = Loc.Read(code);
+            Check.Equal("", string.Join(", ", english.Keys.Except(other.Keys).Order()), $"in eng.json but not {code}.json");
+            Check.Equal("", string.Join(", ", other.Keys.Except(english.Keys).Order()), $"in {code}.json but not eng.json");
+            foreach (var (key, text) in english)
+            {
+                string translated = other.GetValueOrDefault(key) ?? "";
+                Check.True(!string.IsNullOrWhiteSpace(translated), $"{code} {key}");
+                Check.Equal(Args(text), Args(translated), $"{code} {key} placeholders");
+                if (translated.Length > 0) _ = string.Format(CultureInfo.GetCultureInfo(culture), translated, values);
+            }
         }
     }
 
@@ -65,12 +57,12 @@ public static class LocalizationTests
     };
 
     [Test]
-    public static void EveryMonthAndWeekdayNameIsInBothCatalogs()
+    public static void EveryMonthAndWeekdayNameIsInEveryKeptCatalog()
     {
         string[] expected = Enumerable.Range(1, 12).SelectMany(m => new[] { $"WHO_CARRIED.history.month.{m}", $"WHO_CARRIED.history.month_short.{m}" })
             .Concat(Enumerable.Range(0, 7).SelectMany(d => new[] { $"WHO_CARRIED.history.weekday.{d}", $"WHO_CARRIED.history.weekday_short.{d}" }))
             .Order().ToArray();
-        foreach (string language in new[] { "eng", "zhs" })
+        foreach (string language in new[] { "eng", "zhs", "deu" })
         {
             var catalog = Loc.Read(language);
             Check.Equal("", string.Join(", ", expected.Where(k => string.IsNullOrWhiteSpace(catalog.GetValueOrDefault(k)))), language + ": missing");
@@ -90,7 +82,7 @@ public static class LocalizationTests
     }
 
     [Test]
-    public static void TheSavedImagesDateReadsNaturallyInBothLanguages()
+    public static void TheSavedImagesDateReadsNaturallyInEveryLanguage()
     {
         var day = new DateTime(2026, 9, 23);
         try
@@ -99,8 +91,12 @@ public static class LocalizationTests
             var chinese = Loc.Read("zhs");
             Loc.Lookup = key => chinese.GetValueOrDefault(key);
             Check.Equal("2026年9月23日", Loc.Text("WHO_CARRIED.summary.date", day), "Chinese");
+            var german = Loc.Read("deu");
+            Loc.Lookup = key => german.GetValueOrDefault(key);
+            Loc.CurrentCulture = () => CultureInfo.GetCultureInfo("de-DE");
+            Check.Equal("3. Oktober 2026", Loc.Text("WHO_CARRIED.summary.date", new DateTime(2026, 10, 3)), "German");
         }
-        finally { Loc.Lookup = null; }
+        finally { Loc.Lookup = null; Loc.CurrentCulture = null; }
     }
 
     private static string RepoRoot()
@@ -115,7 +111,7 @@ public static class LocalizationTests
     {
         try
         {
-            foreach (string language in new[] { "eng", "zhs" })
+            foreach (string language in new[] { "eng", "zhs", "deu" })
             {
                 var catalog = Loc.Read(language);
                 Loc.Lookup = key => catalog.GetValueOrDefault(key);

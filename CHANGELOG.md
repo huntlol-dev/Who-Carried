@@ -6,7 +6,7 @@
 
 ### Added
 
-- German, following the game's language.
+- German, following the game's language. Contributed by lamali292 (#2).
 
 ### Fixed
 
