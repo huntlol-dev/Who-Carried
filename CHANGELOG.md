@@ -2,7 +2,7 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, [semver](https://semver.org/spec/v2.0.0.html) numbers.
 
-## [Unreleased]
+## [2.2.0] — 2026-11-30
 
 ### Added
 
@@ -12,7 +12,7 @@
 
 - **Scoreboard card borders are smooth again.** The neon outlines were drawn without smoothing, so on the tilted cards they looked jagged and broke into dashes, most of all at lower resolutions. They now have soft edges, like the rest of the card.
 
-- **Intangible, Buffer and Tungsten Rod no longer count as block.** When one of these cut a hit on a player, the HP it saved could be added to that player's Blocked number and count towards the Wall award. Now Blocked is only block, plus armour from mods that add it. Runs already saved keep the numbers they had. Found by reading the game's code; not yet checked in a real fight.
+- **Intangible, Buffer and Tungsten Rod no longer count as block.** When one of these cut a hit on a player, the HP it saved could be added to that player's Blocked number and count towards the Wall award. Now Blocked is only block, plus armour from mods that add it. Runs already saved keep the numbers they had. Checked in a real fight: Buffer stopped two hits and Blocked stayed 0.
 
 - **Block and draws given through Guard Allies now count.** That mod lets you aim a Skill at a teammate, and for that play the game treats the card as theirs, so Who Carried saw them giving the block or draw to themselves and left it out. Credit now goes to the player who played and paid for the card. This works for any mod that lends a card to a teammate the same way; without such a mod nothing changes. Checked against the game's own cards on the current version and the beta; not yet tried in a real co-op game with Guard Allies.
 
