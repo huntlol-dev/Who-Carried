@@ -59,9 +59,7 @@ internal static class Replay
             Dictionary<ulong, IReadOnlyList<DeckCard>> decks = records.Values.ToDictionary(r => r.Id,
                 r => (IReadOnlyList<DeckCard>)r.Deck.Select(c => GameSavedRuns.Card(c.CardId, c.Upgrades)).ToList());
 
-            foreach (FightBucket fight in log.Stats.Fights.Where(f => f.Room.Length == 0))
-                if (history?.Rooms?.GetValueOrDefault(fight.Floor) is "monster" or "elite" or "boss" or "unknown")
-                    fight.Room = history.Rooms[fight.Floor];
+            history?.RestoreRooms(log.Stats);
 
             bool victory = history?.Win ?? log.Victory ?? false;
             int floors = history?.Floors ?? log.Stats.Fights.LastOrDefault()?.Floor ?? 0;

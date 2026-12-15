@@ -134,7 +134,9 @@ internal static class Tracker
         PotionUse.NewFight();
         string label = GameReader.EncounterLabel(combat);
         string room = GameReader.RoomType(run);
-        _stats.BeginFight(run.CurrentActIndex + 1, run.TotalFloor, label, room);
+        string encounterId = combat?.Encounter?.Id.Entry ?? "";
+        _stats.BeginFight(run.CurrentActIndex + 1, run.TotalFloor, label, room, encounterId);
+        if (encounterId.Length > 0) label += $" {{ENCOUNTER.{encounterId}}}";
         _log?.Write(room.Length > 0 ? $"{Where} fight start: {label} [{room}]" : $"{Where} fight start: {label}");
         Touch();
     }

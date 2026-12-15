@@ -21,6 +21,7 @@ internal static class SourcesTab
         inset.AddThemeConstantOverride("margin_left", k.F(16));
         inset.AddThemeConstantOverride("margin_top", k.F(8));
         inset.AddThemeConstantOverride("margin_bottom", k.F(8));
+        k.StyleScroll(scroll);
         scroll.AddChild(inset);
         HBoxContainer grid = k.Row(24);
         grid.CustomMinimumSize = k.V(1522, 0);
@@ -114,7 +115,7 @@ internal static class SourcesTab
         box.CustomMinimumSize = k.V(width, 0);
         box.AddChild(k.Gap(0, 14));
         box.AddChild(k.Heading(Loc.Text("WHO_CARRIED.sources.heading"), GameArt.Get(GameArt.Swords), Loc.Text("WHO_CARRIED.sources.heading_hint")));
-        PanelContainer tip = k.Tip(18, 12);
+        var tip = k.Section(18, 12);
         VBoxContainer list = k.Column(0);
         tip.AddChild(list);
         box.AddChild(tip);

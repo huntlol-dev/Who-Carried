@@ -7,7 +7,7 @@ namespace WhoCarried.UI;
 
 internal static class ScoreboardTab
 {
-    public static Control Create(Kit k, RecapView view, Live live, bool deal, PadTab? pad = null, string? savedNote = null)
+    public static Control Create(Kit k, RecapView view, Live live, bool deal, PadTab? pad = null, string? savedNote = null, Action<int>? openFight = null)
     {
         Control tab = k.Box(RecapPanel.DesignW, RecapPanel.DesignH);
         int n = Players(view).Count;
@@ -33,7 +33,7 @@ internal static class ScoreboardTab
 
         if (n == 1) tab.AddChild(k.At(Story(k, view, live), 590, 176, 520, -1));
         tab.AddChild(k.At(TopSources(k, view, n == 1 ? 6 : n == 2 ? 4 : 2, live), 1222, 146, 340, -1));
-        tab.AddChild(k.At(Climb.Create(k, view, 1522, 204, 92, interactive: true, live, pad), 40, 682));
+        tab.AddChild(k.At(Climb.Create(k, view, 1522, 204, 92, interactive: true, live, pad, openFight), 40, 682));
         return tab;
     }
 
@@ -62,6 +62,7 @@ internal static class ScoreboardTab
             int n = players.Count;
             if (n == 0) return;
             (float w, HandLayout.Slot[] slots) = HandLayout.Layout(n, 1200, HandLayout.TopClearOfTabs(n, 1200));
+            HandLayout.InsetLeader(w, slots, 16);
             if (_cards.Count > 0 && (_cards.Count != n || _cards.Values.Any(c => Math.Abs(c.Width - w) > 0.1f) || players.Any(p => !_cards.ContainsKey(p.Label))))
             {
                 foreach (PlayerCard old in _cards.Values) old.Face.Root.QueueFree();
@@ -204,26 +205,20 @@ internal static class ScoreboardTab
             }
             Vector2 target = root.Position;
             float rotation = root.Rotation;
-            root.Position = target + _k.V(-120 + index * 40, 520);
-            root.Rotation = rotation - 0.35f;
-            root.Modulate = new Color(1, 1, 1, 0);
+            root.Position = target + _k.V(0, 14);
+            root.Rotation = rotation - 0.018f;
+            root.Modulate = new Color(0.88f, 0.88f, 0.88f);
             Tween tween = root.CreateTween().SetParallel().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Back);
-            double delay = 0.06 + index * 0.08;
-            tween.TweenProperty(root, "position", target, 0.5).SetDelay(delay).SetTrans(Tween.TransitionType.Quint);
-            tween.TweenProperty(root, "rotation", rotation, 0.5).SetDelay(delay);
-            tween.TweenProperty(root, "modulate", Colors.White, 0.25).SetDelay(delay).SetTrans(Tween.TransitionType.Linear);
+            double delay = index * 0.025;
+            tween.TweenProperty(root, "position", target, 0.19).SetDelay(delay).SetTrans(Tween.TransitionType.Quint);
+            tween.TweenProperty(root, "rotation", rotation, 0.19).SetDelay(delay);
+            tween.TweenProperty(root, "modulate", Colors.White, 0.14).SetDelay(delay).SetTrans(Tween.TransitionType.Linear);
         }
 
         private (Control Chip, Label Value, TextureRect Icon) Chip(Texture2D? icon, Color tone, string suffix)
         {
             float em = Face.Em;
-            var chip = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-            StyleBoxFlat box = RecapTheme.Box(new Color(0, 0, 0, 0.35f), _k.U(em * 0.7f), new Color(1, 1, 1, 0.12f), _k.U(1));
-            box.ContentMarginLeft = _k.U(em * 0.35f);
-            box.ContentMarginRight = _k.U(em * 0.55f);
-            box.ContentMarginTop = _k.U(em * 0.08f);
-            box.ContentMarginBottom = _k.U(em * 0.1f);
-            chip.AddThemeStyleboxOverride("panel", box);
+            var chip = _k.Section(em * 0.45f, em * 0.1f);
             HBoxContainer row = _k.Row(em * 0.3f);
             TextureRect picture = _k.Pic(icon, em * 1.25f, em * 1.25f);
             row.AddChild(Kit.Center(picture));
@@ -278,16 +273,8 @@ internal static class ScoreboardTab
         (Control, Action<(SourcesView Source, int Max, int Gold)>) Group((SourcesView Source, int Max, int Gold) item)
         {
             Color color = RecapTheme.Accent(item.Source.ColorHex);
-            var panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = k.V(340, 0) };
-            StyleBoxFlat style = RecapTheme.Box(new Color(0, 0, 0, 0.28f), 0);
-            style.BorderColor = color;
-            style.BorderWidthLeft = k.F(4);
-            style.CornerRadiusTopRight = style.CornerRadiusBottomRight = k.F(6);
-            style.ContentMarginLeft = k.U(12);
-            style.ContentMarginRight = k.U(12);
-            style.ContentMarginTop = k.U(8);
-            style.ContentMarginBottom = k.U(10);
-            panel.AddThemeStyleboxOverride("panel", style);
+            var panel = k.Section(8, 9);
+            panel.CustomMinimumSize = k.V(340, 0);
             VBoxContainer group = k.Column(7);
             HBoxContainer who = k.Who(RecapTexts.Name(item.Source.PlayerLabel), item.Source.IconKey, color);
             // Built only when gold is on: a never-parented row and label would leak two nodes per player otherwise.
@@ -338,7 +325,7 @@ internal static class ScoreboardTab
 
     public static Control Story(Kit k, RecapView view, Live? live, float width = 520)
     {
-        PanelContainer tip = k.Tip(22, 18);
+        var tip = k.Section(22, 18);
         VBoxContainer column = k.Column(12);
         tip.AddChild(column);
         HBoxContainer title = k.Row(10);

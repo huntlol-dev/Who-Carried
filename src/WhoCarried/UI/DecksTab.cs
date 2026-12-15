@@ -32,6 +32,7 @@ internal static class DecksTab
         margin.AddThemeConstantOverride("margin_left", k.F(8));
         margin.AddThemeConstantOverride("margin_top", k.F(8));
         margin.AddChild(grid);
+        k.StyleScroll(scroll);
         scroll.AddChild(margin);
 
         RecapView current = view;
@@ -169,19 +170,11 @@ internal static class DecksTab
     private static Control TypeChip(Kit k, string type, int count)
     {
         Color color = RecapTheme.TypeColor(type);
-        var chip = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        StyleBoxFlat box = RecapTheme.Box(new Color(0, 0, 0, 0.35f), k.U(12), color, k.U(1.5f));
-        box.ContentMarginLeft = k.U(7);
-        box.ContentMarginRight = k.U(10);
-        box.ContentMarginTop = k.U(3);
-        box.ContentMarginBottom = k.U(4);
-        chip.AddThemeStyleboxOverride("panel", box);
         HBoxContainer row = k.Row(6);
         row.AddChild(Kit.Center(k.Swatch(color, 10, 10, 5)));
         row.AddChild(Kit.Center(k.Text(Plural(type), 15, RecapTheme.Text)));
         row.AddChild(Kit.Center(k.Text(count.ToString(), 15, RecapTheme.Text, true)));
-        chip.AddChild(row);
-        return chip;
+        return row;
     }
 
     private static string TypeGroup(string type) => type is "Attack" or "Skill" or "Power" or "Curse" ? type : "Other";
@@ -198,14 +191,14 @@ internal static class DecksTab
         slot.AddChild(overlay);
 
         var copies = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        StyleBoxFlat copiesBox = RecapTheme.Box(new Color(RecapTheme.Ink, 0.88f), k.U(8), RecapTheme.TipEdge, k.U(1.5f), k.U(6), k.U(1));
+        StyleBoxFlat copiesBox = RecapTheme.Box(new Color(RecapTheme.Ink, 0.88f), k.U(4), null, 0, k.U(6), k.U(1));
         copies.AddThemeStyleboxOverride("panel", copiesBox);
         Label copiesText = k.Text("", 14, RecapTheme.Text, true);
         copies.AddChild(copiesText);
         overlay.AddChild(copies);
 
         var damage = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        StyleBoxFlat damageBox = RecapTheme.Box(RecapTheme.Plaque, k.U(9), RecapTheme.Gold, k.U(1.5f), k.U(8), k.U(1));
+        StyleBoxFlat damageBox = RecapTheme.Box(RecapTheme.Plaque, k.U(4), null, 0, k.U(8), k.U(1));
         damage.AddThemeStyleboxOverride("panel", damageBox);
         Label damageText = k.Text("", 15, RecapTheme.Gold, true, Ink.Soft);
         damage.AddChild(damageText);
@@ -237,7 +230,7 @@ internal static class DecksTab
         column.CustomMinimumSize = k.V(width, 0);
         HBoxContainer who = k.Who(RecapTexts.Name(deck.PlayerLabel), deck.IconKey, accent, 17);
         column.AddChild(who);
-        column.AddChild(k.Swatch(accent, width, 2, 0));
+        column.AddChild(k.Gap(0, 4));
         if (deck.Gold > 0)
         {
             HBoxContainer gold = k.Row(4);

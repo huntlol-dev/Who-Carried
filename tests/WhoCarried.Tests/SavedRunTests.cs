@@ -52,6 +52,52 @@ public static class SavedRunTests
     };
 
     [Test]
+    public static void BossIdentitySurvivesLogsAndSavedSummaries()
+    {
+        var log = LogReplay.Parse(new[] { "[F1 A1] fight start: 仪式兽 {ENCOUNTER.CEREMONIAL_BEAST_BOSS} [boss]" });
+        var fight = log.Stats.Fights.Single();
+        Check.Equal("仪式兽", fight.Label, "the encounter id is not part of the translated title");
+        Check.Equal("boss", fight.Room, "room");
+        Check.Equal("CEREMONIAL_BEAST_BOSS", fight.EncounterId, "replayed id");
+        var stats = Stats(true, true);
+        stats.Fights.Clear();
+        stats.Fights.Add(fight);
+        string folder = Folder(NewRoot());
+        string path = Path.Combine(folder, RunFolders.StatsFile);
+        RunStatsStore.Save(stats, path);
+        RunSummary.Save(RunSummary.From(stats, new RunFacts(1, 0, 42, "SEEDX", 1), Defense, Decks),
+            Path.Combine(folder, RunFolders.SummaryFile));
+        var saved = SavedRun.Load(folder, history: _ => throw new Exception("unexpected disk lookup"));
+        Check.Equal(fight.EncounterId, saved!.View.FightPoints.Single().HistoryIcon, "new save");
+        fight.EncounterId = "";
+        RunStatsStore.Save(stats, path);
+        var restored = SavedRun.Load(folder, history: _ => RunHistory.Parse("""
+            {"map_point_history":[[{"map_point_type":"boss","rooms":[{"model_id":"ENCOUNTER.CEREMONIAL_BEAST_BOSS"}]}]]}
+            """));
+        Check.Equal("CEREMONIAL_BEAST_BOSS", restored!.View.FightPoints.Single().HistoryIcon, "old save with summary");
+        Check.Equal("", RunStatsStore.Load(path)!.Fights.Single().EncounterId, "the old file stays unchanged");
+    }
+
+    [Test]
+    public static void HiddenFightsRespectEncounterTypeAndAmbiguousFloors()
+    {
+        var history = RunHistory.Parse("""
+            {"map_point_history":[[
+              {"map_point_type":"unknown","rooms":[{"model_id":"EVENT.TEST"},{"model_id":"ENCOUNTER.BYRDONIS_ELITE"}]},
+              {"map_point_type":"boss","rooms":[{"model_id":"ENCOUNTER.X"},{"model_id":"ENCOUNTER.Y"}]}
+            ]]}
+            """);
+        var stats = new RunStats();
+        stats.BeginFight(1, 1, "hidden");
+        stats.BeginFight(1, 2, "ambiguous");
+        history.RestoreRooms(stats);
+        var fight = stats.Fights[0];
+        Check.Equal("unknown_elite", new FightPoint(1, 1, "", fight.Room, fight.EncounterId).HistoryIcon, "hidden elite");
+        Check.Equal("unknown_monster", new FightPoint(1, 1, "", "unknown").HistoryIcon, "hidden monster");
+        Check.Equal("", stats.Fights[1].EncounterId, "do not assume which fight was recorded");
+    }
+
+    [Test]
     public static void AFullFolderGivesTheSameViewAsTheLiveBuild()
     {
         RunStats stats = Stats(true, true);

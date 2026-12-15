@@ -8,6 +8,20 @@ namespace WhoCarried.UI;
 
 internal static class TimelineTab
 {
+    internal sealed class Navigation(TabContainer tabs)
+    {
+        public Action<int>? Pin { get; set; }
+
+        public void Open(int index)
+        {
+            if (Pin == null) return;
+            tabs.CurrentTab = 5;
+            Pin(index);
+        }
+
+        public void Overview() => tabs.CurrentTab = 0;
+    }
+
     public const string HoverLayerName = "ChartHover";
 
     public static Action<int>? PreviewShowFight { get; private set; }
@@ -32,14 +46,20 @@ internal static class TimelineTab
         return "…";
     }
 
-    public static Control Create(Kit k, RecapView view, Live live, PadTab? pad = null)
+    public static Control Create(Kit k, RecapView view, Live live, Navigation navigation, PadHints hints, PadTab? pad = null)
     {
         Control tab = k.Box(RecapPanel.DesignW, RecapPanel.DesignH);
         tab.AddChild(k.At(Legend(k, view, live), 40, 140));
         Label empty = k.Text(Loc.Text("WHO_CARRIED.empty.timeline"), 18, RecapTheme.Muted);
         tab.AddChild(k.At(empty, 40, 190));
-        PanelContainer frame = k.Tip(12, 10, alpha: 0.55f);
-        frame.AddChild(Chart(k, view, ChartW, ChartH, interactive: true, live, visible => { frame.Visible = visible; empty.Visible = !visible; }, pad));
+        var frame = k.Section(12, 10);
+        frame.AddChild(Chart(k, view, ChartW, ChartH, interactive: true, live, visible => { frame.Visible = visible; empty.Visible = !visible; }, pad, navigation));
+        var back = HewnStone.Back(k, Loc.Text("WHO_CARRIED.tab.scoreboard"), navigation.Overview);
+        tab.AddChild(k.At(back, 0, 780));
+        var help = k.Text(Loc.Text("WHO_CARRIED.timeline.controls"), 17, RecapTheme.Muted);
+        hints.MouseOnly(help);
+        hints.MouseOnly(back);
+        tab.AddChild(k.At(help, 260, 795));
         tab.AddChild(k.At(frame, 40, 184));
         return tab;
     }
@@ -78,7 +98,7 @@ internal static class TimelineTab
     }
 
     public static Control Chart(Kit k, RecapView view, float width, float height, bool interactive, Live? live,
-                                Action<bool>? setVisible = null, PadTab? pad = null)
+                                Action<bool>? setVisible = null, PadTab? pad = null, Navigation? navigation = null)
     {
         const float left = 58, top = 30, bottom = 30, icon = 28;
         float plotW = width - left - RightMargin(view.Timeline.Count), plotH = height - top - bottom, baseline = top + plotH;
@@ -160,8 +180,11 @@ internal static class TimelineTab
             for (int i = 0; i < fights; i++)
             {
                 FightPoint fight = current.FightPoints[i];
-                if (GameArt.Room(fight.Room) is Texture2D room)
-                    chart.DrawTextureRect(room, new Rect2(k.V(X(i) - size / 2, height - 24 - (size - icon) / 2), k.V(size, size)), false);
+                var bounds = new Rect2(k.V(X(i) - size / 2, height - 24 - (size - icon) / 2), k.V(size, size));
+                if (i == hovered && GameArt.Room(fight, outline: true) is Texture2D outline)
+                    chart.DrawTextureRect(outline, bounds.Grow(k.U(2)), false, RecapTheme.Gold);
+                if (GameArt.Room(fight) is Texture2D roomIcon)
+                    chart.DrawTextureRect(roomIcon, bounds, false);
             }
         };
 
@@ -173,10 +196,12 @@ internal static class TimelineTab
         if (interactive) chart.AddChild(tip);
 
         ulong pinnedUntil = 0;
+        bool pinned = false;
 
         void Hide()
         {
-            if (Time.GetTicksMsec() < pinnedUntil) return;
+            if (Time.GetTicksMsec() < pinnedUntil && hovered < fights) return;
+            pinned = false;
             if (PreviewDiagnostics && hovered >= 0) Tracker.Note("preview hover: readout hidden");
             hovered = -1;
             tip.Visible = false;
@@ -188,10 +213,12 @@ internal static class TimelineTab
             if (i == hovered && !force) return;
             hovered = i;
             FightTip.Fill(k, rows, current, i);
+            if (pinned) rows.AddChild(k.Text(Loc.Text("WHO_CARRIED.timeline.pinned"), 14, RecapTheme.Teal));
             Vector2 size = tip.GetCombinedMinimumSize();
             tip.Size = size;
             float px = k.U(X(i));
-            float x = px - k.U(28) - size.X >= 0 ? px - k.U(28) - size.X : px + k.U(28);
+            float gap = k.U(18);
+            float x = px + gap + size.X <= k.U(width) ? px + gap : Math.Max(0, px - gap - size.X);
             tip.Position = new Vector2(x, k.U(40));
             tip.Visible = true;
             chart.QueueRedraw();
@@ -241,17 +268,59 @@ internal static class TimelineTab
 
         if (interactive)
         {
+            void Pin(int index)
+            {
+                if (index < 0 || index >= fights) return;
+                pinned = true;
+                Show(index, force: true);
+            }
+            if (navigation != null) navigation.Pin = Pin;
+            chart.VisibilityChanged += () =>
+            {
+                if (chart.IsVisibleInTree()) return;
+                pinnedUntil = 0;
+                Hide();
+            };
             chart.GuiInput += input =>
             {
-                if (input is not InputEventMouseMotion motion || fights == 0 || Climb.IgnoreHover) return;
-                float mx = motion.Position.X / k.S, my = motion.Position.Y / k.S;
-                int nearest = Enumerable.Range(0, fights).OrderBy(i => Math.Abs(X(i) - mx)).First();
+                if (input is not InputEventMouse mouse || fights == 0 || Climb.IgnoreHover) return;
+                if (input is InputEventMouseButton { Pressed: true } button)
+                {
+                    if (button.ButtonIndex == MouseButton.Right && pinned)
+                    {
+                        Hide();
+                        chart.AcceptEvent();
+                        return;
+                    }
+                    if (pinned && button.ButtonIndex is MouseButton.WheelDown or MouseButton.WheelUp)
+                    {
+                        int step = button.ButtonIndex == MouseButton.WheelDown ? 1 : -1;
+                        int target = Math.Clamp(hovered + step, 0, fights - 1);
+                        if (target != hovered) Pin(target);
+                        chart.AcceptEvent();
+                        return;
+                    }
+                    if (button.ButtonIndex != MouseButton.Left) return;
+                }
+                else if (input is not InputEventMouseMotion || pinned) return;
+                float mx = mouse.Position.X / k.S, my = mouse.Position.Y / k.S;
+                int nearest = ChartMath.NearestFight(mx, left, plotW, fights);
                 float reach = Math.Max(40, fights > 1 ? plotW / (fights - 1) / 2 + 2 : width);
-                if (Math.Abs(X(nearest) - mx) > reach || my < top - 10 || my > height) Hide();
+                if (Math.Abs(X(nearest) - mx) > reach || my < top - 10 || my > height)
+                {
+                    if (!pinned) Hide();
+                    return;
+                }
+                if (mouse is InputEventMouseButton)
+                {
+                    if (pinned && hovered == nearest) Hide();
+                    else Pin(nearest);
+                    chart.AcceptEvent();
+                }
                 else Show(nearest);
             };
-            chart.MouseExited += () => { if (!Climb.IgnoreHover) Hide(); };
-            pad?.Rows.Add(new PadRow(() => fights, () => fights - 1, i => Show(i), Hide));
+            chart.MouseExited += () => { if (!Climb.IgnoreHover && !pinned) Hide(); };
+            pad?.Rows.Add(new PadRow(() => fights, () => fights - 1, i => { pinned = false; Show(i, force: true); }, Hide));
             PreviewShowFight = i =>
             {
                 if (!GodotObject.IsInstanceValid(chart) || i < 0 || i >= fights) return;

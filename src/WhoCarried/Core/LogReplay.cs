@@ -18,9 +18,9 @@ public static class LogReplay
         "card-generation " + JsonSerializer.Serialize(value, CardEventJson);
     // Logs written before the rename start with "Run Recap".
     private static readonly Regex Header = new(@"^(?:Who Carried|Run Recap) v\S+ - run (\S+) started", RegexOptions.Compiled);
-    private static readonly Regex Resumed = new(@"^--- resumed run (\S+): \d+ fights restored", RegexOptions.Compiled);
+    private static readonly Regex Resumed = new(@"^--- resumed run (\S+): (\d+) fights restored", RegexOptions.Compiled);
     private static readonly Regex Player = new(@"^player (\d+) = (.+) \((.*)\) #([0-9a-fA-F]{6})$", RegexOptions.Compiled);
-    private static readonly Regex FightStart = new(Where + @"fight start: (.*?)(?: \[(\w+)\])?$", RegexOptions.Compiled);
+    private static readonly Regex FightStart = new(Where + @"fight start: (.*?)(?: \{ENCOUNTER\.([\w.-]+)\})?(?: \[(\w+)\])?$", RegexOptions.Compiled);
     private static readonly Regex FightEnd = new(Where + @"fight end", RegexOptions.Compiled);
     private static readonly Regex Hit = new(Where + @"(.+?) <- (\w+):(\S+) \((.*)\) (\d+) hp \| target (.*?), blocked (\d+), dealer (.*), stack \[(.*)\]$", RegexOptions.Compiled);
     private static readonly Regex Kill = new(Where + @"(.+?) <- (\w+):(\S+) \((.*)\) (\d+) hp \| target (.*), (?:doom|direct) kill$", RegexOptions.Compiled);
@@ -80,6 +80,35 @@ public static class LogReplay
 
     public static string SupportWord(SupportKind kind) => kind.ToString().ToLowerInvariant();
 
+    private static IEnumerable<string> RestoredLines(IEnumerable<string> lines)
+    {
+        var kept = new List<string>();
+        var starts = new List<int>();
+        string key = "";
+        foreach (var line in lines)
+        {
+            if (line.StartsWith('[') && FightStart.IsMatch(line)) starts.Add(kept.Count);
+            else if (line.StartsWith("--- resumed run ", StringComparison.Ordinal))
+            {
+                Match m = Resumed.Match(line);
+                if (m.Success && m.Groups[1].Value == key && int.TryParse(m.Groups[2].Value, out int count) &&
+                    count < starts.Count)
+                {
+                    kept.RemoveRange(starts[count], kept.Count - starts[count]);
+                    starts.RemoveRange(count, starts.Count - count);
+                }
+                if (m.Success) key = m.Groups[1].Value;
+            }
+            else if (Header.Match(line) is { Success: true } header)
+            {
+                starts.Clear();
+                key = header.Groups[1].Value;
+            }
+            kept.Add(line);
+        }
+        return kept;
+    }
+
     public static Result Parse(IEnumerable<string> lines, Func<string, string?>? title = null)
     {
         var stats = new RunStats();
@@ -92,7 +121,7 @@ public static class LogReplay
         ulong? Who(string name) => byName.TryGetValue(name, out ulong id) ? id : null;
         static int Int(Group g) => int.Parse(g.Value, CultureInfo.InvariantCulture);
 
-        foreach (string line in lines)
+        foreach (string line in RestoredLines(lines))
         {
             Match m;
             if ((m = Header.Match(line)).Success || (m = Resumed.Match(line)).Success)
@@ -121,7 +150,7 @@ public static class LogReplay
             }
             else if ((m = FightStart.Match(line)).Success)
             {
-                stats.BeginFight(Int(m.Groups[2]), Int(m.Groups[1]), m.Groups[3].Value, m.Groups[4].Value);
+                stats.BeginFight(Int(m.Groups[2]), Int(m.Groups[1]), m.Groups[3].Value, m.Groups[5].Value, m.Groups[4].Value);
             }
             else if (FightEnd.IsMatch(line))
             {

@@ -314,6 +314,7 @@ internal static class HistoryFilters
         inset.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         VBoxContainer list = k.Column(0);
         inset.AddChild(list);
+        k.StyleScroll(scroll);
         scroll.AddChild(inset);
         body.AddChild(scroll);
 

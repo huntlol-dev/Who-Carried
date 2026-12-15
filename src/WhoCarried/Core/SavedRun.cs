@@ -6,7 +6,8 @@ public sealed record SavedRun(RecapView View, DateTime Started, bool DetailsMiss
 {
     public static SavedRun? Load(string folder, RunHistory? gameRun = null,
         Func<DeckCard, DeckCard>? card = null,
-        Func<string, string, (string Title, string Description)>? badgeText = null)
+        Func<string, string, (string Title, string Description)>? badgeText = null,
+        Func<string, RunHistory?>? history = null)
     {
         try
         {
@@ -22,6 +23,10 @@ public sealed record SavedRun(RecapView View, DateTime Started, bool DetailsMiss
             card ??= c => c;
 
             List<PlayerInfo> players = PlayersOf(info, stats);
+            if (gameRun == null && history != null && (summary == null || stats.Fights.Any(f =>
+                f != null && (string.IsNullOrEmpty(f.Room) || (f.Room is "boss" or "unknown" && string.IsNullOrEmpty(f.EncounterId))))))
+                gameRun = history(stats.RunKey ?? "");
+            gameRun?.RestoreRooms(stats);
 
             string name = Path.GetFileName(folder.TrimEnd('\\', '/'));
             string runKeySeed = RunFolders.Seed(stats.RunKey ?? "");
@@ -53,9 +58,6 @@ public sealed record SavedRun(RecapView View, DateTime Started, bool DetailsMiss
                 }
                 foreach (RunHistory.PlayerRecord r in records.Values)
                     stats.SetBadges(r.Id, r.Badges ?? Array.Empty<EarnedBadge>());
-                foreach (FightBucket fight in stats.Fights.Where(f => f != null && string.IsNullOrEmpty(f.Room)))
-                    if (gameRun.Rooms?.GetValueOrDefault(fight.Floor) is "monster" or "elite" or "boss" or "unknown")
-                        fight.Room = gameRun.Rooms[fight.Floor];
                 int floors = gameRun.Floors > 0 ? gameRun.Floors : lastFightFloor;
                 facts = new RunFacts(floors, gameRun.Ascension, gameRun.RunTime,
                     gameRun.Seed.Length > 0 ? gameRun.Seed : seed);

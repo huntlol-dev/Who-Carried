@@ -250,21 +250,6 @@ internal sealed class Kit
         return control;
     }
 
-    public Control Neon(IReadOnlyList<Vector2> points, bool closed, Color line, float width, Color? fill = null, bool glow = true)
-    {
-        Control holder = Box(0, 0);
-        Vector2[] at = points.Select(p => V(p.X, p.Y)).ToArray();
-        if (fill is Color f && closed)
-            holder.Draw += () => holder.DrawColoredPolygon(at, f);
-        if (glow)
-        {
-            holder.AddChild(Stroke(at, closed, new Color(line, 0.10f), U(width * 5)));
-            holder.AddChild(Stroke(at, closed, new Color(line, 0.24f), U(width * 2.4f)));
-        }
-        holder.AddChild(Stroke(at, closed, line, U(width)));
-        return holder;
-    }
-
     public static Control Stroke(Vector2[] points, bool closed, Color color, float width)
     {
         Vector2[] path = closed ? FromMidEdge(points) : points;
@@ -277,21 +262,6 @@ internal sealed class Kit
     {
         Vector2 mid = (points[^1] + points[0]) / 2;
         return points.Prepend(mid).Append(mid).ToArray();
-    }
-
-    public static Vector2[] CutBox(float x, float y, float w, float h, float top, float bottom)
-    {
-        var p = new List<Vector2>();
-        void Corner(Vector2 corner, Vector2 from, Vector2 to, float c)
-        {
-            if (c <= 0) p.Add(corner);
-            else { p.Add(corner + from * c); p.Add(corner + to * c); }
-        }
-        Corner(new Vector2(x, y), Vector2.Down, Vector2.Right, top);
-        Corner(new Vector2(x + w, y), Vector2.Left, Vector2.Down, top);
-        Corner(new Vector2(x + w, y + h), Vector2.Up, Vector2.Left, bottom);
-        Corner(new Vector2(x, y + h), Vector2.Right, Vector2.Up, bottom);
-        return p.ToArray();
     }
 
     public static Vector2[] RoundBox(float x, float y, float w, float h, float radius, int steps = 6)
@@ -404,6 +374,49 @@ internal sealed class Kit
         return swatch;
     }
 
+    public void StyleScroll(ScrollContainer scroll)
+    {
+        var bar = scroll.GetVScrollBar();
+        if (GameArt.Get(GameArt.ScrollTrack) is not Texture2D track) return;
+        var rail = new StyleBoxTexture { Texture = track, ContentMarginLeft = U(6), ContentMarginRight = U(6) };
+        bar.AddThemeStyleboxOverride("scroll", rail);
+        bar.AddThemeStyleboxOverride("scroll_focus", rail);
+        void Grip(string state, string color)
+        {
+            var grip = RecapTheme.Box(new Color(color), U(5), new Color("582f18"), U(1), U(6), U(10));
+            bar.AddThemeStyleboxOverride(state, grip);
+        }
+        Grip("grabber", "b77c34");
+        Grip("grabber_highlight", "ffce69");
+        Grip("grabber_pressed", "ffe4a1");
+        if (GameArt.Get(GameArt.ScrollGem) is not Texture2D gem) return;
+        var jewel = Pic(gem, 20, 20);
+        bar.AddChild(jewel);
+        void Place()
+        {
+            double range = bar.MaxValue - bar.MinValue;
+            double fraction = range <= bar.Page ? 0 : (bar.Value - bar.MinValue) / (range - bar.Page);
+            float travel = Math.Max(0, bar.Size.Y - U(20));
+            float thumb = range > 0 ? travel * (float)(bar.Page / range) : 0;
+            jewel.Position = new Vector2((bar.Size.X - jewel.Size.X) / 2,
+                thumb / 2 + (travel - thumb) * (float)Math.Clamp(fraction, 0, 1));
+        }
+        bar.ValueChanged += _ => Place();
+        bar.Changed += Place;
+        bar.Resized += Place;
+        Place();
+    }
+
+    public MarginContainer Section(float padX, float padY)
+    {
+        var section = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        section.AddThemeConstantOverride("margin_left", F(padX));
+        section.AddThemeConstantOverride("margin_right", F(padX));
+        section.AddThemeConstantOverride("margin_top", F(padY));
+        section.AddThemeConstantOverride("margin_bottom", F(padY));
+        return section;
+    }
+
     public StyleBoxFlat TipBox(float padX = 16, float padY = 12, Color? edge = null, float alpha = 0.92f)
     {
         StyleBoxFlat box = RecapTheme.Box(new Color(RecapTheme.Tip, alpha), U(10), edge ?? RecapTheme.TipEdge, U(2), U(padX), U(padY));
@@ -416,7 +429,16 @@ internal sealed class Kit
     public PanelContainer Tip(float padX = 16, float padY = 12, Color? edge = null, float alpha = 0.92f)
     {
         var tip = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        tip.AddThemeStyleboxOverride("panel", TipBox(padX, padY, edge, alpha));
+        StyleBox box = TipBox(padX, padY, edge, alpha);
+        if (alpha >= 0.97f && edge == null && GameArt.Get(GameArt.HoverTip) is Texture2D texture)
+            box = new StyleBoxTexture
+            {
+                Texture = texture, TextureMarginLeft = 18, TextureMarginRight = 18,
+                TextureMarginTop = 18, TextureMarginBottom = 18,
+                ContentMarginLeft = U(padX + 4), ContentMarginRight = U(padX + 6),
+                ContentMarginTop = U(padY + 2), ContentMarginBottom = U(padY + 6)
+            };
+        tip.AddThemeStyleboxOverride("panel", box);
         return tip;
     }
 
@@ -424,7 +446,7 @@ internal sealed class Kit
     {
         HBoxContainer row = Row(10);
         if (icon != null) row.AddChild(Center(Pic(icon, size * 1.27f, size * 1.27f)));
-        row.AddChild(Center(Text(title, size, RecapTheme.Text, true, Ink.Soft)));
+        row.AddChild(Center(Text(title, size, RecapTheme.Gold, true, Ink.Soft)));
         if (!string.IsNullOrEmpty(note)) row.AddChild(Center(Text(note, size * 0.68f, RecapTheme.Muted)));
         return row;
     }

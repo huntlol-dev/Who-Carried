@@ -23,8 +23,10 @@ public sealed record HistoryFilter(WhoFilter Who = WhoFilter.All, RunResult? Res
         if (Who == WhoFilter.Coop && run.Players.Count <= 1) return false;
         if (Who == WhoFilter.Solo && run.Players.Count != 1) return false;
         if (Result != null && run.Result != Result) return false;
-        if (MateId != null && !run.Players.Skip(1).Any(p => p.Id.Length > 0 && p.Id == MateId)) return false;
-        return true;
+        if (MateId == null) return true;
+        for (int i = 1; i < run.Players.Count; i++)
+            if (run.Players[i].Id.Length > 0 && run.Players[i].Id == MateId) return true;
+        return false;
     }
 }
 
@@ -46,14 +48,17 @@ public static class HistoryList
     {
         var counts = new Dictionary<string, int>();
         var names = new Dictionary<string, (DateTime When, string Name)>();
+        var seen = new HashSet<string>();
         foreach (var run in runs)
         {
             if (run.Result == RunResult.Unreadable) continue;
-            foreach (var id in run.Players.Skip(1).Select(p => p.Id).Where(id => id.Length > 0).Distinct())
-                counts[id] = counts.GetValueOrDefault(id) + 1;
-            foreach (var p in run.Players.Skip(1))
+            seen.Clear();
+            for (int i = 1; i < run.Players.Count; i++)
             {
-                if (p.Id.Length == 0 || p.Name.Length == 0) continue;
+                var p = run.Players[i];
+                if (p.Id.Length == 0) continue;
+                if (seen.Add(p.Id)) counts[p.Id] = counts.GetValueOrDefault(p.Id) + 1;
+                if (p.Name.Length == 0) continue;
                 if (!names.TryGetValue(p.Id, out var known) || run.LastPlayed > known.When)
                     names[p.Id] = (run.LastPlayed, p.Name);
             }
@@ -103,10 +108,9 @@ public static class HistoryList
             };
         }
 
-        var withValue = runs.Where(r => Value(r) != null);
-        var ordered = (descending ? withValue.OrderByDescending(r => Value(r)) : withValue.OrderBy(r => Value(r)))
-            .ThenByDescending(r => r.Started);
-        return ordered.Concat(runs.Where(r => Value(r) == null).OrderByDescending(r => r.Started)).ToList();
+        double Key(RunEntry run) => Value(run) ?? (descending ? double.NegativeInfinity : double.PositiveInfinity);
+        return (descending ? runs.OrderByDescending(Key) : runs.OrderBy(Key))
+            .ThenByDescending(r => r.Started).ToList();
     }
 
     public static DateGroup GroupOf(DateTime started, DateTime today)

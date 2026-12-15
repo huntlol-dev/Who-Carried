@@ -164,12 +164,15 @@ internal static class DevPreview
                 });
                 Later.Run(0.75, () => TimelineTab.PreviewShowFight?.Invoke(sample.View.FightPoints.Count * 2 / 3));
             }
-            Later.Run(0.9, () =>
+            Later.Run(0.9, () => RenderingServer.FramePostDraw += CaptureRenderedTab);
+            void CaptureRenderedTab()
             {
+                RenderingServer.FramePostDraw -= CaptureRenderedTab;
+                if (RecapUi.Open != handle) return;
                 Image screen = ((SceneTree)Engine.GetMainLoop()).Root.GetTexture().GetImage();
                 screen.SavePng(Path.Combine(dataDir, $"preview-{index + 1}-{TabNames[index]}.png"));
-                CaptureTab(index + 1);
-            });
+                Later.Run(0.05, () => CaptureTab(index + 1));
+            }
         }
     }
 
@@ -210,7 +213,7 @@ internal static class DevPreview
             long[] boundaries = { 61, 60, 599, 600, 3599, 3600, 35999, 36000, 359999, 1 };
             long[] sweep = Enumerable.Range(0, 60).Select(i => 60L + i)
                 .Concat(Enumerable.Range(0, 60).Select(i => 35940L + i)).ToArray();
-            foreach (long seconds in boundaries.Concat(sweep).Concat(sweep.Reverse()))
+            foreach (long seconds in boundaries.Concat(sweep).Concat(Enumerable.Reverse(sweep)))
                 RequireTimerStable(baseline, await Read(seconds), seconds);
 
             await Read(36000);
@@ -1173,12 +1176,17 @@ internal static class DevPreview
         SourceRef piercingWail = Debuff("PIERCING_WAIL_POWER", GameText.Native("powers", "PIERCING_WAIL_POWER.title", "PIERCING_WAIL_POWER"));
         var shiv = new SourceRef(SourceKind.Card, "SHIV", GameText.Native("cards", "SHIV.title", "SHIV"));
         int floor = 1;
+        string[] bosses = { "CEREMONIAL_BEAST_BOSS", "KAISER_CRAB_BOSS", "AEONGLASS_BOSS" };
         for (int act = 1; act <= 3; act++)
         {
             for (int fight = 0; fight < 5; fight++, floor += 3)
             {
-                string room = fight == 4 ? "boss" : fight == 2 ? "elite" : fight == 1 && act == 2 ? "unknown" : "monster";
-                stats.BeginFight(act, floor, fight == 4 ? Loc.Text("WHO_CARRIED.preview.boss") : fight == 2 ? Loc.Text("WHO_CARRIED.preview.elite") : Loc.Text("WHO_CARRIED.preview.normal"), room);
+                string room = fight == 4 ? "boss" : fight == 2 ? "elite" : fight == 1 && act >= 2 ? "unknown" : "monster";
+                bool hiddenElite = room == "unknown" && act == 3;
+                string id = fight == 4 ? bosses[act - 1] : hiddenElite ? "BYRDONIS_ELITE" : "";
+                string label = fight == 4 ? Loc.Text("WHO_CARRIED.preview.boss")
+                    : fight == 2 || hiddenElite ? Loc.Text("WHO_CARRIED.preview.elite") : Loc.Text("WHO_CARRIED.preview.normal");
+                stats.BeginFight(act, floor, label, room, id);
                 foreach (PlayerInfo p in players)
                 {
                     List<CardModel> attacks = deckModels[p.NetId].Where(card => card.Type == CardType.Attack).ToList();
@@ -1276,7 +1284,7 @@ internal static class DevPreview
 
         RecapView Advance()
         {
-            stats.BeginFight(4, 50, Loc.Text("WHO_CARRIED.preview.final"), "boss");
+            stats.BeginFight(4, 50, Loc.Text("WHO_CARRIED.preview.final"), "boss", "QUEEN_BOSS");
             CardModel? attack = deckModels[P(0).NetId].FirstOrDefault(card => card.Type == CardType.Attack);
             if (attack != null)
                 stats.RecordDamage(P(0).NetId, new SourceRef(SourceKind.Card, attack.Id.Entry,

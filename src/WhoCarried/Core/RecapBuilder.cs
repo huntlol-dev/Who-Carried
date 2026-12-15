@@ -44,7 +44,17 @@ public sealed record SupportRow(string Label, string ColorHex, string? IconKey, 
 
 public sealed record Highlight(string Label, string Value, string Sub);
 
-public sealed record FightPoint(int Act, int Floor, string Label, string Room = "");
+public sealed record FightPoint(int Act, int Floor, string Label, string Room = "", string EncounterId = "")
+{
+    public string HistoryIcon => Room switch
+    {
+        "boss" => EncounterId,
+        "elite" => "elite",
+        "unknown" when EncounterId?.EndsWith("_ELITE", StringComparison.Ordinal) == true => "unknown_elite",
+        "unknown" => "unknown_monster",
+        _ => "monster"
+    };
+}
 
 public sealed record RecapView(
     string Header,
@@ -142,7 +152,7 @@ public static class RecapBuilder
         List<int> actStarts = Enumerable.Range(1, Math.Max(0, fightActs.Count - 1))
             .Where(i => fightActs[i] != fightActs[i - 1])
             .ToList();
-        List<FightPoint> fightPoints = stats.Fights.Select(f => new FightPoint(f.Act, f.Floor, f.Label, f.Room)).ToList();
+        List<FightPoint> fightPoints = stats.Fights.Select(f => new FightPoint(f.Act, f.Floor, f.Label, f.Room, f.EncounterId)).ToList();
 
         var defenseRows = players
             .Select(p =>

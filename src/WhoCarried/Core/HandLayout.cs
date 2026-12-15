@@ -65,6 +65,19 @@ public static class HandLayout
         return (grow * -middleBelowPivot * sin, grow * middleBelowPivot * cos - HoverRise);
     }
 
+    public static void InsetLeader(float width, Slot[] slots, float margin)
+    {
+        if (slots.Length < 2) return;
+        float em = width / EmsAcross;
+        float left = Point(width, Hovered(width, slots[0]), GemLeft * em, GemTop * em).X;
+        if (left >= margin) return;
+        for (int i = 0; i < slots.Length - 1; i++)
+        {
+            float shift = (margin - left) * (slots.Length - 1 - i) / (slots.Length - 1);
+            slots[i] = slots[i] with { X = slots[i].X + shift };
+        }
+    }
+
     public static float Reach(float width, Slot slot, bool hovered)
     {
         if (hovered) slot = Hovered(width, slot);

@@ -29,7 +29,7 @@ internal static class RecapPanel
 
         var root = new Control { Name = "WhoCarried", MouseFilter = Control.MouseFilterEnum.Stop };
         root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        root.AddChild(Table.Backdrop(k));
+        root.AddChild(Table.Backdrop(k, liveScene: true));
 
         var stage = new Control
         {
@@ -64,12 +64,13 @@ internal static class RecapPanel
         Control bar = TopBar(k, view, status, onClose, live, screen.X, stage.Position.X, hints, chrome?.Title, out HotkeyLine hotkeyLine);
         handle = new PanelHandle(root, tabs, status, hotkeyLine, live, pads, onClose, Save, Copy, ShowCopied);
 
-        tabs.AddChild(Safe(k, 0, pads[0], () => ScoreboardTab.Create(k, view, live, deal: true, pads[0], chrome?.Note)));
+        var navigation = new TimelineTab.Navigation(tabs);
+        tabs.AddChild(Safe(k, 0, pads[0], () => ScoreboardTab.Create(k, view, live, deal: true, pads[0], chrome?.Note, navigation.Open)));
         tabs.AddChild(Safe(k, 1, pads[1], () => AwardsTab.Create(k, view, live)));
         tabs.AddChild(Safe(k, 2, pads[2], () => SourcesTab.Create(k, view, live, pads[2])));
         tabs.AddChild(Safe(k, 3, pads[3], () => DebuffsTab.Create(k, view, live, pads[3])));
         tabs.AddChild(Safe(k, 4, pads[4], () => SupportTab.Create(k, view, live, pads[4])));
-        tabs.AddChild(Safe(k, 5, pads[5], () => TimelineTab.Create(k, view, live, pads[5])));
+        tabs.AddChild(Safe(k, 5, pads[5], () => TimelineTab.Create(k, view, live, navigation, hints, pads[5])));
         tabs.AddChild(Safe(k, 6, pads[6], () => DefenseTab.Create(k, view, live)));
         tabs.AddChild(Safe(k, 7, pads[7], () => DecksTab.Create(k, view, cards, live, pads[7])));
 
@@ -145,6 +146,9 @@ internal static class RecapPanel
         Button cap = HewnStone.Cap(k, HotkeyBinding.Name ?? "—");
         Label keyText = k.Text(HotkeyBinding.Name == null ? Loc.Text("WHO_CARRIED.hotkey.unbound") : Loc.Text("WHO_CARRIED.hotkey.toggle"), 17, RecapTheme.Faint);
         Label keyHint = k.Caps("", 13, RecapTheme.Faint, 2);
+        cap.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
+        cap.TooltipText = keyText.Text;
+        keyText.Visible = HotkeyBinding.Name == null;
         keys.AddChild(Kit.Center(cap));
         keys.AddChild(Kit.Center(keyText));
         keys.AddChild(Kit.Center(keyHint));
@@ -331,7 +335,7 @@ internal static class RecapPanel
         {
             stroke.Size = new Vector2(0, size.Y);
             painting = stroke.CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
-            painting.TweenProperty(stroke, "size", size, 0.28);
+            painting.TweenProperty(stroke, "size", size, 0.16);
         }
         else
         {
@@ -343,39 +347,65 @@ internal static class RecapPanel
     {
         const float top = HandLayout.TabsTop;
         Control nav = k.At(k.Box(1520, 50), 40, top);
-        nav.AddChild(k.At(new ColorRect { Color = RecapTheme.Line, MouseFilter = Control.MouseFilterEnum.Ignore }, 0,
-            HandLayout.TabLine - top, 1520, 1));
-        var stroke = new Control { ClipContents = true, MouseFilter = Control.MouseFilterEnum.Ignore };
-        TextureRect brush = k.Stretch(GameArt.Get(GameArt.Brush), 0, 16, RecapTheme.Gold);
-        stroke.AddChild(brush);
-        nav.AddChild(stroke);
-        Tween? painting = null;
-        var buttons = new List<(Button Button, float X, float Width)>();
+        var buttons = new List<Button>();
+        var outline = k.Stretch(GameArt.Get(GameArt.TabStroke), 0, 42, new Color("45dce6"));
+        outline.MouseFilter = Control.MouseFilterEnum.Ignore;
+        nav.AddChild(outline);
+        Texture2D? face = GameArt.Get(GameArt.TabFace);
+        StyleBox Face(Color tint) => face == null
+            ? RecapTheme.Box(new Color("263c46"), k.U(5))
+            : new StyleBoxTexture { Texture = face, ModulateColor = tint };
+        StyleBox normal = Face(new Color(0.82f, 0.88f, 0.9f));
+        StyleBox selected = Face(Colors.White);
+        StyleBox hover = Face(new Color(1.18f, 1.18f, 1.18f));
+        StyleBox pressed = Face(new Color(0.7f, 0.7f, 0.7f));
         float x = 0;
         for (int i = 0; i < Views.Length; i++)
         {
             int index = i;
-            var tab = new Button { Text = Loc.Text(Views[i]), Flat = true, FocusMode = Control.FocusModeEnum.None, MouseFilter = Control.MouseFilterEnum.Stop };
+            var tab = new Button { Text = Loc.Text(Views[i]), Flat = false, FocusMode = Control.FocusModeEnum.None, MouseFilter = Control.MouseFilterEnum.Stop };
             if (RecapTheme.Bold is Font font) tab.AddThemeFontOverride("font", font);
             tab.AddThemeFontSizeOverride("font_size", k.F(19));
             tab.AddThemeColorOverride("font_outline_color", RecapTheme.Ink);
             foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed", "focus" })
                 tab.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
             float width = (RecapTheme.Bold?.GetStringSize(tab.Text, HorizontalAlignment.Left, -1, k.F(19)).X ?? tab.Text.Length * k.U(10)) / k.S;
-            tab.Position = k.V(x, 0);
-            tab.Size = k.V(width, HandLayout.TabsBottom - top);
+            tab.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
+            width = Math.Max(106, width + 22);
+            tab.Position = k.V(x, -7);
+            tab.AddThemeStyleboxOverride("hover", hover);
+            tab.AddThemeStyleboxOverride("pressed", pressed);
+            tab.AddThemeStyleboxOverride("hover_pressed", pressed);
+            tab.AddThemeColorOverride("font_hover_color", RecapTheme.Gold);
+            tab.AddThemeColorOverride("font_pressed_color", RecapTheme.Text);
+            tab.AddThemeConstantOverride("outline_size", k.F(2));
+            tab.GuiInput += input =>
+            {
+                if (input is not InputEventMouseButton { Pressed: true } wheel) return;
+                int step = wheel.ButtonIndex switch
+                {
+                    MouseButton.WheelUp => -1,
+                    MouseButton.WheelDown => 1,
+                    _ => 0
+                };
+                if (step == 0) return;
+                tabs.CurrentTab = Math.Clamp(tabs.CurrentTab + step, 0, Views.Length - 1);
+                tab.AcceptEvent();
+            };
+            tab.Size = k.V(width, 42);
             tab.Pressed += () => tabs.CurrentTab = index;
             nav.AddChild(tab);
-            buttons.Add((tab, x, width));
-            x += width + 30;
+            buttons.Add(tab);
+            x += width + 3;
         }
 
         float slabY = HandLayout.TabLine - HewnStone.SlabHeight - HewnStone.ShadowDrop - top;
-        copy.Position = k.V(x + 20, slabY);
+        copy.Position = k.V(x + 36, slabY);
         Panel copyShadow = HewnStone.Shadow(k, copy);
         nav.AddChild(copyShadow);
         nav.AddChild(copy);
-        HewnStone.Lift(copy, k);
+        Vector2 copyRest = copy.Position;
+        HewnStone.Lift(copy, k, () => copyRest);
         hints.MouseOnly(copy);
         hints.MouseOnly(copyShadow);
         // Export as image follows Copy, and each stone after it follows the one before. They all move along if a word
@@ -402,8 +432,12 @@ internal static class RecapPanel
         var rests = new Vector2[followers.Count];
         void PlaceFollowers()
         {
-            float left = copy.Position.X;
             float width = copy.Visible ? Math.Max(copy.Size.X, copy.GetCombinedMinimumSize().X) : -k.U(16);
+            float total = width + followers.Sum(b => k.U(16) + Math.Max(b.Size.X, b.GetCombinedMinimumSize().X));
+            float left = Math.Max(k.U(x + 32), k.U(1520) - total);
+            copyRest = new Vector2(left, k.U(slabY));
+            copy.Position = copyRest;
+            copyShadow.Position = copyRest + k.V(0, HewnStone.ShadowDrop);
             for (int i = 0; i < followers.Count; i++)
             {
                 rests[i] = new Vector2(left + width + k.U(16), k.U(slabY));
@@ -420,11 +454,8 @@ internal static class RecapPanel
         for (int i = 0; i < followers.Count; i++)
         {
             int index = i;
-            if (i < followers.Count - 1)
-            {
-                followers[i].MinimumSizeChanged += PlaceFollowers;
-                followers[i].Resized += PlaceFollowers;
-            }
+            followers[i].MinimumSizeChanged += PlaceFollowers;
+            followers[i].Resized += PlaceFollowers;
             nav.AddChild(shadows[i]);
             nav.AddChild(followers[i]);
             HewnStone.Lift(followers[i], k, () => rests[index]);
@@ -432,7 +463,7 @@ internal static class RecapPanel
 
         float glyphY = (HandLayout.TabsBottom - top - 28) / 2;
         TextureRect previous = k.At(k.Pic(null, 28, 28), -34, glyphY);
-        TextureRect next = k.At(k.Pic(null, 28, 28), x - 24, glyphY);
+        TextureRect next = k.At(k.Pic(null, 28, 28), x + 1, glyphY);
         foreach (TextureRect glyph in new[] { previous, next })
         {
             glyph.Visible = false;
@@ -441,34 +472,51 @@ internal static class RecapPanel
         hints.Glyph(previous, MegaInput.viewDeckAndTabLeft);
         hints.Glyph(next, MegaInput.viewExhaustPileAndTabRight);
 
-        void Mark(int active, bool animate)
+        int marked = -1;
+        void Mark(int active)
         {
+            if (active < 0 || active >= buttons.Count) return;
             for (int i = 0; i < buttons.Count; i++)
             {
-                Button b = buttons[i].Button;
+                if (marked >= 0 && i != active && i != marked) continue;
                 bool on = i == active;
-                b.AddThemeColorOverride("font_color", on ? RecapTheme.Text : RecapTheme.Muted);
-                b.AddThemeColorOverride("font_hover_color", RecapTheme.Text);
-                b.AddThemeColorOverride("font_pressed_color", RecapTheme.Text);
-                b.AddThemeConstantOverride("outline_size", on ? k.F(3) : 0);
+                buttons[i].AddThemeColorOverride("font_color", on ? RecapTheme.Text : RecapTheme.Muted);
+                buttons[i].AddThemeStyleboxOverride("normal", on ? selected : normal);
             }
-            if (active < 0 || active >= buttons.Count) return;
-            (_, float bx, float bw) = buttons[active];
-            stroke.Position = k.V(bx - 8, 28);
-            Paint(stroke, brush, k.V(bw + 16, 16), animate, ref painting);
+            marked = active;
+            outline.Position = buttons[active].Position;
+            outline.Size = buttons[active].Size;
         }
-        Mark(0, animate: false);
-        tabs.TabChanged += index => Mark((int)index, animate: true);
+        Mark(0);
+        tabs.TabChanged += index => Mark((int)index);
         return nav;
     }
 }
 
 internal static class Table
 {
-    public static Control Backdrop(Kit k)
+    public static Control Backdrop(Kit k, bool liveScene = false)
     {
         var table = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
         table.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        if (liveScene)
+        {
+            var shade = new ColorRect
+            {
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+                Material = new ShaderMaterial { Shader = new Shader { Code = """
+                    shader_type canvas_item;
+                    uniform sampler2D scene : hint_screen_texture, filter_linear_mipmap;
+                    void fragment() {
+                        vec3 backdrop = textureLod(scene, SCREEN_UV, 4.0).rgb;
+                        COLOR = vec4(backdrop * 0.18 + vec3(0.034, 0.042, 0.052), 1.0);
+                    }
+                    """ } }
+            };
+            shade.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            table.AddChild(shade);
+            return table;
+        }
         var fill = new ColorRect { Color = RecapTheme.TableDark, MouseFilter = Control.MouseFilterEnum.Ignore };
         fill.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         table.AddChild(fill);

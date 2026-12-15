@@ -83,7 +83,7 @@ internal static class RecapTexts
     public static List<(Control Art, string Text)> Story(Kit k, RecapView view)
     {
         var lines = new List<(Control, string)>();
-        Control Icon(Texture2D? texture) => k.ThumbOf(texture, false, RecapTheme.TipEdge, 40, 32, 1.5f);
+        Control Icon(Texture2D? texture) => k.Pic(texture, 40, 32);
         BarRow? me = view.Overview.FirstOrDefault(r => r.Share != null);
         int fights = view.FightPoints.Count;
         string fightsText = Loc.Text(fights == 1 ? "WHO_CARRIED.summary.fight_one" : "WHO_CARRIED.summary.fights", fights);
@@ -97,14 +97,14 @@ internal static class RecapTexts
                 false when last.Length > 0 => Loc.Text("WHO_CARRIED.summary.lost", last, floor, Kit.Num(me.Value), fightsText),
                 _ => Loc.Text("WHO_CARRIED.summary.progress", floor, Kit.Num(me.Value), fightsText),
             };
-            lines.Add((Icon(GameArt.Get(GameArt.Boss)), text));
+            lines.Add((Icon(fights > 0 ? GameArt.Room(view.FightPoints[^1]) : GameArt.Get(GameArt.Floor)), text));
         }
         if (fights > 0 && view.Timeline.Count > 0)
         {
             int best = Enumerable.Range(0, fights).OrderByDescending(i => view.Timeline.Sum(s => s.Values[i])).First();
             int damage = view.Timeline.Sum(s => s.Values[best]);
             if (damage > 0)
-                lines.Add((Icon(GameArt.Room(view.FightPoints[best].Room)), Loc.Text("WHO_CARRIED.summary.hardest", view.FightPoints[best].Label, Kit.Num(damage))));
+                lines.Add((Icon(GameArt.Room(view.FightPoints[best])), Loc.Text("WHO_CARRIED.summary.hardest", view.FightPoints[best].Label, Kit.Num(damage))));
         }
         if (view.Defense.FirstOrDefault() is DefenseRow d && d.LowestHp > 0)
             lines.Add((Icon(GameArt.Get(GameArt.Heart)), Loc.Text("WHO_CARRIED.summary.closest", Kit.Num(d.LowestHp), Kit.Num(d.LowestHpMax))));

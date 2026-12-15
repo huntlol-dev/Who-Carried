@@ -20,6 +20,7 @@ internal static class SupportTab
         inset.AddThemeConstantOverride("margin_left", k.F(16));
         inset.AddThemeConstantOverride("margin_top", k.F(8));
         inset.AddThemeConstantOverride("margin_bottom", k.F(12));
+        k.StyleScroll(scroll);
         scroll.AddChild(inset);
         VBoxContainer content = k.Column(24);
         content.CustomMinimumSize = k.V(1522, 0);
@@ -121,7 +122,7 @@ internal static class SupportTab
                                                      bool givenTitles)
     {
         List<SupportRow> givers = Givers(view, kind);
-        PanelContainer tip = compact ? k.Tip(10, 8) : k.Tip(16, 12);
+        var tip = compact ? k.Section(10, 8) : k.Section(16, 12);
         tip.CustomMinimumSize = k.V(width, 0);
         VBoxContainer column = k.Column(compact ? 2 : 4);
         tip.AddChild(column);

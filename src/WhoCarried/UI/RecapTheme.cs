@@ -6,14 +6,14 @@ namespace WhoCarried.UI;
 
 internal static class RecapTheme
 {
-    public static readonly Color Table = new("111824");
-    public static readonly Color TableLight = new("1c2738");
-    public static readonly Color TableDark = new("070a0f");
+    public static readonly Color Table = new("14242d");
+    public static readonly Color TableLight = new("28414b");
+    public static readonly Color TableDark = new("080f18");
     public static readonly Color Ink = new("0d1117");
 
     public static readonly Color Text = new("fbf6ec");
-    public static readonly Color Muted = new("a9b4c2");
-    public static readonly Color Faint = new("6f7c8c");
+    public static readonly Color Muted = new("c3c9cd");
+    public static readonly Color Faint = new("94a6b0");
     public static readonly Color Caption = new("aeb7c3");
 
     public static readonly Color Gold = new("f3cf6a");
@@ -23,7 +23,7 @@ internal static class RecapTheme
     public static readonly Color Blocked = new("7cc0ff");
     public static readonly Color Healed = new("8fe07a");
     public static readonly Color Grey = new("8a8a8a");
-    public static readonly Color Track = new(1, 1, 1, 0.08f);
+    public static readonly Color Track = new(1, 1, 1, 0.15f);
     public static readonly Color Line = new(1, 1, 1, 0.07f);
     public static readonly Color Clear = new(0, 0, 0, 0);
 

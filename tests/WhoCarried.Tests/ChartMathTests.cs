@@ -5,6 +5,18 @@ namespace WhoCarried.Tests;
 public static class ChartMathTests
 {
     [Test]
+    public static void FightHoverClampsAtEdgesAndFavorsEarlierTies()
+    {
+        Check.Equal(-1, ChartMath.NearestFight(10, 20, 120, 0), "empty");
+        Check.Equal(0, ChartMath.NearestFight(100, 20, 120, 1), "single");
+        Check.Equal(0, ChartMath.NearestFight(-5, 20, 120, 4), "left");
+        Check.Equal(1, ChartMath.NearestFight(80, 20, 120, 4), "tie");
+        Check.Equal(2, ChartMath.NearestFight(115, 20, 1482, 40), "exact midpoint after scaling");
+        Check.Equal(2, ChartMath.NearestFight(81, 20, 120, 4), "next");
+        Check.Equal(3, ChartMath.NearestFight(180, 20, 120, 4), "right");
+    }
+
+    [Test]
     public static void NiceCeilingRoundsUpToFriendlyAxisValues()
     {
         Check.Equal(1, ChartMath.NiceCeiling(0), "0");

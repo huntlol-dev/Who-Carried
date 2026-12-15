@@ -27,7 +27,7 @@ internal static class CardGiftPanels
         float nameWidth = compact ? 220 : 280, amountWidth = compact ? 40 : 56;
         float barWidth = width - padding * 2 - gap * 2 - nameWidth - amountWidth;
         Color color = RecapTheme.Accent(player.ColorHex);
-        var panel = k.Tip(padding, compact ? 10 : 14);
+        var panel = k.Section(padding, compact ? 10 : 14);
         panel.CustomMinimumSize = k.V(width, 0);
         VBoxContainer body = k.Column(compact ? 6 : 10);
         panel.AddChild(body);

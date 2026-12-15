@@ -35,7 +35,6 @@ internal static class HistoryRows
 
     private static readonly Color NameGrey = new("cdd4de");
     private static readonly Color BlankRing = new("56637a");
-    private static readonly Color UnreadableBar = new("4d596b");
     private static readonly Color GoldHover = new("ffe08a");
     private static readonly Color OnGold = RecapTheme.Plaque;
 
@@ -74,9 +73,6 @@ internal static class HistoryRows
         row.MouseExited += () => Dress(k, row, IsMarked(row), alt, hover: false);
 
         bool bad = run.Result == RunResult.Unreadable;
-        Color barColor = bad ? UnreadableBar : ResultColor(run.Result);
-        row.AddChild(k.At(k.Swatch(new Color(barColor, 0.85f), D(3), D(RowHeight - 32), D(2)), D(6), D(16)));
-
         row.AddChild(Cell(k, Started, StartedCell(k, run, today, bad)));
         if (bad)
         {
@@ -117,8 +113,8 @@ internal static class HistoryRows
     private static void Dress(Kit k, Panel row, bool selected, bool alt, bool hover)
     {
         StyleBoxFlat box = selected
-            ? RecapTheme.Box(new Color(RecapTheme.Gold, 0.09f), k.U(D(9)), new Color(RecapTheme.Gold, 0.6f), k.U(D(1.5f)))
-            : RecapTheme.Box(new Color(1, 1, 1, hover ? 0.06f : alt ? 0.022f : 0), k.U(D(9)));
+            ? RecapTheme.Box(new Color(RecapTheme.Gold, hover ? 0.21f : 0.15f), k.U(D(4)))
+            : RecapTheme.Box(new Color(1, 1, 1, hover ? 0.06f : alt ? 0.022f : 0), k.U(D(4)));
         row.AddThemeStyleboxOverride("panel", box);
     }
 
@@ -281,16 +277,23 @@ internal static class HistoryRows
             Size = k.V(D(PaneWidth), D(PaneHeight)),
             MouseFilter = Control.MouseFilterEnum.Stop,
         };
-        StyleBoxFlat box = RecapTheme.Box(new Color(11 / 255f, 15 / 255f, 22 / 255f, 0.66f), k.U(D(13)), new Color(1, 1, 1, 0.1f), 1);
+        StyleBox box = GameArt.Get(GameArt.Paper) is Texture2D paper
+            ? new StyleBoxTexture
+            {
+                Texture = paper, ModulateColor = new Color("334958"),
+                ExpandMarginTop = k.U(13), ExpandMarginBottom = k.U(18),
+                ExpandMarginLeft = k.U(5), ExpandMarginRight = k.U(16)
+            }
+            : RecapTheme.Box(RecapTheme.Table, k.U(D(13)), RecapTheme.TipEdge, 1);
         box.ContentMarginTop = k.U(D(18));
         box.ContentMarginLeft = box.ContentMarginRight = k.U(D(22));
-        box.ContentMarginBottom = k.U(D(14));
+        box.ContentMarginBottom = k.U(D(23));
         pane.AddThemeStyleboxOverride("panel", box);
         VBoxContainer body = k.Column(0);
         pane.AddChild(body);
         float inner = PaneWidth - 44 - 2;
 
-        body.AddChild(T(k, HistoryText.LongDate(run.Started), 25, RecapTheme.Text, bold: true));
+        body.AddChild(T(k, HistoryText.LongDate(run.Started), 25, RecapTheme.Gold, bold: true));
         body.AddChild(k.Gap(0, D(2)));
         string started = Loc.Text("WHO_CARRIED.history.started", HistoryText.Time(run.Started));
         bool bad = run.Result == RunResult.Unreadable;
@@ -336,6 +339,7 @@ internal static class HistoryRows
                 MouseFilter = Control.MouseFilterEnum.Pass,
             };
             ranks.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            k.StyleScroll(scroll);
             scroll.AddChild(ranks);
             body.AddChild(scroll);
         }
@@ -375,12 +379,7 @@ internal static class HistoryRows
     {
         HBoxContainer facts = k.Row(D(12));
         Color color = ResultColor(run.Result);
-        var plaque = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        StyleBoxFlat box = RecapTheme.Box(RecapTheme.Plaque, k.U(D(20)), color, k.U(D(1.5f)), k.U(D(12)), k.U(D(3)));
-        box.ContentMarginBottom = k.U(D(4));
-        plaque.AddThemeStyleboxOverride("panel", box);
-        plaque.AddChild(k.Caps(ResultWord(run.Result), D(12), color, D(1.9f), bold: true));
-        facts.AddChild(Kit.Center(plaque));
+        facts.AddChild(Kit.Center(T(k, ResultWord(run.Result), 18, color, bold: true)));
         if (run.Result == RunResult.Unreadable) return facts;
 
         void Fact(string icon, float size, string? value)
@@ -440,8 +439,7 @@ internal static class HistoryRows
 
     private static Control Note(Kit k, Control? picture, string text, float inner)
     {
-        var note = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        note.AddThemeStyleboxOverride("panel", RecapTheme.Box(new Color(1, 1, 1, 0.045f), k.U(D(9)), null, 0, k.U(D(12)), k.U(D(8))));
+        var note = k.Section(D(12), D(8));
         HBoxContainer row = k.Row(D(10));
         float width = inner - 24;
         if (picture != null)
