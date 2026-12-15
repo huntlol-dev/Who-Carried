@@ -203,8 +203,8 @@ internal static class SummaryCard
         foreach (Award award in view.Awards)
         {
             Color color = RecapTheme.FromHex(award.ColorHex), accent = RecapTheme.Accent(award.ColorHex);
-            PanelContainer tip = k.Tip(14, 8, new Color(accent, 0.4f));
-            ((StyleBoxFlat)tip.GetThemeStylebox("panel")).ContentMarginLeft = 10;
+            var tip = k.Section(14, 8);
+            tip.AddThemeConstantOverride("margin_left", 10);
             tip.CustomMinimumSize = new Vector2(tileW, 66);
             HBoxContainer row = k.Row(14);
             tip.AddChild(row);
@@ -216,12 +216,6 @@ internal static class SummaryCard
             tile.AddChild(k.Glow(color.Lerp(Colors.White, 0.1f), color.Lerp(new Color("0b0f16"), 0.65f), 64, 50));
             tile.AddChild(k.At(k.Pic(RecapTexts.AwardArt(k, award), 30, 30), 17, 10));
             art.AddChild(tile);
-            var ring = new Panel { Size = new Vector2(64, 50), MouseFilter = Control.MouseFilterEnum.Ignore };
-            StyleBoxFlat ringBox = RecapTheme.Box(RecapTheme.Clear, 6, accent, 2);
-            ringBox.DrawCenter = false;
-            ringBox.SetExpandMarginAll(2);
-            ring.AddThemeStyleboxOverride("panel", ringBox);
-            art.AddChild(ring);
             Control gem = k.At(k.Box(30, 30), 46, 30);
             Texture2D? energy = k.Icon(RecapTexts.EnergyKey(award.IconKey));
             gem.AddChild(k.Pic(energy ?? GameArt.Get(GameArt.Energy), 30, 30, energy == null ? accent : null));
@@ -264,7 +258,7 @@ internal static class SummaryCard
         float tileW = (Inner - 12) / 2;
         foreach (PlayerBadges p in view.Badges ?? Array.Empty<PlayerBadges>())
         {
-            PanelContainer tip = k.Tip(14, 10);
+            var tip = k.Section(14, 10);
             tip.CustomMinimumSize = new Vector2(tileW, 0);
             HBoxContainer row = k.Row(12);
             tip.AddChild(row);
@@ -308,7 +302,7 @@ internal static class SummaryCard
             header.AddChild(Kit.Center(k.Text(Kit.Num(source.Rows.Sum(r => r.Value)), 18, RecapTheme.Text, true, Ink.Soft)));
             VBoxContainer head = k.Column(6);
             head.AddChild(header);
-            head.AddChild(k.Swatch(accent, colW, 3, 0));
+            head.AddChild(k.Gap(0, 3));
             column.AddChild(head);
             foreach (BarRow r in source.Rows.Where(r => !RecapTexts.IsOther(r)).Take(5))
             {

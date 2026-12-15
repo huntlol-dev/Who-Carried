@@ -15,7 +15,6 @@ internal sealed class CardFace
 
     private const float PicX = 0.09f, PicY = 0.0546f, PicW = 0.81f, PicH = 0.4684f;
 
-    private const float TextY = 0.5525f, TextH = 0.3707f;
 
     private const float EdgeX = 0.0632f, EdgeY = 0.0208f, EdgeBottom = 0.0162f;
 
@@ -59,6 +58,13 @@ internal sealed class CardFace
         _glow = spec.Glow ? _glowPanel : null;
 
         float px = _w * PicX, py = _h * PicY, pw = _w * PicW, ph = _h * PicH, cut = _em * CutEms;
+        Vector2[] edge = Kit.RoundBox(_w * EdgeX, _h * EdgeY, _w * (1 - 2 * EdgeX), _h * (1 - EdgeY - EdgeBottom), _em * 0.8f);
+        Vector2[] scaled = edge.Select(p => k.V(p.X, p.Y)).ToArray();
+        Color body = new Color("10131a").Lerp(c, 0.15f);
+        var backing = k.Box(_w, _h);
+        backing.Draw += () => backing.DrawColoredPolygon(scaled, body);
+        Root.AddChild(backing);
+
         if (spec.Art != null)
         {
             Root.AddChild(k.At(k.Cut(k.Glow(c.Lerp(Colors.White, 0.1f), c.Lerp(new Color("0b0f16"), 0.65f), pw, ph), 0, cut), px, py));
@@ -70,17 +76,11 @@ internal sealed class CardFace
             Root.AddChild(k.At(k.Cut(k.Cover(spec.Portrait, pw, ph, 0.18f, PortraitZoom), 0, cut), px, py));
         }
 
-        float line = Math.Max(1.2f, _em * 0.08f);
-        Vector2[] edge = Kit.RoundBox(_w * EdgeX, _h * EdgeY, _w * (1 - 2 * EdgeX), _h * (1 - EdgeY - EdgeBottom), _em * 0.8f);
-        Vector2[] picture = Kit.CutBox(px, py, pw, ph, 0, cut);
-        picture = picture.Skip(1).Concat(picture.Take(1)).ToArray();
-        Vector2[] text = Kit.CutBox(px, _h * TextY, pw, _h * TextH, cut, cut);
-        Root.AddChild(k.Neon(edge, closed: true, c, line));
-        Root.AddChild(k.Neon(text, closed: true, c, line, fill: new Color(c.R * 0.29f, c.G * 0.29f, c.B * 0.29f, 0.84f)));
-        Root.AddChild(k.Neon(picture, closed: false, c, line));
+        float line = Math.Max(1.2f, _em * 0.09f);
+        Root.AddChild(Kit.Stroke(scaled, true, c.Lerp(RecapTheme.Ink, 0.38f), k.U(line)));
         if (spec.Foil)
         {
-            _foil = Foil(new[] { (edge, true), (text, true), (picture, false) }, line, spec.FoilAt);
+            _foil = Foil(new[] { (edge, true) }, line, spec.FoilAt);
             Root.AddChild(_foil);
         }
 
@@ -94,7 +94,7 @@ internal sealed class CardFace
         FitBanner();
 
         _plaque = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        StyleBoxFlat plaqueBox = RecapTheme.Box(RecapTheme.Plaque, k.U(_em * 0.8f), RecapTheme.Gold, k.U(Math.Max(1.2f, _em * 0.12f)),
+        StyleBoxFlat plaqueBox = RecapTheme.Box(RecapTheme.Plaque, k.U(_em * 0.4f), null, 0,
             k.U(_em * 0.9f), k.U(_em * 0.12f));
         plaqueBox.CornerDetail = 1;
         _plaque.AddThemeStyleboxOverride("panel", plaqueBox);

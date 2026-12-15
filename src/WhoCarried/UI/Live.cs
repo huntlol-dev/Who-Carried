@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Godot;
 using WhoCarried.Core;
 using WhoCarried.Game;
@@ -22,8 +23,8 @@ internal sealed class Live
 
 internal static class Anim
 {
-    public const double Time = 0.45;
-    private static readonly Dictionary<(ulong, string), Tween> Running = new();
+    public const double Time = 0.28;
+    private static readonly ConditionalWeakTable<Node, Dictionary<string, Tween>> Running = new();
 
     public static void To(Node node, string property, Variant value)
     {
@@ -32,12 +33,12 @@ internal static class Anim
             node.Set(property, value);
             return;
         }
-        var key = (node.GetInstanceId(), property);
-        if (Running.TryGetValue(key, out Tween? old) && GodotObject.IsInstanceValid(old)) old.Kill();
+        var active = Running.GetOrCreateValue(node);
+        if (active.TryGetValue(property, out Tween? old) && GodotObject.IsInstanceValid(old)) old.Kill();
         Tween tween = node.CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
         tween.TweenProperty(node, property, value, Time);
-        tween.Finished += () => Running.Remove(key);
-        Running[key] = tween;
+        tween.Finished += () => active.Remove(property);
+        active[property] = tween;
     }
 
     public static Tween Progress(Node node, Action<float> step)
@@ -53,14 +54,14 @@ internal sealed class LiveNumber
     private readonly Label _label;
     private readonly Func<int, string> _format;
     private readonly Control? _holder;
-    private int _value;
+    private int _value, _displayed;
     private Tween? _tween;
 
     public LiveNumber(Label label, int value, bool tight = false, float maxWidth = 0, int minSize = 0, Func<int, string>? format = null)
     {
         _label = label;
         _format = format ?? (v => Kit.Num(v));
-        _value = value;
+        _displayed = _value = value;
         MaxWidth = maxWidth;
         MinSize = minSize;
         label.Text = _format(value);
@@ -82,7 +83,7 @@ internal sealed class LiveNumber
     public void Set(int value)
     {
         if (value == _value) return;
-        int from = _value;
+        int from = _displayed;
         _value = value;
         _label.Text = _format(value);
         if (MaxWidth > 0)
@@ -91,10 +92,16 @@ internal sealed class LiveNumber
             Kit.FitScaled(_label, MaxWidth, MinSize);
         }
         if (_holder != null) Kit.Retight(_label, _holder);
-        if (!_label.IsInsideTree()) return;
+        if (!_label.IsInsideTree()) { _displayed = value; return; }
         _tween?.Kill();
+        _label.Text = _format(from);
         _tween = _label.CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
-        _tween.TweenMethod(Callable.From<int>(v => _label.Text = _format(v)), from, value, Anim.Time);
+        _tween.TweenMethod(Callable.From<int>(v =>
+        {
+            if (v == _displayed) return;
+            _displayed = v;
+            _label.Text = _format(v);
+        }), from, value, Anim.Time);
     }
 }
 
@@ -126,7 +133,7 @@ internal sealed class LiveBar
         Anim.To(_fill, "size", new Vector2(FillWidth(fraction), _height));
     }
 
-    private float FillWidth(double fraction) => fraction <= 0 ? 0 : Math.Max(2, (float)(_width * fraction));
+    private float FillWidth(double fraction) => fraction <= 0 ? 0 : Math.Min(_width, Math.Max(2, (float)(_width * fraction)));
 }
 
 internal sealed class KeyedRows<T>
@@ -165,7 +172,8 @@ internal sealed class KeyedRows<T>
                 _rows[key] = row;
                 _box.AddChild(row.Row);
             }
-            _box.MoveChild(row.Row, Math.Min(_offset + index, _box.GetChildCount() - 1));
+            int target = Math.Min(_offset + index, _box.GetChildCount() - 1);
+            if (row.Row.GetIndex() != target) _box.MoveChild(row.Row, target);
             index++;
         }
         foreach (string gone in _rows.Keys.Where(k => !seen.Contains(k)).ToList())

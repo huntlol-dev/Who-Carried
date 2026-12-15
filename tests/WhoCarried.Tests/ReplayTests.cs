@@ -29,6 +29,19 @@ public static class ReplayTests
     };
 
     [Test]
+    public static void RepeatedRestoresDiscardAbandonedDamageAndIcons()
+    {
+        string[] log =
+        {
+            Log[0], Log[1], Log[3], Log[5], LogReplay.ResumedLine("SEED1:1789137571", 0),
+            Log[3], Log[5], LogReplay.ResumedLine("SEED1:1789137571", 0), Log[3], Log[5]
+        };
+        var replay = LogReplay.Parse(log);
+        Check.Equal(1, replay.Stats.Fights.Count, "one fight after two restarts");
+        Check.Equal(7, replay.Stats.Get(11)!.BlockRemoved, "only the final attempt counts");
+    }
+
+    [Test]
     public static void AHitThatWasNotCountedStaysOutOfAReplay()
     {
         var strike = new SourceRef(SourceKind.Card, "STRIKE_IRONCLAD", "Strike");

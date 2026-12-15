@@ -4,7 +4,7 @@ namespace WhoCarried.Core;
 
 public sealed record RunHistory(bool Win, int Floors, long StartTime, IReadOnlyList<RunHistory.PlayerRecord> Players,
                                 IReadOnlyDictionary<int, string>? Rooms = null, long RunTime = 0, int Ascension = 0,
-                                string Seed = "")
+                                string Seed = "", IReadOnlyDictionary<int, string>? Encounters = null)
 {
     public sealed record PlayerRecord(ulong Id, string CharacterId, IReadOnlyList<(string CardId, int Upgrades)> Deck, int Taken,
                                       int Healed, int LowestHp = 0, int LowestHpMax = 0, IReadOnlyList<EarnedBadge>? Badges = null,
@@ -22,6 +22,7 @@ public sealed record RunHistory(bool Win, int Floors, long StartTime, IReadOnlyL
         var gold = new Dictionary<ulong, int>();
         var lows = new FloorLows();
         var rooms = new Dictionary<int, string>();
+        var encounters = new Dictionary<int, string>();
         int floors = 0;
         bool first = true;
         if (root.TryGetProperty("map_point_history", out JsonElement acts))
@@ -32,6 +33,18 @@ public sealed record RunHistory(bool Win, int Floors, long StartTime, IReadOnlyL
                 floors++;
                 if (point.TryGetProperty("map_point_type", out JsonElement type) && type.ValueKind == JsonValueKind.String)
                     rooms[floors] = type.GetString() ?? "";
+                if (point.TryGetProperty("rooms", out JsonElement visits) && visits.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var visit in visits.EnumerateArray())
+                    {
+                        if (visit.ValueKind != JsonValueKind.Object || !visit.TryGetProperty("model_id", out var id) ||
+                            id.ValueKind != JsonValueKind.String || id.GetString() is not string model ||
+                            !model.StartsWith("ENCOUNTER.", StringComparison.Ordinal)) continue;
+                        if (encounters.TryAdd(floors, model["ENCOUNTER.".Length..])) continue;
+                        encounters.Remove(floors);
+                        break;
+                    }
+                }
                 if (point.TryGetProperty("player_stats", out JsonElement stats))
                 {
                     foreach (JsonElement p in stats.EnumerateArray())
@@ -74,7 +87,19 @@ public sealed record RunHistory(bool Win, int Floors, long StartTime, IReadOnlyL
         }
         long runTime = root.TryGetProperty("run_time", out JsonElement rt) && rt.TryGetInt64(out long t) ? t : 0;
         string seed = root.TryGetProperty("seed", out JsonElement sd) && sd.ValueKind == JsonValueKind.String ? sd.GetString() ?? "" : "";
-        return new RunHistory(win, floors, start, players, rooms, runTime, Int(root, "ascension"), seed);
+        return new RunHistory(win, floors, start, players, rooms, runTime, Int(root, "ascension"), seed, encounters);
+    }
+
+    public void RestoreRooms(RunStats stats)
+    {
+        foreach (var fight in stats.Fights)
+        {
+            if (fight == null) continue;
+            if (string.IsNullOrEmpty(fight.Room) && Rooms?.GetValueOrDefault(fight.Floor) is "monster" or "elite" or "boss" or "unknown")
+                fight.Room = Rooms[fight.Floor];
+            if (string.IsNullOrEmpty(fight.EncounterId) && Encounters?.TryGetValue(fight.Floor, out var id) == true)
+                fight.EncounterId = id;
+        }
     }
 
     private static int Int(JsonElement e, string name) =>

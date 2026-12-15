@@ -35,6 +35,13 @@ internal static class HewnStone
     /// </summary>
     private static StyleBox Box(Kit k, Color tint, HewnStoneArt.Palette palette)
     {
+        if (palette == HewnStoneArt.Palette.Default && GameArt.Get(GameArt.ShowAction) is Texture2D ribbon)
+            return new StyleBoxTexture
+            {
+                Texture = ribbon, ModulateColor = tint,
+                ContentMarginLeft = k.U(19), ContentMarginRight = k.U(19),
+                ContentMarginTop = k.U(6), ContentMarginBottom = k.U(8),
+            };
         if (Texture(palette) is Texture2D stone)
             return new StyleBoxTexture
             {
@@ -59,6 +66,7 @@ internal static class HewnStone
         var button = new Button
         {
             Text = text,
+            MouseDefaultCursorShape = Control.CursorShape.PointingHand,
             FocusMode = Control.FocusModeEnum.None,
             // Nothing is in the icon slot in mouse mode; PadHints puts the controller glyph there. Pinning its width is
             // what stops it inflating the button's height, the defect the old Save image button had. The IconMaxWidth
@@ -74,7 +82,7 @@ internal static class HewnStone
         button.AddThemeConstantOverride("outline_size", k.F(3));
         button.AddThemeColorOverride("font_outline_color", RecapTheme.Ink);
         button.AddThemeColorOverride("font_color", RecapTheme.Text);
-        button.AddThemeColorOverride("font_hover_color", new Color("fff7e6"));
+        button.AddThemeColorOverride("font_hover_color", new Color("ffea97"));
         button.AddThemeColorOverride("font_pressed_color", RecapTheme.Muted);
         button.AddThemeColorOverride("font_hover_pressed_color", RecapTheme.Text);
         button.AddThemeStyleboxOverride("normal", Box(k, new Color(1, 1, 1), stone));
@@ -111,12 +119,12 @@ internal static class HewnStone
     {
         Vector2 now = button.Position;
         rest ??= () => now;
-        bool down = false;
+        bool down = false, hovering = false;
         void Place(float y) => button.Position = rest() + k.V(0, y);
-        button.MouseEntered += () => Place(down ? 2 : -2);
-        button.MouseExited += () => { down = false; Place(0); };
+        button.MouseEntered += () => { hovering = true; Place(down ? 2 : -2); };
+        button.MouseExited += () => { hovering = false; Place(0); };
         button.ButtonDown += () => { down = true; Place(2); };
-        button.ButtonUp += () => { down = false; Place(-2); };
+        button.ButtonUp += () => { down = false; Place(hovering ? -2 : 0); };
     }
 
     public enum CapLook { Bound, Listening, Unbound }
@@ -145,6 +153,30 @@ internal static class HewnStone
         cap.AddThemeColorOverride("font_color", look == CapLook.Bound ? RecapTheme.Text : RecapTheme.Faint);
         cap.AddThemeColorOverride("font_hover_color", RecapTheme.Gold);
         cap.AddThemeColorOverride("font_pressed_color", RecapTheme.Gold);
+    }
+
+    public static Button Back(Kit k, string label, Action go)
+    {
+        var back = Word(k, label);
+        back.Name = "BackToOverview";
+        back.Flat = false;
+        back.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
+        back.Size = k.V(Math.Max(170, back.GetCombinedMinimumSize().X / k.S + 64), 64);
+        if (GameArt.Get(GameArt.BackRibbon) is Texture2D ribbon)
+        {
+            StyleBoxTexture Face(float brightness) => new()
+            {
+                Texture = ribbon, ModulateColor = new Color(brightness, brightness, brightness),
+                ContentMarginLeft = k.U(44), ContentMarginRight = k.U(20)
+            };
+            back.AddThemeStyleboxOverride("normal", Face(1));
+            back.AddThemeStyleboxOverride("hover", Face(1.25f));
+            back.AddThemeStyleboxOverride("pressed", Face(0.8f));
+            back.AddThemeStyleboxOverride("hover_pressed", Face(0.8f));
+        }
+        back.AddChild(k.At(k.Pic(GameArt.Get(GameArt.BackArrow), 30, 30), 18, 17));
+        back.Pressed += go;
+        return back;
     }
 
     public static Button Word(Kit k, string text)

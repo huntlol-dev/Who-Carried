@@ -2,6 +2,16 @@ namespace WhoCarried.Core;
 
 public static class ChartMath
 {
+    public static int NearestFight(float x, float left, float span, int count)
+    {
+        if (count < 1) return -1;
+        if (count == 1 || span <= 0) return 0;
+        int index = Math.Clamp((int)((x - left) / span * (count - 1)), 0, count - 2);
+        float a = left + index * span / (count - 1);
+        float b = left + (index + 1) * span / (count - 1);
+        return Math.Abs(x - a) <= Math.Abs(x - b) ? index : index + 1;
+    }
+
     public static int NiceCeiling(int value)
     {
         if (value <= 0) return 1;

@@ -4,6 +4,21 @@ namespace WhoCarried.Tests;
 
 public static class HandLayoutTests
 {
+    [Test]
+    public static void HoveredLeaderKeepsItsBadgeOnScreen()
+    {
+        for (int n = 2; n <= 5; n++)
+        {
+            var (w, slots) = HandLayout.Layout(n, 1200, 148);
+            var last = slots[^1];
+            HandLayout.InsetLeader(w, slots, 16);
+            float em = w / HandLayout.EmsAcross;
+            var gem = HandLayout.Point(w, HandLayout.Hovered(w, slots[0]), HandLayout.GemLeft * em, HandLayout.GemTop * em);
+            Check.True(gem.X >= 15.99f, "left margin");
+            Check.Equal(last, slots[^1], "right edge stays clear of the sources panel");
+        }
+    }
+
     private static float Highest(int n, float top, bool hovered)
     {
         (float w, HandLayout.Slot[] slots) = HandLayout.Layout(n, 1200, top);

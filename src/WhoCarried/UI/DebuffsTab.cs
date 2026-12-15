@@ -18,6 +18,7 @@ internal static class DebuffsTab
         if (pad != null) pad.Scroll = PadTab.Scrolls(scroll, k.U(PadTab.ScrollStep));
         VBoxContainer content = k.Column(14);
         content.CustomMinimumSize = k.V(1522, 0);
+        k.StyleScroll(scroll);
         scroll.AddChild(content);
         content.AddChild(k.Heading(Loc.Text("WHO_CARRIED.debuffs.applied"), GameArt.Get(GameArt.DebuffIntent),
             Loc.Text("WHO_CARRIED.debuffs.hint")));
@@ -91,7 +92,7 @@ internal static class DebuffsTab
 
     private static (Control, Action<DebuffGroup>) Card(Kit k, DebuffGroup group, float width)
     {
-        PanelContainer tip = k.Tip(16, 12);
+        var tip = k.Section(16, 12);
         tip.CustomMinimumSize = k.V(width, 0);
         VBoxContainer column = k.Column(4);
         tip.AddChild(column);
@@ -196,7 +197,7 @@ internal static class DebuffsTab
         (Control, Action<DebuffCostRow>) Card(DebuffCostRow r)
         {
             Color color = RecapTheme.Accent(r.ColorHex);
-            PanelContainer tip = k.Tip(14, 9, new Color(color, 0.53f));
+            var tip = k.Section(14, 9);
             tip.CustomMinimumSize = k.V(cardW, 0);
             VBoxContainer column = k.Column(2);
             column.AddChild(k.Who(r.Label, r.IconKey, color));

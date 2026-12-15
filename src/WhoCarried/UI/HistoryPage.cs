@@ -100,7 +100,7 @@ internal static class HistoryPage
 
             Root = new Control { Name = "WhoCarriedHistory", MouseFilter = Control.MouseFilterEnum.Stop };
             Root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-            Root.AddChild(Table.Backdrop(k));
+            Root.AddChild(Table.Backdrop(k, liveScene: true));
             _tip = Tip;
             _stage = new Control
             {
@@ -242,6 +242,7 @@ internal static class HistoryPage
             };
             k.At(_scroll, D(36), D(150), D(HistoryRows.ListWidth + 14), RecapPanel.DesignH - D(150));
             _content = k.Column(D(2));
+            k.StyleScroll(_scroll);
             _scroll.AddChild(_content);
             _stage.AddChild(_scroll);
             _scroll.GetVScrollBar().ValueChanged += value => Safe("history scroll", () =>
@@ -365,6 +366,13 @@ internal static class HistoryPage
                 return;
             }
 
+            var groupSizes = new Dictionary<DateGroup, int>();
+            if (grouped)
+                foreach (var entry in filtered)
+                {
+                    var date = HistoryList.GroupOf(entry.Started, _today);
+                    groupSizes[date] = groupSizes.GetValueOrDefault(date) + 1;
+                }
             DateGroup? group = null;
             int stripe = 0;
             foreach (RunEntry run in filtered)
@@ -375,7 +383,7 @@ internal static class HistoryPage
                     if (group != g)
                     {
                         group = g;
-                        _content.AddChild(GroupHeading(g, filtered.Count(r => HistoryList.GroupOf(r.Started, _today) == g)));
+                        _content.AddChild(GroupHeading(g, groupSizes[g]));
                     }
                     if (_view.Collapsed.Contains(g)) continue;
                 }

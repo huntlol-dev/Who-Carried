@@ -66,7 +66,7 @@ internal static class DefenseTab
     {
         DefenseRow row = item.Row;
         Color color = RecapTheme.FromHex(row.ColorHex), accent = RecapTheme.Accent(row.ColorHex);
-        PanelContainer tip = k.Tip(24, 20, new Color(accent, 0.47f));
+        var tip = k.Section(24, 20);
         tip.CustomMinimumSize = k.V(width, height);
         HBoxContainer line = k.Row(24);
         tip.AddChild(line);
@@ -130,7 +130,7 @@ internal static class DefenseTab
     {
         DefenseRow row = item.Row;
         Color color = RecapTheme.FromHex(row.ColorHex), accent = RecapTheme.Accent(row.ColorHex);
-        PanelContainer tip = k.Tip(10, 8, new Color(accent, 0.47f));
+        var tip = k.Section(10, 8);
         tip.CustomMinimumSize = k.V(width, height);
         HBoxContainer line = k.Row(12);
         tip.AddChild(line);
@@ -199,12 +199,6 @@ internal static class DefenseTab
             clip.AddChild(k.At(k.Pic(k.Icon(characterId), icon, icon), (width - icon) / 2, (height - icon) / 2));
         }
         holder.AddChild(clip);
-        var edge = new Panel { Size = k.V(width, height), MouseFilter = Control.MouseFilterEnum.Ignore };
-        StyleBoxFlat border = RecapTheme.Box(RecapTheme.Clear, k.U(10), ring, k.U(3));
-        border.SetExpandMarginAll(k.U(3));
-        border.DrawCenter = false;
-        edge.AddThemeStyleboxOverride("panel", border);
-        holder.AddChild(edge);
         return holder;
     }
 
@@ -246,7 +240,7 @@ internal static class DefenseTab
 
     public static Control TeamStrip(Kit k, RecapView view, float width, Live? live, float scale = 1)
     {
-        PanelContainer tip = k.Tip(24 * scale, 14 * scale);
+        var tip = k.Section(24 * scale, 14 * scale);
         tip.CustomMinimumSize = k.V(width, 0);
         HBoxContainer row = k.Row(40 * scale);
         tip.AddChild(row);

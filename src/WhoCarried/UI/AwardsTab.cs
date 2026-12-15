@@ -79,7 +79,7 @@ internal static class AwardsTab
         Control Panel(PlayerBadges p)
         {
             Color color = RecapTheme.Accent(p.ColorHex);
-            PanelContainer tip = k.Tip(12, 10);
+            var tip = k.Section(12, 10);
             VBoxContainer column = k.Column(7);
             column.AddChild(k.Who(p.Name, p.IconKey, color));
             if (p.Badges.Count == 0)

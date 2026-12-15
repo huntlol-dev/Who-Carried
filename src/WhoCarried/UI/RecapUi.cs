@@ -42,6 +42,7 @@ internal static class RecapUi
     private static HistoryHandle? _page;
     private static HistoryActions? _pageActions;
     private static RunEntry? _pageCameFrom;
+    private static int _returnTab;
     private static bool _historyBroken;
     private static int _readVersion;
     private static bool _readDone;
@@ -285,6 +286,7 @@ internal static class RecapUi
             if (!_readDone) _history.Reading = true;
             var actions = new HistoryActions(OpenRun, LeaveHistory, BackIsClose: Tracker.CurrentRun == null && cameFrom == null);
             _pageCameFrom = cameFrom;
+            _returnTab = Open?.Tabs.CurrentTab ?? 0;
             BuildPage(actions);
             StartRead();
         }
@@ -321,6 +323,8 @@ internal static class RecapUi
             if (cameFrom != null && Directory.Exists(cameFrom.Folder)) OpenRun(cameFrom);
             else if (Tracker.CurrentRun != null) Show();
             else Hide();
+            if (Open is PanelHandle panel && _returnTab >= 0 && _returnTab < panel.Tabs.GetTabCount())
+                panel.Tabs.CurrentTab = _returnTab;
         }
         catch (Exception e)
         {
@@ -346,8 +350,8 @@ internal static class RecapUi
                 return;
             }
             // The game's saved run is looked up here, on the main thread: its file list is cached without a lock.
-            WhoCarried.Core.RunHistory? gameRun = run.HasSummary ? null : GameSavedRuns.Find(RunKeyOf(run.Folder));
-            if (SavedRun.Load(run.Folder, gameRun, GameSavedRuns.Today, GameReader.BadgeText) is not SavedRun saved)
+            if (SavedRun.Load(run.Folder, card: GameSavedRuns.Today, badgeText: GameReader.BadgeText,
+                              history: GameSavedRuns.Find) is not SavedRun saved)
             {
                 Tracker.Note($"run history: {run.Name} can't be read any more");
                 Page?.Say(Loc.Text("WHO_CARRIED.history.unreadable_row"));
@@ -472,12 +476,6 @@ internal static class RecapUi
         Tracker.CurrentRun != null && Tracker.RunDir is string folder ? Path.GetFileName(folder.TrimEnd('\\', '/')) : null;
 
     private static string? NewestName() => Tracker.Runs?.Newest() is string newest ? Path.GetFileName(newest) : null;
-
-    private static string RunKeyOf(string folder)
-    {
-        try { return RunStatsStore.Load(Path.Combine(folder, RunFolders.StatsFile))?.RunKey ?? ""; }
-        catch (Exception) { return ""; }
-    }
 
     private static Func<string?, Texture2D?> OlderRunIcons() =>
         GameReader.WithPowerIcons(id => GameReader.CharacterById(id) is CharacterModel c ? GameReader.CharacterIcon(c) : null);

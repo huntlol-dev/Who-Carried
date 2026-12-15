@@ -11,7 +11,7 @@ internal static class Climb
     private const float SegmentGap = 2;
 
     public static Control Create(Kit k, RecapView view, float width, float height, float barMax, bool interactive, Live? live,
-                                 PadTab? pad = null)
+                                 PadTab? pad = null, Action<int>? openFight = null)
     {
         Control box = k.Box(width, height);
         HBoxContainer heading = k.Heading(Loc.Text("WHO_CARRIED.timeline.climb"), GameArt.Get(GameArt.MapMarker));
@@ -84,8 +84,11 @@ internal static class Climb
                 FightPoint fight = current.FightPoints[i];
                 bool boss = fight.Room == "boss";
                 float size = boss ? bossNode : node;
-                if (GameArt.Room(fight.Room) is Texture2D icon)
-                    chart.DrawTextureRect(icon, new Rect2(k.V(X(i) - size / 2, baseY - 12 - (boss ? 5 : 0)), k.V(size, size)), false);
+                var bounds = new Rect2(k.V(X(i) - size / 2, baseY - 12 - (boss ? 5 : 0)), k.V(size, size));
+                if (i == hovered && GameArt.Room(fight, outline: true) is Texture2D outline)
+                    chart.DrawTextureRect(outline, bounds.Grow(k.U(2)), false, RecapTheme.Gold);
+                if (GameArt.Room(fight) is Texture2D roomIcon)
+                    chart.DrawTextureRect(roomIcon, bounds, false);
             }
             if (Caps() is not Font caps) return;
             float actY = baseY - 36 - barMax;
@@ -111,6 +114,8 @@ internal static class Climb
                 return;
             }
             FightTip.Fill(k, tipRows, current, hovered);
+            if (openFight != null)
+                tipRows.AddChild(k.Text(Loc.Text("WHO_CARRIED.timeline.inspect"), 14, RecapTheme.Teal));
             Vector2 size = tip.GetCombinedMinimumSize();
             tip.Size = size;
             float x = k.U(X(hovered) + colW / 2 + 12);
@@ -123,6 +128,7 @@ internal static class Climb
         {
             if (i == hovered) return;
             hovered = i;
+            chart.MouseDefaultCursorShape = i >= 0 && openFight != null ? Control.CursorShape.PointingHand : Control.CursorShape.Arrow;
             chart.QueueRedraw();
             ShowTip();
         }
@@ -193,11 +199,21 @@ internal static class Climb
         {
             chart.GuiInput += input =>
             {
-                if (input is not InputEventMouseMotion motion || fights == 0 || IgnoreHover) return;
-                float x = motion.Position.X / k.S, y = motion.Position.Y / k.S;
-                int nearest = Enumerable.Range(0, fights).OrderBy(i => Math.Abs(X(i) - x)).First();
+                if (input is not InputEventMouse mouse || fights == 0 || IgnoreHover) return;
+                bool click = input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true };
+                if (!click && input is not InputEventMouseMotion) return;
+                float x = mouse.Position.X / k.S, y = mouse.Position.Y / k.S;
+                int nearest = ChartMath.NearestFight(x, 20, width - 40, fights);
+                if (nearest < 0) return;
                 Point(Math.Abs(X(nearest) - x) <= Math.Max(colW, (width - 40) / Math.Max(1, fights - 1) / 2) && y > baseY - 30 - barMax && y < baseY + 30
                     ? nearest : -1);
+                if (click && hovered >= 0 && openFight != null)
+                {
+                    chart.AcceptEvent();
+                    int selected = hovered;
+                    Point(-1);
+                    openFight(selected);
+                }
             };
             chart.MouseExited += () => Point(-1);
             pad?.Rows.Add(new PadRow(() => fights, () => fights - 1, Point, () => Point(-1)));
@@ -217,7 +233,7 @@ internal static class FightTip
         }
         FightPoint point = view.FightPoints[fight];
         HBoxContainer title = k.Row(9);
-        if (GameArt.Room(point.Room) is Texture2D icon) title.AddChild(Kit.Center(k.Pic(icon, 30, 30)));
+        if (GameArt.Room(point) is Texture2D icon) title.AddChild(Kit.Center(k.Pic(icon, 30, 30)));
         title.AddChild(Kit.Center(k.Text(Loc.Text("WHO_CARRIED.timeline.floor", point.Floor, point.Label), 19, RecapTheme.Gold, true, Ink.Soft)));
         rows.AddChild(title);
         int team = 0;

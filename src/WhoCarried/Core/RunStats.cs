@@ -119,6 +119,7 @@ public sealed class FightBucket
     public string Label { get; set; } = "";
 
     public string Room { get; set; } = "";
+    public string EncounterId { get; set; } = "";
 
     public Dictionary<string, int> DamageByPlayer { get; set; } = new();
 }
@@ -142,9 +143,9 @@ public sealed class RunStats
 
     public PlayerTotals? Get(ulong? playerId) => Players.GetValueOrDefault(KeyFor(playerId));
 
-    public void BeginFight(int act, int floor, string label, string room = "")
+    public void BeginFight(int act, int floor, string label, string room = "", string encounterId = "")
     {
-        _openFight = new FightBucket { Act = act, Floor = floor, Label = label, Room = room };
+        _openFight = new FightBucket { Act = act, Floor = floor, Label = label, Room = room, EncounterId = encounterId };
         Fights.Add(_openFight);
     }
 

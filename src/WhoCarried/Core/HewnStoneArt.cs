@@ -10,17 +10,17 @@ public static class HewnStoneArt
     public readonly record struct Palette(Rgba Rim, Rgba RimLit, Rgba RimShade, Rgba Face, Rgba FaceLit, Rgba FaceShade)
     {
         public static readonly Palette Default = new(
-            Rim: new Rgba(0xB9, 0x8F, 0x3F, 0xFF),
-            RimLit: new Rgba(0xE8, 0xC2, 0x68, 0xFF),
-            RimShade: new Rgba(0x6E, 0x53, 0x22, 0xFF),
-            Face: new Rgba(0x16, 0x23, 0x2F, 0xFF),
-            FaceLit: new Rgba(0x24, 0x36, 0x47, 0xFF),
-            FaceShade: new Rgba(0x0C, 0x14, 0x1D, 0xFF));
+            Rim: new Rgba(0xD6, 0x96, 0x43, 0xFF),
+            RimLit: new Rgba(0xFF, 0xE2, 0x99, 0xFF),
+            RimShade: new Rgba(0x78, 0x40, 0x22, 0xFF),
+            Face: new Rgba(0x24, 0x50, 0x5A, 0xFF),
+            FaceLit: new Rgba(0x51, 0x86, 0x8A, 0xFF),
+            FaceShade: new Rgba(0x10, 0x21, 0x2E, 0xFF));
 
         public static readonly Palette Plain = new(
-            Rim: new Rgba(0x6F, 0x7C, 0x8C, 0xFF),
-            RimLit: new Rgba(0xA9, 0xB4, 0xC2, 0xFF),
-            RimShade: new Rgba(0x3A, 0x43, 0x4F, 0xFF),
+            Rim: new Rgba(0x78, 0x8A, 0x98, 0xFF),
+            RimLit: new Rgba(0xC5, 0xD6, 0xCF, 0xFF),
+            RimShade: new Rgba(0x37, 0x41, 0x53, 0xFF),
             Face: Default.Face,
             FaceLit: Default.FaceLit,
             FaceShade: Default.FaceShade);
@@ -34,7 +34,7 @@ public static class HewnStoneArt
 
     public const int Margin = Chamfer + Rim + 2;
 
-    public const int Side = 2 * Margin + 2;
+    public const int Side = 2 * Margin + 22;
 
     public static Result? Draw(Palette palette) => Draw(palette, Side);
 
@@ -64,9 +64,18 @@ public static class HewnStoneArt
         bool lit = top < bottom;
 
         if (depth < 0) return Rgba.Clear;
-        if (depth == 0) return lit ? p.RimLit : p.RimShade;
+        if (depth == 0) return Mix(p.RimLit, p.RimShade, (double)y / (side - 1));
         if (depth < Rim) return p.Rim;
-        if (depth == Rim) return lit ? p.FaceLit : p.FaceShade;
-        return p.Face;
+        if (depth == Rim) return Mix(p.FaceLit, p.FaceShade, (double)(y - Rim) / (side - 1 - 2 * Rim));
+        if (corner is 4 or 5 && edge >= 4) return p.Rim;
+        if (bottom == Rim + 1) return p.FaceShade;
+        double slope = Math.Abs(y - side / 2) / (side / 2.0);
+        return Mix(p.Face, lit ? p.FaceLit : p.FaceShade, slope * 0.72);
+    }
+
+    private static Rgba Mix(Rgba a, Rgba b, double weight)
+    {
+        byte Blend(byte x, byte y) => (byte)Math.Round(x + (y - x) * weight);
+        return new(Blend(a.R, b.R), Blend(a.G, b.G), Blend(a.B, b.B), a.A);
     }
 }
