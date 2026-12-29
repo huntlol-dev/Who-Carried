@@ -1,7 +1,7 @@
 # Localization
 
-Who Carried uses the game's selected language. The default catalogs are
-`src/WhoCarried/Localization/eng.json`, `zhs.json` and `deu.json`, with the same keys.
+Who Carried uses the game's selected language. The catalogs in
+`src/WhoCarried/Localization/` are `eng.json`, `zhs.json`, `deu.json` and `jpn.json`.
 No language preference or language switcher is added to the mod.
 
 **Simplified Chinese and German are kept complete.** A change that adds or rewords
@@ -67,8 +67,8 @@ historical data or invent translations for missing third-party models.
 
 ## Adding a language
 
-1. Add `<game-language-code>.json` beside `eng.json`, e.g. `zht.json`, `jpn.json`
-   or `kor.json`. Use an existing game language code.
+1. Add `<game-language-code>.json` beside `eng.json`, e.g. `zht.json` or
+   `kor.json`. Use an existing game language code.
 2. Copy keys from English, translate complete templates and retain their argument
    indexes and numeric formats. A catalog other than Simplified Chinese and German
    may be partial: missing entries fall back to English.
@@ -105,7 +105,7 @@ Put `preview.flag` into the mod's user data folder:
 - Linux: `~/.local/share/SlayTheSpire2/WhoCarried/`
 
 Flag contents are `<party-size> <language>`, for example `4 zhs`, `1 zhs`,
-`4 eng` or `4 jpn` (English mod fallback with native Japanese content/fonts).
+`4 eng` or `4 jpn` (Japanese recap with the game's Japanese content and fonts).
 The language override only calls `LocManager.SetLanguage`; it does not write the
 game's saved language preference. Existing `m1`, `m2` and `steam` modes still work;
 `steam zhs` exercises the real export status/Steam screenshot path.
@@ -115,7 +115,7 @@ top-bar tooltip and controller navigation. Wait for `preview done` in
 `mod.log`. Copy the screenshots somewhere else between runs: filenames are
 reused. Delete `preview.flag` when finished.
 
-| View | Check in English, Simplified Chinese and German |
+| View | Check in English, Simplified Chinese, German and Japanese |
 | --- | --- |
 | Scoreboard | Award plaques, damage, removed Block, bonus/biggest-hit label, solo story, no overlap |
 | Awards | All earned title keys resolved, detail argument order, HP/count values, native badges |
@@ -137,8 +137,8 @@ catalogs in-game requires rebuilding a temporary catalog variant.
 Automated startup outside Steam failed before mod initialization, so runtime
 validation was handed to the user. The user subsequently confirmed complete
 acceptance of the English and Simplified Chinese implementation. Their supplied
-`4 jpn` summary image shows English mod fallback alongside native Japanese
-content; this is expected without a Japanese catalog and was accepted by the user.
+`4 jpn` summary image predates the Japanese catalog and showed the English
+fallback alongside native Japanese content.
 This is user-reported acceptance, not an automated visual test result. Individual
 error paths, controller scenarios and the minimum supported game version were
 not separately enumerated in that feedback.
