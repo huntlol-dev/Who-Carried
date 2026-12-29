@@ -2,6 +2,12 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, [semver](https://semver.org/spec/v2.0.0.html) numbers.
 
+## [Unreleased]
+
+### Added
+
+- Japanese, following the game's language.
+
 ## [2.2.0] — 2026-11-30
 
 ### Added
