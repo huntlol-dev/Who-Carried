@@ -21,11 +21,25 @@ namespace WhoCarried.Game;
 
 // Parameter names must match the game's method parameters exactly (Harmony binds by name).
 
+// Harmony's AffectsOriginal skips a void Prefix with reference-type params after return false; Postfix catches suppressed calls.
 [HarmonyPatch(typeof(Hook), nameof(Hook.AfterDamageGiven))]
 internal static class AfterDamageGivenPatch
 {
     private static void Prefix(PlayerChoiceContext choiceContext, Creature? dealer, DamageResult results,
-                               Creature target, CardModel? cardSource)
+                               Creature target, CardModel? cardSource, out bool __state)
+    {
+        __state = true;
+        Observe(choiceContext, dealer, results, target, cardSource);
+    }
+
+    private static void Postfix(PlayerChoiceContext choiceContext, Creature? dealer, DamageResult results,
+                                Creature target, CardModel? cardSource, bool __state)
+    {
+        if (!__state) Observe(choiceContext, dealer, results, target, cardSource);
+    }
+
+    private static void Observe(PlayerChoiceContext choiceContext, Creature? dealer, DamageResult results,
+                                Creature target, CardModel? cardSource)
     {
         try { Tracker.OnDamage(choiceContext, dealer, results, target, cardSource); }
         catch (Exception e) { Tracker.LogError("AfterDamageGiven", e); }
@@ -35,7 +49,21 @@ internal static class AfterDamageGivenPatch
 [HarmonyPatch(typeof(Hook), nameof(Hook.BeforeDamageReceived))]
 internal static class BeforeDamageReceivedPatch
 {
-    private static void Prefix(Creature target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource)
+    private static void Prefix(Creature target, decimal amount, ValueProp props, Creature? dealer,
+                               CardModel? cardSource, out bool __state)
+    {
+        __state = true;
+        Observe(target, amount, props, dealer, cardSource);
+    }
+
+    private static void Postfix(Creature target, decimal amount, ValueProp props, Creature? dealer,
+                                CardModel? cardSource, bool __state)
+    {
+        if (!__state) Observe(target, amount, props, dealer, cardSource);
+    }
+
+    private static void Observe(Creature target, decimal amount, ValueProp props, Creature? dealer,
+                                CardModel? cardSource)
     {
         try { Tracker.OnBeforeDamage(target, amount, props, dealer, cardSource); }
         catch (Exception e) { Tracker.LogError("BeforeDamageReceived", e); }
