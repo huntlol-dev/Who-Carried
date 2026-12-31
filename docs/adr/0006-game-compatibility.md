@@ -87,7 +87,7 @@ Moved here from code comments on 2026-11-21 (see [ADR 1](0001-no-code-comments.m
 
   Parameter names must match the game's method parameters exactly (Harmony binds by name).
 
-- **`AfterDamageGivenPatch` and `BeforeDamageReceivedPatch`** (`src/WhoCarried/Game/Patches.cs`) · also a comment in the code
+- **`AfterDamageGivenPatch` and `BeforeDamageReceivedPatch`** (`src/WhoCarried/Game/Patches.cs`)
 
   Harmony's `AffectsOriginal` guard treats a `void Prefix` with a reference-type, `ref`, or `out` parameter as able to affect the original method. Harmony's own `__instance`, `__originalMethod`, and `__state` don't count. Harmony skips such a prefix once an earlier one has returned `false`, but it still runs every postfix.
 
