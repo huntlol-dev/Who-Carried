@@ -87,6 +87,12 @@ Moved here from code comments on 2026-11-21 (see [ADR 1](0001-no-code-comments.m
 
   Parameter names must match the game's method parameters exactly (Harmony binds by name).
 
+- **`AfterDamageGivenPatch` and `BeforeDamageReceivedPatch`** (`src/WhoCarried/Game/Patches.cs`)
+
+  Harmony's `AffectsOriginal` guard treats a `void Prefix` with a reference-type, `ref`, or `out` parameter as able to affect the original method. Harmony's own `__instance`, `__originalMethod`, and `__state` don't count. Harmony skips such a prefix once an earlier one has returned `false`, but it still runs every postfix.
+
+  Each `Prefix` stays at default priority, sets `__state` to `true`, and calls `Observe`, so an unsuppressed hit is still recorded before the game's listeners run. To record each hit once, the `Postfix` calls `Observe` only when `__state` is still `false`. If an earlier prefix throws, Harmony skips both methods, and Who Carried misses the hit. Default priority also lets higher-priority prefixes that adjust the parameters run first.
+
 - **`if (!HpLossPhases.IsSingle((int)phases)) return;`** (`src/WhoCarried/Game/Patches.cs`) · also a comment in the code
 
   Real damage settles one phase at a time; a call naming several is a preview and never removes HP. Checked by shape, not by name: the phase numbers differ between game versions (see HpLossPhases).

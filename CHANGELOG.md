@@ -2,6 +2,12 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, [semver](https://semver.org/spec/v2.0.0.html) numbers.
 
+## [Unreleased]
+
+### Fixed
+
+- **Damage from The Gambler's Chambered Round now counts.** That mod switches off two of the game's damage events for its Reflex cards. Who Carried never saw those hits, so they were missing from the player's damage and from enemy block knocked off. It also didn't credit teammates with the bonus damage their Vulnerable or Strength added. Each of those hits now counts once. This works for any mod that switches those events off the same way; without such a mod nothing changes. Runs already saved keep the numbers they had. Checked in a real three-act co-op run with The Gambler.
+
 ## [2.2.0] — 2026-11-30
 
 ### Added
