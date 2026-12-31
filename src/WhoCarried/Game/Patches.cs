@@ -21,7 +21,6 @@ namespace WhoCarried.Game;
 
 // Parameter names must match the game's method parameters exactly (Harmony binds by name).
 
-// Harmony's AffectsOriginal skips a void Prefix with reference-type params after return false; Postfix catches suppressed calls.
 [HarmonyPatch(typeof(Hook), nameof(Hook.AfterDamageGiven))]
 internal static class AfterDamageGivenPatch
 {
@@ -32,6 +31,7 @@ internal static class AfterDamageGivenPatch
         Observe(choiceContext, dealer, results, target, cardSource);
     }
 
+    /// <summary>Harmony skips our Prefix when another mod's returns false, but it still runs a Postfix.</summary>
     private static void Postfix(PlayerChoiceContext choiceContext, Creature? dealer, DamageResult results,
                                 Creature target, CardModel? cardSource, bool __state)
     {
@@ -56,6 +56,7 @@ internal static class BeforeDamageReceivedPatch
         Observe(target, amount, props, dealer, cardSource);
     }
 
+    /// <summary>Harmony skips our Prefix when another mod's returns false, but it still runs a Postfix.</summary>
     private static void Postfix(Creature target, decimal amount, ValueProp props, Creature? dealer,
                                 CardModel? cardSource, bool __state)
     {
